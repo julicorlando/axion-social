@@ -13,13 +13,25 @@
   </form>
   <div class="card card-pad">
     <h2 class="mb-3 font-bold">Análises feitas</h2>
+    <form method="get" role="search" class="mb-4 flex items-center gap-2">
+      <input class="min-w-0 flex-1" type="search" name="q" maxlength="150" value="{{ q }}" aria-label="Buscar por nome ou @" placeholder="Nome ou @ do perfil">
+      <button class="btn-primary">Buscar</button>
+      {% if q %}<a href="{% url 'growth:audits' %}" class="text-sm">Limpar</a>{% endif %}
+    </form>
     <div class="space-y-2">{% for a in audits %}
       <a href="{% url 'growth:audit_detail' a.pk %}" class="flex items-center gap-3 rounded-xl border border-slate-100 p-3 hover:border-axion dark:border-slate-800">
         {% if a.profile.profile_picture_url %}<img src="{{ a.profile.profile_picture_url }}" class="h-10 w-10 rounded-full object-cover" alt="">{% else %}<div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 font-bold dark:bg-slate-800">{{ a.username|slice:":1"|upper }}</div>{% endif %}
-        <div class="min-w-0 flex-1"><div class="font-semibold">@{{ a.username }}</div><div class="truncate text-xs text-slate-500">{% firstof a.niche a.profile.name "Não informado" %} · {{ a.created_at|date:"d/m/Y H:i" }}</div></div>
+        <div class="min-w-0 flex-1"><div class="font-semibold">@{{ a.username }}{% if a.profile.name %}<span class="block truncate text-sm font-normal">{{ a.profile.name }}</span>{% endif %}</div><div class="truncate text-xs text-slate-500">{% if a.niche %}{{ a.niche }} · {% endif %} {{ a.created_at|date:"d/m/Y H:i" }}</div></div>
         {% if a.status == 'PRONTO' %}<span class="rounded-xl px-3 py-1 text-lg font-bold {% if a.score >= 70 %}bg-emerald-50 text-emerald-700{% elif a.score >= 45 %}bg-amber-50 text-amber-700{% else %}bg-red-50 text-red-700{% endif %}">{{ a.score }}</span>
         {% elif a.status == 'ERRO' %}<span class="badge bg-red-50 text-red-700">Erro</span>{% else %}<span class="badge bg-sky-50 text-sky-700">Analisando…</span>{% endif %}
-      </a>{% empty %}{% include "components/empty.html" with icon="scan-search" title="Nenhuma análise ainda" %}{% endfor %}</div>
+      </a>{% empty %}{% if q %}<p class="muted">Nenhuma análise encontrada para “{{ q }}”.</p>{% else %}{% include "components/empty.html" with icon="scan-search" title="Nenhuma análise ainda" %}{% endif %}{% endfor %}</div>
+    {% if audits.has_other_pages %}
+    <nav aria-label="Páginas de análises" class="mt-4 flex items-center justify-between gap-2 text-sm">
+      {% if audits.has_previous %}<a rel="prev" href="?q={{ q|urlencode }}&amp;page={{ audits.previous_page_number }}">← Anterior</a>{% endif %}
+      <span>Página {{ audits.number }} de {{ audits.paginator.num_pages }}</span>
+      {% if audits.has_next %}<a rel="next" href="?q={{ q|urlencode }}&amp;page={{ audits.next_page_number }}">Próxima →</a>{% endif %}
+    </nav>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
