@@ -19,4 +19,15 @@
     <a href="{% url 'accounts:security' %}" class="btn-secondary w-full"><i data-lucide="shield-check" class="h-4 w-4"></i> Segurança e sessões</a>
   </div>
 </div>
+<form class="card card-pad mt-6 space-y-3" x-data="{ enabled: autoMenu }" @submit.prevent="saveMenu($el)">
+  <h2 class="font-bold">Menu lateral</h2>
+  <p class="muted text-sm">Escolha quando recolher o menu neste navegador. Essa opção não bloqueia sua sessão.</p>
+  <label class="flex items-center gap-2"><input type="checkbox" name="auto" x-model="enabled"> Recolher automaticamente</label>
+  <div x-cloak x-show="enabled">
+    <label for="menu-seconds">Tempo sem interagir com o menu (segundos)</label>
+    <input id="menu-seconds" name="seconds" type="number" min="1" max="86400" step="1" required :disabled="!enabled" :value="menuSeconds" style="max-width:10rem">
+  </div>
+  <p class="muted text-sm" x-show="!enabled">Modo manual. O menu permanece aberto até você recolhê-lo.</p>
+  <button class="btn-secondary" type="submit">Salvar preferências do menu</button>
+</form>
 {% endblock %}
