@@ -35,7 +35,7 @@ class Theme:
 THEMES = {
     "barbearia": Theme("#15110E", "#241B14", "#211A15", "#E5AE45", "#1A1208", "#FFFFFF", "#D7CDC1", "#3A2F26",
                        "BARBEARIA"),
-    "odontologia": Theme("#F2F7FA", "#DDEFF2", "#FFFFFF", "#0FA3A3", "#FFFFFF", "#0B1B33", "#475569", "#D5E1E8",
+    "odontologia": Theme("#F6FAFC", "#E3F5F3", "#FFFFFF", "#0FA3A3", "#FFFFFF", "#0B1B33", "#475569", "#D5E1E8",
                          "ODONTOLOGIA", dark=False),
     "automotiva": Theme("#0A1122", "#13234A", "#121C33", "#3EC6F0", "#04121C", "#FFFFFF", "#AFBBD0", "#24314F",
                         "ESTÉTICA AUTOMOTIVA"),
@@ -150,7 +150,7 @@ def extract_photo(img: Image.Image, template: str = "auto"):
         photo = img.crop((x0 + inset, y0 + inset, x1 - inset, y1 - inset))
         region = (x0, y0, x0 + 300, y0 + 240)
     badge = find_badge(img, region)
-    logo = img.crop((badge[0] + 10, badge[1] + 10, badge[2] - 10, badge[3] - 10)) if badge else None
+    logo = img.crop((badge[0] + 18, badge[1] + 16, badge[2] - 18, badge[3] - 16)) if badge else None
     return photo, logo
 
 
@@ -266,7 +266,7 @@ def paste_card(canvas, photo, box, radius, theme):
     shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     sd = ImageDraw.Draw(shadow)
     sd.rounded_rectangle((x0 + 6, y0 + 22, x1 - 6, y1 + 22), radius=radius,
-                         fill=(0, 0, 0, 120 if theme.dark else 55))
+                         fill=(0, 0, 0, 120 if theme.dark else 30))
     shadow = shadow.filter(ImageFilter.GaussianBlur(26))
     canvas.alpha_composite(shadow)
     canvas.paste(photo.resize((w, h)) if photo.size != (w, h) else photo, (x0, y0), rounded_mask((w, h), radius))
@@ -275,12 +275,12 @@ def paste_card(canvas, photo, box, radius, theme):
 def background(size, theme):
     w, h = size
     base = Image.new("RGBA", size, hex_rgb(theme.bg, 255))
-    glow = Image.new("RGBA", size, (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((w * 0.35, -h * 0.18, w * 1.35, h * 0.42), fill=hex_rgb(theme.bg2, 255))
-    gd.ellipse((-w * 0.5, h * 0.72, w * 0.45, h * 1.25), fill=hex_rgb(theme.bg2, 150))
-    glow = glow.filter(ImageFilter.GaussianBlur(150))
-    base.alpha_composite(glow)
+    mask = Image.new("L", size, 0)
+    md = ImageDraw.Draw(mask)
+    md.ellipse((w * 0.35, -h * 0.18, w * 1.35, h * 0.42), fill=255)
+    md.ellipse((-w * 0.5, h * 0.72, w * 0.45, h * 1.25), fill=150)
+    mask = mask.filter(ImageFilter.GaussianBlur(150))
+    base.paste(Image.new("RGBA", size, hex_rgb(theme.bg2, 255)), (0, 0), mask)
     return base
 
 
