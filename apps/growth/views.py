@@ -301,8 +301,19 @@ def audit_list(request):
         profile_audit_task.delay(audit.pk)
         log_action("growth.profile_audit", request=request, obj=audit)
         return redirect("growth:audit_detail", pk=audit.pk)
-    return render(request, "growth/audits.html", {
-        "audits": ProfileAudit.objects.filter(company=request.company)[:50]})
+    from django.core.paginator import Paginator
+    from django.db.models import Q
+
+    q = request.GET.get("q", "").strip()[:150]
+    term = q.lstrip("@").strip()
+    # A Meta pode devolver a mesma resposta para contas pessoais e inexistentes.
+    audits = ProfileAudit.objects.filter(company=request.company).exclude(
+        profile={}, status__in=[ProfileAudit.STATUS_PENDING, ProfileAudit.STATUS_ERROR]
+    ).order_by("-created_at", "-pk")
+    if term:
+        audits = audits.filter(Q(username__icontains=term) | Q(profile__name__icontains=term))
+    page = Paginator(audits, 10).get_page(request.GET.get("page"))
+    return render(request, "growth/audits.html", {"audits": page, "q": q})
 
 
 @company_required("analytics.view")
