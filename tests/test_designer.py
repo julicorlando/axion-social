@@ -81,3 +81,49 @@ class PacoteConteudoTests(TestCase):
         # idempotente: segunda execução não duplica artes
         call_command("aplicar_pacote_conteudo", arquivo=f.name, stdout=io.StringIO())
         self.assertEqual(pub.media_items.get().asset.pk, new.pk)
+
+
+class EditorTests(TestCase):
+    def setUp(self):
+        from django.urls import reverse
+
+        from apps.designer.models import DesignProject
+
+        from .factories import PASSWORD, make_user
+
+        self.company = make_company("estudio")
+        self.user = make_user("arte@e.com", self.company)
+        self.client.login(email=self.user.email, password=PASSWORD)
+        self.project = DesignProject.objects.create(company=self.company, name="Arte <b>", format="feed_quadrado",
+                                                    width=1080, height=1080,
+                                                    canvas_json={"version": 2, "pages": [{"objects": []}]})
+        self.reverse = reverse
+
+    def test_editor_carrega_paginas_fontes_e_formatos(self):
+        resp = self.client.get(self.reverse("designer:edit", args=[self.project.pk]))
+        self.assertContains(resp, 'id="fonts-data"')
+        self.assertContains(resp, 'id="formats-data"')
+        self.assertContains(resp, '"pages"')
+        self.assertNotContains(resp, "Arte <b>")  # nome escapado
+
+    def test_salvar_redimensiona_formato(self):
+        resp = self.client.post(self.reverse("designer:save", args=[self.project.pk]),
+                                data=json.dumps({"canvas": {"version": 2, "pages": []}, "format": "stories"}),
+                                content_type="application/json")
+        self.assertEqual(resp.status_code, 200)
+        self.project.refresh_from_db()
+        self.assertEqual((self.project.width, self.project.height), (1080, 1920))
+
+    def test_exporta_varias_paginas_como_carrossel(self):
+        import base64
+
+        buf = io.BytesIO()
+        Image.new("RGB", (1080, 1080), "#7C3AED").save(buf, "JPEG")
+        url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        resp = self.client.post(self.reverse("designer:export", args=[self.project.pk]),
+                                data=json.dumps({"images": [url, url, url]}), content_type="application/json")
+        data = resp.json()
+        self.assertEqual(len(data["assets"]), 3)
+        self.assertIn("tipo=CARROSSEL", data["publish_url"])
+        form = self.client.get(data["publish_url"])
+        self.assertEqual(form.status_code, 200)

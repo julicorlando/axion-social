@@ -4,7 +4,7 @@
 <div class="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
   <div>
     <h1 class="page-title">Olá, {{ request.user.first_name }} 👋</h1>
-    <p class="muted">{{ current_company }} · {{ start|date:"d/m/Y" }} a {{ end|date:"d/m/Y" }}</p>
+    <p class="muted flex flex-wrap items-center gap-2">{{ current_company }} · {{ start|date:"d/m/Y" }} a {{ end|date:"d/m/Y" }}{% if has_accounts %} <span id="live-badge" hx-get="{{ request.get_full_path }}" hx-trigger="every 60s" hx-select="#live-badge" hx-swap="outerHTML">{% live_badge %}</span>{% endif %}</p>
   </div>
   {% include "components/period_filter.html" %}
 </div>
@@ -17,7 +17,7 @@
 </div>
 {% endif %}
 
-<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+<div id="live-stats" class="grid grid-cols-2 gap-4 lg:grid-cols-4" {% if has_accounts %}hx-get="{{ request.get_full_path }}" hx-trigger="every 60s" hx-select="#live-stats" hx-swap="outerHTML"{% endif %}>
   {% include "components/stat.html" with label="Seguidores" icon="users" value=followers|metric hint="Soma das contas conectadas" %}
   {% with g=summary.followers_growth %}{% include "components/stat.html" with label="Crescimento" icon="trending-up" value=g|metric tone="bg-emerald-50 text-verde dark:bg-emerald-500/15" hint="No período" %}{% endwith %}
   {% include "components/stat.html" with label="Alcance" icon="radar" value=summary.reach|metric tone="bg-blue-50 text-azul dark:bg-blue-500/15" %}

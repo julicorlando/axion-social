@@ -1,0 +1,4 @@
+<span class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300" title="Sincronização automática com o Instagram (webhooks + atualização a cada 3 minutos)">
+  <span class="relative flex h-2 w-2"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span></span>
+  Ao vivo{% if last %} · sincronizado às {{ last|date:"H:i" }}{% endif %}
+</span>

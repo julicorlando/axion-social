@@ -290,7 +290,15 @@ CELERY_BEAT_SCHEDULE = {
     },
     "sincronizar-metricas": {
         "task": "apps.analytics.tasks.sync_all_accounts",
-        "schedule": crontab(minute=41, hour="*/6"),
+        "schedule": crontab(minute=41),
+    },
+    "sincronizacao-rapida-instagram": {
+        "task": "apps.analytics.tasks.quick_sync_all",
+        "schedule": env.float("QUICK_SYNC_SECONDS", default=180.0),
+    },
+    "metricas-midias-recentes": {
+        "task": "apps.analytics.tasks.recent_insights_all",
+        "schedule": crontab(minute="*/30"),
     },
     "garantir-modelo-ollama": {
         "task": "apps.artificial_intelligence.tasks.ensure_ollama_model",

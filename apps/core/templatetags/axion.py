@@ -93,3 +93,11 @@ def simple_markdown(text):
     if in_ol:
         out.append("</ol>")
     return mark_safe("\n".join(out))
+
+
+@register.inclusion_tag("components/live_badge.html", takes_context=True)
+def live_badge(context):
+    from apps.analytics.realtime import last_sync
+
+    company = getattr(context.get("request"), "company", None)
+    return {"last": last_sync(company) if company else None}

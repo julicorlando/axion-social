@@ -1,98 +1,283 @@
 {% extends "base.html" %}{% load static %}
 {% block title %}{{ project.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'fonts/fonts.css' %}">
+<style>
+  .ed-rail button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:12px;font-size:11px;font-weight:600;color:#64748b;width:100%}
+  .ed-rail button:hover{background:rgba(124,58,237,.08);color:#7c3aed}
+  .ed-rail button.on{background:rgba(124,58,237,.12);color:#7c3aed}
+  .ed-tile{border:1px solid rgb(226 232 240);border-radius:12px;padding:10px;text-align:left;transition:.15s}
+  .dark .ed-tile{border-color:rgb(51 65 85)}
+  .ed-tile:hover{border-color:#7c3aed;box-shadow:0 4px 14px rgba(124,58,237,.12)}
+  .ed-tool{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:34px;min-width:34px;padding:0 8px;border-radius:9px;font-size:13px;font-weight:600}
+  .ed-tool:hover{background:rgba(148,163,184,.18)} .ed-tool.on{background:rgba(124,58,237,.14);color:#7c3aed}
+  .ed-sep{width:1px;height:22px;background:rgba(148,163,184,.4);margin:0 4px}
+  .ed-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin-bottom:6px}
+  .ed-swatch{height:28px;width:28px;border-radius:8px;border:1px solid rgba(148,163,184,.5)}
+  .ed-stage{background-image:radial-gradient(rgba(148,163,184,.35) 1px,transparent 1px);background-size:18px 18px}
+  .ed-page{border:2px solid transparent;border-radius:10px}
+  .ed-page.on{border-color:#7c3aed}
+  .ed-num{width:100%}
+</style>{% endblock %}
 {% block content %}
-{{ canvas_json|json_script:"canvas-data" }}<script id="brand-data" type="application/json">{{ brand_json|safe }}</script>
-<div x-data="designer({{ project.width }}, {{ project.height }}, '{% url 'designer:save' project.pk %}', '{% url 'designer:export' project.pk %}')" class="flex flex-col gap-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <a href="{% url 'designer:list' %}" class="btn-ghost btn-sm" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
-    <input x-model="name" value="{{ project.name }}" class="!w-64 !py-2 font-semibold" aria-label="Nome do projeto">
-    <span class="muted text-xs">{{ project.get_format_display }} · {{ project.width }}×{{ project.height }}</span>
-    <div class="ml-auto flex flex-wrap gap-2">
-      <button class="btn-ghost btn-sm" @click="undo()" :disabled="!canUndo" title="Desfazer (Ctrl+Z)"><i data-lucide="undo-2" class="h-4 w-4"></i></button>
-      <button class="btn-ghost btn-sm" @click="redo()" :disabled="!canRedo" title="Refazer (Ctrl+Y)"><i data-lucide="redo-2" class="h-4 w-4"></i></button>
-      <label class="flex items-center gap-1 text-xs font-normal"><input type="checkbox" x-model="isTemplate"> Salvar como template</label>
-      <button class="btn-secondary btn-sm" @click="save()"><i data-lucide="save" class="h-4 w-4"></i> <span x-text="saving ? 'Salvando…' : 'Salvar'"></span></button>
-      <button class="btn-secondary btn-sm" @click="download('png')">PNG</button>
-      <button class="btn-secondary btn-sm" @click="download('jpeg')">JPEG</button>
-      <button class="btn-primary btn-sm" @click="exportToLibrary()"><i data-lucide="send" class="h-4 w-4"></i> Usar em publicação</button>
-    </div>
-  </div>
-  <div class="grid gap-4 lg:grid-cols-[260px_1fr_260px]">
-    <aside class="card card-pad space-y-5 text-sm">
-      <div><div class="mb-2 font-semibold">Adicionar</div><div class="grid grid-cols-2 gap-2">
-        <button class="btn-secondary btn-sm" @click="addText('Título', 96, true)"><i data-lucide="heading" class="h-4 w-4"></i> Título</button>
-        <button class="btn-secondary btn-sm" @click="addText('Texto do conteúdo', 44, false)"><i data-lucide="type" class="h-4 w-4"></i> Texto</button>
-        <button class="btn-secondary btn-sm" @click="addShape('rect')"><i data-lucide="square" class="h-4 w-4"></i> Retângulo</button>
-        <button class="btn-secondary btn-sm" @click="addShape('circle')"><i data-lucide="circle" class="h-4 w-4"></i> Círculo</button>
-        <button class="btn-secondary btn-sm" @click="addShape('triangle')"><i data-lucide="triangle" class="h-4 w-4"></i> Triângulo</button>
-        <button class="btn-secondary btn-sm" @click="addShape('line')"><i data-lucide="minus" class="h-4 w-4"></i> Linha</button>
-        <button class="btn-secondary btn-sm" @click="addLogo()" :disabled="!brand.logo"><i data-lucide="badge" class="h-4 w-4"></i> Logotipo</button>
-        <label class="btn-secondary btn-sm cursor-pointer"><i data-lucide="image-plus" class="h-4 w-4"></i> Imagem<input type="file" accept="image/*" class="hidden" @change="addLocalImage($event)"></label>
-        <button class="btn-secondary btn-sm col-span-2" @click="openLibrary()"><i data-lucide="folder-open" class="h-4 w-4"></i> Da biblioteca</button>
-      </div></div>
-      <div><div class="mb-2 font-semibold">Fundo</div><div class="flex flex-wrap gap-2">
-        <template x-for="c in palette()"><button class="h-8 w-8 rounded-lg border border-slate-200" :style="'background:'+c" @click="setBackground(c)" :aria-label="'Fundo '+c"></button></template>
-        <button class="h-8 w-8 rounded-lg" :style="'background:linear-gradient(135deg,'+brand.primary+','+brand.secondary+')'" @click="setGradient()" aria-label="Gradiente da marca"></button>
-        <input type="color" class="!h-8 !w-8 !p-0.5" @input="setBackground($event.target.value)"></div></div>
-      <div><div class="mb-2 font-semibold">Templates originais</div><div class="grid grid-cols-1 gap-1.5">
-        <template x-for="t in templateList"><button class="rounded-lg border border-slate-200 px-3 py-2 text-left hover:border-axion dark:border-slate-700" @click="applyTemplate(t.id)" x-text="t.name"></button></template></div>
-        <p class="mt-2 text-xs text-slate-500">Aplicam automaticamente as cores, fontes e o logotipo da empresa.</p></div>
-    </aside>
+{{ canvas_json|json_script:"canvas-data" }}{{ brand|json_script:"brand-data" }}{{ fonts|json_script:"fonts-data" }}{{ formats|json_script:"formats-data" }}
+<input type="hidden" id="project-name" value="{{ project.name }}"><input type="hidden" id="project-format" value="{{ project.format }}">
+<div x-data="designer({{ project.width }}, {{ project.height }}, '{% url 'designer:save' project.pk %}', '{% url 'designer:export' project.pk %}')" class="flex flex-col gap-3">
 
-    <div class="card flex items-start justify-center overflow-hidden bg-slate-100 p-3 dark:bg-slate-950" x-ref="stage">
-      <div class="shadow-2xl"><canvas x-ref="canvas"></canvas></div>
+  <!-- Barra superior -->
+  <div class="card flex flex-wrap items-center gap-2 px-3 py-2">
+    <a href="{% url 'designer:list' %}" class="ed-tool" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
+    <input x-model="name" @change="dirty=true" class="!w-56 !border-transparent !bg-transparent !py-1.5 font-semibold hover:!border-slate-200" aria-label="Nome do projeto">
+    <div class="relative" x-data="{o:false}">
+      <button class="ed-tool" @click="o=!o"><i data-lucide="scaling" class="h-4 w-4"></i> Redimensionar</button>
+      <div x-cloak x-show="o" @click.outside="o=false" class="card absolute left-0 top-10 z-30 w-60 p-2">
+        <template x-for="(f,k) in formats"><button class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800" @click="o=false; resize(k)">
+          <span x-text="f[0]"></span><span class="text-xs text-slate-400" x-text="f[1]+'×'+f[2]"></span></button></template>
+      </div>
     </div>
-
-    <aside class="card card-pad space-y-4 text-sm">
-      <div class="font-semibold">Propriedades</div>
-      <template x-if="!sel"><p class="muted">Selecione um elemento.</p></template>
-      <template x-if="sel">
-        <div class="space-y-4">
-          <template x-if="sel.isText"><div class="space-y-3">
-            <div><label class="mb-1 block text-xs">Fonte</label><select @change="setProp('fontFamily', $event.target.value)" :value="sel.fontFamily">
-              <template x-for="f in fonts()"><option :value="f" x-text="f"></option></template></select></div>
-            <div class="grid grid-cols-2 gap-2"><div><label class="mb-1 block text-xs">Tamanho</label><input type="number" min="8" max="400" :value="sel.fontSize" @input="setProp('fontSize', +$event.target.value)"></div>
-              <div><label class="mb-1 block text-xs">Alinhamento</label><select :value="sel.textAlign" @change="setProp('textAlign', $event.target.value)"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div></div>
-            <div class="flex gap-1"><button class="btn-secondary btn-sm" @click="toggleBold()"><b>N</b></button><button class="btn-secondary btn-sm" @click="toggleItalic()"><i>I</i></button></div>
-          </div></template>
-          <div><label class="mb-1 block text-xs">Cor</label><div class="flex flex-wrap gap-1.5">
-            <template x-for="c in palette()"><button class="h-7 w-7 rounded-md border border-slate-200" :style="'background:'+c" @click="setProp('fill', c)"></button></template>
-            <input type="color" class="!h-7 !w-7 !p-0.5" :value="sel.fill" @input="setProp('fill', $event.target.value)"></div></div>
-          <div><label class="mb-1 block text-xs">Transparência: <span x-text="Math.round(sel.opacity*100)+'%'"></span></label><input type="range" min="0" max="1" step="0.05" :value="sel.opacity" @input="setProp('opacity', +$event.target.value)" class="w-full accent-axion"></div>
-          <div><label class="mb-1 block text-xs">Camadas</label><div class="grid grid-cols-4 gap-1">
-            <button class="btn-secondary btn-sm" title="Trazer para frente" @click="layer('front')"><i data-lucide="bring-to-front" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" title="Avançar" @click="layer('up')"><i data-lucide="arrow-up" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" title="Recuar" @click="layer('down')"><i data-lucide="arrow-down" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" title="Enviar para trás" @click="layer('back')"><i data-lucide="send-to-back" class="h-4 w-4"></i></button></div></div>
-          <div><label class="mb-1 block text-xs">Alinhar na arte</label><div class="grid grid-cols-6 gap-1">
-            <button class="btn-secondary btn-sm" @click="align('left')" title="Esquerda"><i data-lucide="align-start-vertical" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" @click="align('hcenter')" title="Centro horizontal"><i data-lucide="align-center-vertical" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" @click="align('right')" title="Direita"><i data-lucide="align-end-vertical" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" @click="align('top')" title="Topo"><i data-lucide="align-start-horizontal" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" @click="align('vcenter')" title="Centro vertical"><i data-lucide="align-center-horizontal" class="h-4 w-4"></i></button>
-            <button class="btn-secondary btn-sm" @click="align('bottom')" title="Base"><i data-lucide="align-end-horizontal" class="h-4 w-4"></i></button></div></div>
-          <div class="grid grid-cols-2 gap-1">
-            <button class="btn-secondary btn-sm" @click="group()"><i data-lucide="group" class="h-4 w-4"></i> Agrupar</button>
-            <button class="btn-secondary btn-sm" @click="ungroup()"><i data-lucide="ungroup" class="h-4 w-4"></i> Desagrupar</button>
-            <button class="btn-secondary btn-sm" @click="toggleLock()"><i data-lucide="lock" class="h-4 w-4"></i> <span x-text="sel.locked ? 'Desbloquear' : 'Bloquear'"></span></button>
-            <button class="btn-secondary btn-sm" @click="duplicate()"><i data-lucide="copy" class="h-4 w-4"></i> Duplicar</button>
-            <button class="btn-danger btn-sm col-span-2" @click="remove()"><i data-lucide="trash-2" class="h-4 w-4"></i> Remover</button>
-          </div>
+    <span class="ed-sep"></span>
+    <button class="ed-tool" @click="undo()" :disabled="!canUndo" title="Desfazer (Ctrl+Z)"><i data-lucide="undo-2" class="h-4 w-4"></i></button>
+    <button class="ed-tool" @click="redo()" :disabled="!canRedo" title="Refazer (Ctrl+Y)"><i data-lucide="redo-2" class="h-4 w-4"></i></button>
+    <span class="ed-sep"></span>
+    <button class="ed-tool" @click="setZoom(zoomPct-10)" title="Diminuir zoom"><i data-lucide="zoom-out" class="h-4 w-4"></i></button>
+    <button class="ed-tool w-14" @click="fit()" title="Ajustar à tela" x-text="zoomPct+'%'"></button>
+    <button class="ed-tool" @click="setZoom(zoomPct+10)" title="Aumentar zoom"><i data-lucide="zoom-in" class="h-4 w-4"></i></button>
+    <button class="ed-tool" :class="showGrid && 'on'" @click="showGrid=!showGrid; $nextTick(()=>{})" title="Grade e áreas seguras"><i data-lucide="grid-3x3" class="h-4 w-4"></i></button>
+    <div class="ml-auto flex flex-wrap items-center gap-2">
+      <span class="text-xs text-slate-400" x-text="saving ? 'Salvando…' : (dirty ? 'Alterações não salvas' : (savedAt ? 'Salvo' : ''))"></span>
+      <label class="flex items-center gap-1 text-xs font-normal"><input type="checkbox" x-model="isTemplate" @change="dirty=true"> Template</label>
+      <button class="btn-secondary btn-sm" @click="save()"><i data-lucide="save" class="h-4 w-4"></i> Salvar</button>
+      <div class="relative" x-data="{o:false}">
+        <button class="btn-secondary btn-sm" @click="o=!o"><i data-lucide="download" class="h-4 w-4"></i> Baixar</button>
+        <div x-cloak x-show="o" @click.outside="o=false" class="card absolute right-0 top-10 z-30 w-56 p-2 text-sm">
+          <button class="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="o=false; download('png')">PNG — esta página</button>
+          <button class="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800" @click="o=false; download('jpeg')">JPG — esta página</button>
+          <button class="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800" x-show="pages.length>1" @click="o=false; download('jpeg', true)">JPG — todas as páginas</button>
         </div>
-      </template>
-    </aside>
+      </div>
+      <button class="btn-primary btn-sm" @click="exportToLibrary()" :disabled="exporting"><i data-lucide="send" class="h-4 w-4"></i> <span x-text="exporting ? 'Exportando…' : (pages.length>1 ? 'Usar como carrossel' : 'Usar em publicação')"></span></button>
+    </div>
   </div>
 
-  <div x-cloak x-show="libOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" @keydown.escape.window="libOpen=false">
-    <div class="card flex max-h-[80vh] w-full max-w-2xl flex-col" @click.outside="libOpen=false">
-      <div class="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800"><h3 class="font-bold">Escolha uma imagem</h3><button class="btn-ghost btn-sm" @click="libOpen=false">✕</button></div>
-      <div class="grid grid-cols-3 gap-3 overflow-y-auto p-4 sm:grid-cols-4"><template x-for="a in library"><button class="aspect-square overflow-hidden rounded-xl hover:ring-4 hover:ring-axion" @click="addImage(a.url); libOpen=false"><img :src="a.thumb" class="h-full w-full object-cover" alt=""></button></template></div>
-    </div>
+  <div class="grid gap-3 lg:grid-cols-[72px_300px_1fr] xl:grid-cols-[72px_300px_1fr_270px]">
+    <!-- Trilho -->
+    <nav class="card ed-rail flex gap-1 p-1.5 lg:flex-col">
+      <button :class="panel==='modelos' && 'on'" @click="openPanel('modelos')"><i data-lucide="layout-template" class="h-5 w-5"></i>Modelos</button>
+      <button :class="panel==='elementos' && 'on'" @click="openPanel('elementos')"><i data-lucide="shapes" class="h-5 w-5"></i>Elementos</button>
+      <button :class="panel==='texto' && 'on'" @click="openPanel('texto')"><i data-lucide="type" class="h-5 w-5"></i>Texto</button>
+      <button :class="panel==='fotos' && 'on'" @click="openPanel('fotos')"><i data-lucide="image" class="h-5 w-5"></i>Fotos</button>
+      <button :class="panel==='marca' && 'on'" @click="openPanel('marca')"><i data-lucide="palette" class="h-5 w-5"></i>Marca</button>
+      <button :class="panel==='camadas' && 'on'" @click="openPanel('camadas'); refreshLayers()"><i data-lucide="layers" class="h-5 w-5"></i>Camadas</button>
+    </nav>
+
+    <!-- Painel lateral -->
+    <aside class="card card-pad max-h-[calc(100vh-200px)] overflow-y-auto text-sm">
+      <div x-show="panel==='modelos'" class="space-y-4">
+        <template x-for="cat in [...new Set(templateList.map(t=>t.cat))]"><div>
+          <div class="ed-label" x-text="cat"></div>
+          <div class="grid grid-cols-2 gap-2"><template x-for="t in templateList.filter(x=>x.cat===cat)">
+            <button class="ed-tile !p-1.5" @click="applyTemplate(t.id)"><div class="mb-1 overflow-hidden rounded-lg bg-slate-100" :style="'aspect-ratio:'+W+'/'+H"><img x-show="previews[t.id]" :src="previews[t.id]" class="h-full w-full object-cover" alt=""></div><span class="px-1 text-xs font-semibold" x-text="t.name"></span></button></template></div>
+        </div></template>
+        <p class="text-xs text-slate-500">Os modelos usam as cores, fontes e o logotipo da empresa. Dê dois cliques numa moldura para inserir uma foto.</p>
+      </div>
+
+      <div x-show="panel==='elementos'" x-cloak class="space-y-5">
+        <div><div class="ed-label">Formas e molduras</div><div class="grid grid-cols-3 gap-2">
+          <template x-for="s in shapes"><button class="ed-tile flex flex-col items-center gap-1 !p-2" @click="addShape(s.id)"><i :data-lucide="s.icon" class="h-6 w-6 text-axion"></i><span class="text-[11px]" x-text="s.label"></span></button></template></div></div>
+        <div><div class="ed-label">Adesivos e botões</div><div class="grid grid-cols-2 gap-2">
+          <template x-for="s in stickers"><button class="ed-tile text-xs font-semibold" @click="addSticker(s.id)" x-text="s.label"></button></template></div></div>
+        <div><div class="ed-label">Ícones</div>
+          <input type="search" x-model="iconQuery" placeholder="Buscar ícone (em inglês: star, car…)" class="mb-2 !py-2 text-sm">
+          <div class="grid grid-cols-6 gap-1.5"><template x-for="n in filteredIcons()"><button class="flex h-10 items-center justify-center rounded-lg text-slate-600 hover:bg-axion-50 hover:text-axion dark:text-slate-300" :title="n" @click="addIcon(n)" x-html="iconPreview(n)"></button></template></div></div>
+      </div>
+
+      <div x-show="panel==='texto'" x-cloak class="space-y-4">
+        <template x-for="p in textPresets"><button class="ed-tile w-full" @click="addTextPreset(p)">
+          <span :style="'font-family:'+(p.heading?brand.heading:brand.body)+';font-weight:'+p.weight+';font-size:'+Math.max(13, Math.round(p.size*300))+'px;letter-spacing:'+(p.spacing?'.15em':'0')" x-text="p.label"></span></button></template>
+        <div class="ed-label pt-2">Combinações de fontes</div>
+        <div class="grid grid-cols-2 gap-2"><template x-for="c in combos"><button class="ed-tile" @click="addCombo(c)">
+          <div :style="'font-family:\''+c.h[0]+'\';font-weight:'+c.h[1]+';font-size:20px;line-height:1.1'" x-text="c.label"></div>
+          <div :style="'font-family:\''+c.b[0]+'\';font-size:11px'" class="text-slate-500" x-text="c.h[0]+' + '+c.b[0]"></div></button></template></div>
+      </div>
+
+      <div x-show="panel==='fotos'" x-cloak class="space-y-3">
+        <label class="btn-primary btn-sm w-full cursor-pointer justify-center"><i data-lucide="upload" class="h-4 w-4"></i> <span x-text="uploading ? 'Enviando…' : 'Enviar imagens'"></span><input type="file" accept="image/*" multiple class="hidden" @change="upload($event)"></label>
+        <p class="text-xs text-slate-500">Clique para inserir, arraste para a arte ou selecione uma moldura e clique numa foto para encaixar.</p>
+        <button class="btn-ghost btn-sm w-full" @click="loadLibrary(true)"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Atualizar biblioteca</button>
+        <div x-show="libLoading" class="muted text-xs">Carregando…</div>
+        <div class="grid grid-cols-2 gap-2"><template x-for="a in library"><button draggable="true" @dragstart="dragImage($event, a.url)" class="aspect-square overflow-hidden rounded-xl hover:ring-4 hover:ring-axion" @click="useImage(a.url)"><img :src="a.thumb" class="h-full w-full object-cover" alt="" loading="lazy"></button></template></div>
+      </div>
+
+      <div x-show="panel==='marca'" x-cloak class="space-y-4">
+        <div><div class="ed-label">Cores da marca</div><div class="flex flex-wrap gap-2"><template x-for="c in [brand.primary,brand.secondary,brand.accent,brand.dark,brand.light]"><button class="ed-swatch !h-10 !w-10" :style="'background:'+c" @click="sel ? setProp('fill', c) : setBackground(c)" :title="c"></button></template></div></div>
+        <div><div class="ed-label">Fontes da marca</div>
+          <div class="ed-tile"><div :style="'font-family:'+brand.heading+';font-weight:800;font-size:20px'" x-text="brand.heading"></div><div :style="'font-family:'+brand.body" class="text-xs" x-text="brand.body"></div></div>
+          <button class="btn-secondary btn-sm mt-2 w-full" @click="applyBrandFonts()">Aplicar fontes da marca nesta página</button></div>
+        <div><div class="ed-label">Logotipo</div>
+          <button class="btn-secondary btn-sm w-full" @click="addLogo()" :disabled="!brand.logo"><i data-lucide="badge" class="h-4 w-4"></i> Inserir logotipo</button>
+          <p x-show="!brand.logo" class="mt-1 text-xs text-slate-500">Cadastre o logotipo nas configurações da empresa.</p></div>
+      </div>
+
+      <div x-show="panel==='camadas'" x-cloak class="space-y-1">
+        <template x-for="l in layers"><div class="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i :data-lucide="l.icon" class="h-4 w-4 text-slate-400"></i>
+          <button class="flex-1 truncate text-left" :class="l.bg && 'text-slate-400'" @click="selectLayer(l.i)" x-text="l.name"></button>
+          <template x-if="!l.bg"><div class="flex gap-0.5">
+            <button class="ed-tool !h-7 !min-w-7 !px-1" @click="moveLayer(l.i,'up')" title="Avançar"><i data-lucide="chevron-up" class="h-3.5 w-3.5"></i></button>
+            <button class="ed-tool !h-7 !min-w-7 !px-1" @click="moveLayer(l.i,'down')" title="Recuar"><i data-lucide="chevron-down" class="h-3.5 w-3.5"></i></button>
+            <button class="ed-tool !h-7 !min-w-7 !px-1" @click="toggleVisible(l.i)" :title="l.visible?'Ocultar':'Mostrar'"><i :data-lucide="l.visible?'eye':'eye-off'" class="h-3.5 w-3.5"></i></button>
+            <button class="ed-tool !h-7 !min-w-7 !px-1" @click="lockLayer(l.i)" :title="l.locked?'Desbloquear':'Bloquear'"><i :data-lucide="l.locked?'lock':'lock-open'" class="h-3.5 w-3.5"></i></button>
+          </div></template>
+        </div></template>
+      </div>
+    </aside>
+
+    <!-- Palco -->
+    <section class="flex min-w-0 flex-col gap-3">
+      <!-- Barra contextual -->
+      <div class="card flex min-h-[46px] flex-wrap items-center gap-1 px-2 py-1.5 text-sm">
+        <template x-if="!sel"><div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 text-xs font-semibold text-slate-500">Fundo</span>
+          <template x-for="c in palette().slice(0,7)"><button class="ed-swatch" :style="'background:'+c" @click="setBackground(c)"></button></template>
+          <input type="color" class="!h-7 !w-7 !p-0.5" @input="setBackground($event.target.value)" title="Cor personalizada">
+          <span class="ed-sep"></span>
+          <template x-for="g in gradients.slice(0,5)"><button class="ed-swatch" :style="'background:linear-gradient(135deg,'+g[0]+','+g[1]+')'" @click="setBackground(g)"></button></template>
+        </div></template>
+        <template x-if="sel && sel.isText"><div class="flex flex-wrap items-center gap-1">
+          <select class="!w-44 !py-1.5 text-sm" :value="sel.fontFamily" @change="setProp('fontFamily', $event.target.value)">
+            <template x-for="(list,g) in fontGroups"><optgroup :label="g"><template x-for="f in list"><option :value="f" x-text="f" :selected="f===sel.fontFamily"></option></template></optgroup></template>
+          </select>
+          <button class="ed-tool" @click="bumpFont(-2)">−</button>
+          <input type="number" class="!w-16 !py-1.5 text-center" :value="sel.fontSize" @change="setProp('fontSize', +$event.target.value)">
+          <button class="ed-tool" @click="bumpFont(2)">+</button>
+          <input type="color" class="!h-8 !w-8 !p-0.5" :value="sel.fill" @input="setProp('fill', $event.target.value)" title="Cor do texto">
+          <span class="ed-sep"></span>
+          <button class="ed-tool" :class="sel.bold && 'on'" @click="toggleBold()"><b>N</b></button>
+          <button class="ed-tool" :class="sel.italic && 'on'" @click="toggleItalic()"><i>I</i></button>
+          <button class="ed-tool" :class="sel.underline && 'on'" @click="toggleUnderline()"><u>S</u></button>
+          <button class="ed-tool" @click="changeCase('upper')" title="MAIÚSCULAS">AA</button>
+          <button class="ed-tool" @click="changeCase('lower')" title="minúsculas">aa</button>
+          <span class="ed-sep"></span>
+          <button class="ed-tool" :class="sel.textAlign==='left' && 'on'" @click="setProp('textAlign','left')"><i data-lucide="align-left" class="h-4 w-4"></i></button>
+          <button class="ed-tool" :class="sel.textAlign==='center' && 'on'" @click="setProp('textAlign','center')"><i data-lucide="align-center" class="h-4 w-4"></i></button>
+          <button class="ed-tool" :class="sel.textAlign==='right' && 'on'" @click="setProp('textAlign','right')"><i data-lucide="align-right" class="h-4 w-4"></i></button>
+          <span class="ed-sep"></span>
+          <button class="ed-tool" :class="sel.shadow && 'on'" @click="toggleShadow()" title="Sombra">Sombra</button>
+          <button class="ed-tool" :class="sel.outline && 'on'" @click="toggleOutline()" title="Contorno">Contorno</button>
+        </div></template>
+        <template x-if="sel && sel.isImage"><div class="flex flex-wrap items-center gap-1">
+          <button class="ed-tool" :class="sel.replacing && 'on'" @click="sel.replacing=!sel.replacing; openPanel('fotos'); if(sel.replacing) axionToast('Escolha a nova foto no painel Fotos.')"><i data-lucide="replace" class="h-4 w-4"></i> Substituir</button>
+          <button class="ed-tool" @click="maskImage('circle')"><i data-lucide="circle" class="h-4 w-4"></i> Círculo</button>
+          <button class="ed-tool" @click="maskImage('rounded')"><i data-lucide="square" class="h-4 w-4"></i> Arredondar</button>
+          <button class="ed-tool" @click="maskImage('none')">Sem recorte</button>
+          <button class="ed-tool" @click="flip('flipX')" title="Espelhar"><i data-lucide="flip-horizontal" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="backgroundFromSelection()"><i data-lucide="maximize" class="h-4 w-4"></i> Usar como fundo</button>
+          <button class="ed-tool" :class="sel.shadow && 'on'" @click="toggleShadow()">Sombra</button>
+        </div></template>
+        <template x-if="sel && (sel.isShape || sel.isGroup || sel.isFrame)"><div class="flex flex-wrap items-center gap-1">
+          <template x-for="c in palette().slice(0,8)"><button class="ed-swatch" :style="'background:'+c" @click="setProp('fill', c)"></button></template>
+          <input type="color" class="!h-8 !w-8 !p-0.5" :value="sel.fill" @input="setProp('fill', $event.target.value)">
+          <template x-if="!sel.isGroup"><div class="flex items-center gap-1"><span class="ed-sep"></span>
+            <template x-for="g in gradients.slice(0,4)"><button class="ed-swatch" :style="'background:linear-gradient(135deg,'+g[0]+','+g[1]+')'" @click="setFillGradient(g)"></button></template></div></template>
+          <span class="ed-sep"></span>
+          <button class="ed-tool" :class="sel.shadow && 'on'" @click="toggleShadow()">Sombra</button>
+          <template x-if="sel.isFrame"><button class="ed-tool" @click="openPanel('fotos')"><i data-lucide="image-plus" class="h-4 w-4"></i> Inserir foto</button></template>
+        </div></template>
+        <template x-if="sel && sel.isMulti"><div class="flex items-center gap-1"><button class="ed-tool" @click="group()"><i data-lucide="group" class="h-4 w-4"></i> Agrupar</button></div></template>
+        <template x-if="sel"><div class="ml-auto flex items-center gap-1">
+          <button class="ed-tool" @click="duplicate()" title="Duplicar (Ctrl+D)"><i data-lucide="copy" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="toggleLock()" :title="sel.locked?'Desbloquear':'Bloquear'"><i :data-lucide="sel.locked?'lock':'lock-open'" class="h-4 w-4"></i></button>
+          <button class="ed-tool text-rose-600" @click="remove()" title="Excluir (Delete)"><i data-lucide="trash-2" class="h-4 w-4"></i></button>
+        </div></template>
+      </div>
+
+      <div class="card ed-stage relative flex min-h-[420px] items-center justify-center overflow-auto p-6 dark:bg-slate-950" x-ref="stage">
+        <div class="shadow-2xl ring-1 ring-black/5"><canvas x-ref="canvas"></canvas></div>
+      </div>
+
+      <!-- Páginas -->
+      <div class="card flex items-center gap-2 overflow-x-auto p-2">
+        <template x-for="(p,i) in pages" :key="i"><div class="group relative shrink-0">
+          <button class="ed-page block overflow-hidden bg-white" :class="i===current && 'on'" @click="goPage(i)" :style="'width:'+(W>H?96:Math.round(96*W/H))+'px;height:'+(W>H?Math.round(96*H/W):96)+'px'">
+            <img x-show="thumbs[i]" :src="thumbs[i]" class="h-full w-full object-cover" alt="">
+            <span x-show="!thumbs[i]" class="flex h-full items-center justify-center text-xs text-slate-400" x-text="i+1"></span>
+          </button>
+          <span class="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] font-bold text-white" x-text="i+1"></span>
+          <div class="absolute -top-1 right-0 hidden gap-0.5 group-hover:flex">
+            <button class="rounded bg-white p-0.5 shadow" @click="movePage(i,-1)" title="Mover para a esquerda"><i data-lucide="chevron-left" class="h-3 w-3"></i></button>
+            <button class="rounded bg-white p-0.5 shadow" @click="movePage(i,1)" title="Mover para a direita"><i data-lucide="chevron-right" class="h-3 w-3"></i></button>
+            <button class="rounded bg-white p-0.5 text-rose-600 shadow" @click="deletePage(i)" title="Excluir página"><i data-lucide="x" class="h-3 w-3"></i></button>
+          </div>
+        </div></template>
+        <button class="ed-tile flex h-24 w-20 shrink-0 flex-col items-center justify-center gap-1 text-xs" @click="addPage(false)"><i data-lucide="plus" class="h-5 w-5"></i>Página</button>
+        <button class="ed-tile flex h-24 w-20 shrink-0 flex-col items-center justify-center gap-1 text-xs" @click="addPage(true)"><i data-lucide="copy-plus" class="h-5 w-5"></i>Duplicar</button>
+        <span class="ml-auto shrink-0 pr-2 text-xs text-slate-400" x-text="pages.length>1 ? pages.length+' páginas · vira carrossel' : 'Adicione páginas para criar um carrossel'"></span>
+      </div>
+    </section>
+
+    <!-- Propriedades avançadas -->
+    <aside class="card card-pad hidden max-h-[calc(100vh-200px)] space-y-4 overflow-y-auto text-sm xl:block">
+      <template x-if="!sel"><div class="space-y-3">
+        <div class="font-semibold">Página <span x-text="current+1"></span> de <span x-text="pages.length"></span></div>
+        <p class="muted text-xs">Selecione um elemento para ajustar posição, efeitos e camadas.</p>
+        <div class="rounded-xl bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-800/50">
+          <div class="mb-1 font-semibold text-slate-600 dark:text-slate-300">Atalhos</div>
+          Ctrl+Z / Ctrl+Y desfazer e refazer · Ctrl+C / Ctrl+V copiar e colar · Ctrl+D duplicar · Ctrl+G agrupar · setas movem (Shift = 10px) · Ctrl+roda do mouse = zoom · Ctrl+S salvar
+        </div>
+      </div></template>
+      <template x-if="sel"><div class="space-y-4">
+        <div><div class="ed-label">Posição e tamanho</div><div class="grid grid-cols-2 gap-2">
+          <label class="text-xs">X<input type="number" class="ed-num !py-1.5" :value="sel.x" @change="setGeom('x', +$event.target.value)"></label>
+          <label class="text-xs">Y<input type="number" class="ed-num !py-1.5" :value="sel.y" @change="setGeom('y', +$event.target.value)"></label>
+          <label class="text-xs">Largura<input type="number" class="ed-num !py-1.5" :value="sel.w" @change="setGeom('w', +$event.target.value)"></label>
+          <label class="text-xs">Altura<input type="number" class="ed-num !py-1.5" :value="sel.h" @change="setGeom('h', +$event.target.value)"></label>
+          <label class="col-span-2 text-xs">Rotação (°)<input type="number" class="ed-num !py-1.5" :value="sel.angle" @change="setGeom('angle', +$event.target.value)"></label></div></div>
+        <div><div class="ed-label">Alinhar na página</div><div class="grid grid-cols-6 gap-1">
+          <button class="ed-tool" @click="align('left')" title="Esquerda"><i data-lucide="align-start-vertical" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="align('hcenter')" title="Centro"><i data-lucide="align-center-vertical" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="align('right')" title="Direita"><i data-lucide="align-end-vertical" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="align('top')" title="Topo"><i data-lucide="align-start-horizontal" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="align('vcenter')" title="Meio"><i data-lucide="align-center-horizontal" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="align('bottom')" title="Base"><i data-lucide="align-end-horizontal" class="h-4 w-4"></i></button></div></div>
+        <div><div class="ed-label">Camada</div><div class="grid grid-cols-4 gap-1">
+          <button class="ed-tool" @click="layer('front')" title="Trazer para frente"><i data-lucide="bring-to-front" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="layer('up')" title="Avançar"><i data-lucide="arrow-up" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="layer('down')" title="Recuar"><i data-lucide="arrow-down" class="h-4 w-4"></i></button>
+          <button class="ed-tool" @click="layer('back')" title="Enviar para trás"><i data-lucide="send-to-back" class="h-4 w-4"></i></button></div></div>
+        <div><div class="ed-label">Transparência <span x-text="Math.round(sel.opacity*100)+'%'"></span></div><input type="range" min="0" max="1" step="0.05" :value="sel.opacity" @input="setProp('opacity', +$event.target.value)" class="w-full accent-axion"></div>
+        <template x-if="sel.isText"><div class="space-y-3">
+          <div><div class="ed-label">Espaçamento entre letras</div><input type="range" min="-100" max="800" step="10" :value="sel.charSpacing" @input="setProp('charSpacing', +$event.target.value)" class="w-full accent-axion"></div>
+          <div><div class="ed-label">Altura da linha</div><input type="range" min="0.7" max="2.2" step="0.02" :value="sel.lineHeight" @input="setProp('lineHeight', +$event.target.value)" class="w-full accent-axion"></div>
+          <div><div class="ed-label">Destaque atrás do texto</div><div class="flex flex-wrap gap-1.5">
+            <button class="ed-swatch flex items-center justify-center text-xs" @click="setHighlight('')" title="Sem destaque">✕</button>
+            <template x-for="c in palette().slice(0,7)"><button class="ed-swatch" :style="'background:'+c" @click="setHighlight(c)"></button></template></div></div>
+        </div></template>
+        <template x-if="sel.isShape || sel.isFrame"><div class="space-y-3">
+          <div><div class="ed-label">Borda</div><div class="flex items-center gap-2"><input type="color" class="!h-8 !w-8 !p-0.5" :value="sel.stroke" @input="setStroke('stroke', $event.target.value)">
+            <input type="range" min="0" max="40" :value="sel.strokeWidth" @input="setStroke('strokeWidth', +$event.target.value)" class="w-full accent-axion"></div></div>
+          <template x-if="sel.type==='rect'"><div><div class="ed-label">Cantos arredondados</div><input type="range" min="0" max="300" :value="sel.radius" @input="setRadius(+$event.target.value)" class="w-full accent-axion"></div></template>
+        </div></template>
+        <template x-if="sel.isImage"><div class="space-y-3">
+          <div class="ed-label">Ajustes da foto</div>
+          <label class="block text-xs">Brilho<input type="range" min="-0.5" max="0.5" step="0.02" :value="sel.brightness" @change="setFilter('brightness', +$event.target.value)" class="w-full accent-axion"></label>
+          <label class="block text-xs">Contraste<input type="range" min="-0.5" max="0.5" step="0.02" :value="sel.contrast" @change="setFilter('contrast', +$event.target.value)" class="w-full accent-axion"></label>
+          <label class="block text-xs">Saturação<input type="range" min="-1" max="1" step="0.05" :value="sel.saturation" @change="setFilter('saturation', +$event.target.value)" class="w-full accent-axion"></label>
+          <label class="block text-xs">Desfoque<input type="range" min="0" max="0.6" step="0.02" :value="sel.blur" @change="setFilter('blur', +$event.target.value)" class="w-full accent-axion"></label>
+          <div class="flex gap-1"><button class="ed-tool" :class="sel.grayscale && 'on'" @click="setFilter('grayscale', !sel.grayscale)">P&amp;B</button>
+            <button class="ed-tool" :class="sel.sepia && 'on'" @click="setFilter('sepia', !sel.sepia)">Sépia</button>
+            <button class="ed-tool" @click="resetFilters()">Restaurar</button></div>
+          <div><div class="ed-label">Cantos arredondados</div><input type="range" min="0" max="300" @change="setRadius(+$event.target.value)" class="w-full accent-axion"></div>
+        </div></template>
+        <div class="grid grid-cols-2 gap-1">
+          <button class="btn-secondary btn-sm" @click="group()" x-show="sel.isMulti"><i data-lucide="group" class="h-4 w-4"></i> Agrupar</button>
+          <button class="btn-secondary btn-sm" @click="ungroup()" x-show="sel.isGroup"><i data-lucide="ungroup" class="h-4 w-4"></i> Desagrupar</button>
+        </div>
+      </div></template>
+    </aside>
   </div>
 </div>
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'vendor/fabric.min.js' %}"></script>
 <script src="{% static 'js/designer.js' %}"></script>
-<script>window.AXION_LIBRARY_URL = '{% url "media_library:list" %}?formato=json&tipo=IMAGEM';</script>
+<script>window.AXION_LIBRARY_URL = '{% url "media_library:list" %}?formato=json&tipo=IMAGEM'; window.AXION_UPLOAD_URL = '{% url "media_library:upload" %}';</script>
 {% endblock %}

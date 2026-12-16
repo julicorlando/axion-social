@@ -57,8 +57,12 @@ def report(request, tab="visao-geral"):
 @company_required("analytics.view")
 @require_POST
 def sync_now(request):
-    from .tasks import sync_one_account
+    from .tasks import quick_sync_company, sync_one_account
 
+    try:
+        quick_sync_company.delay(request.company.pk)
+    except Exception:  # noqa: BLE001
+        quick_sync_company(request.company.pk)
     n = 0
     for acc in SocialAccount.objects.filter(company=request.company, status=SocialAccount.STATUS_CONNECTED):
         try:

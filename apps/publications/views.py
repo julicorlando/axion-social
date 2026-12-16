@@ -20,7 +20,7 @@ from apps.social_accounts.models import SocialAccount
 
 from . import services
 from .forms import PublicationForm
-from .models import STATUS_COLORS, Publication, PublicationStatus
+from .models import STATUS_COLORS, PostType, Publication, PublicationStatus
 from .validation import caption_stats, validate_publication
 
 
@@ -77,6 +77,8 @@ def _handle_form(request, pub=None):
             initial["campaign"] = Campaign.objects.filter(company=company, pk=cid).first()
         if mid := request.GET.get("midia"):
             initial["media_ids"] = mid
+        if (tipo := request.GET.get("tipo")) in PostType.values:
+            initial["post_type"] = tipo
     form = PublicationForm(request.POST or None, instance=pub, company=company, initial=initial)
     if request.method == "POST" and form.is_valid():
         action = request.POST.get("action", "draft")

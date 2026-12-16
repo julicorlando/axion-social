@@ -1,12 +1,12 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load axion %}
 {% block title %}Comentários{% endblock %}
 {% block content %}
 <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-  <div><h1 class="page-title">Comentários</h1><p class="muted">Recebidos por webhook e sincronização oficial. Responda sem sair da plataforma.</p></div>
+  <div><h1 class="page-title">Comentários</h1><p class="muted">Recebidos por webhook e sincronização oficial. Responda sem sair da plataforma.</p><div class="mt-2">{% live_badge %}</div></div>
   <div class="flex gap-2"><a href="?pendentes=1" class="btn-secondary">Sem resposta</a>
     <form method="post" action="{% url 'inbox:sync' %}">{% csrf_token %}<button class="btn-primary"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Sincronizar</button></form></div>
 </div>
-<div class="space-y-3">
+<div id="live-comments" class="space-y-3" hx-get="{{ request.get_full_path }}" hx-trigger="every 30s [!Array.from(document.querySelectorAll('#live-comments textarea')).some(t => t.value || t === document.activeElement)]" hx-select="#live-comments" hx-swap="outerHTML">
 {% for c in page %}
 <div class="card card-pad {% if c.is_hidden %}opacity-60{% endif %}" x-data="{r:false, text:''}">
   <div class="flex items-start gap-3">

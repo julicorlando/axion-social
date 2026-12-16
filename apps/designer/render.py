@@ -107,6 +107,23 @@ def detect_photo_box(img: Image.Image):
     return box
 
 
+def band_bottom(img: Image.Image):
+    """Fim da faixa de foto em largura total: primeira sequência de linhas lisas abaixo de 20% da altura."""
+    small = img.convert("L").resize((img.width // 4, img.height // 4))
+    sw, sh = small.size
+    px = small.load()
+
+    def flat(y):
+        vals = [px[x, y] for x in range(0, sw, 2)]
+        m = sum(vals) / len(vals)
+        return max(abs(v - m) for v in vals) < 14
+
+    for y in range(int(sh * 0.2), int(sh * 0.7)):
+        if flat(y) and flat(y + 1) and flat(y + 2):
+            return max(y * 4 - 8, 100)
+    return int(img.height * 0.4)
+
+
 def find_badge(img: Image.Image, region):
     """Localiza o selo branco do logotipo dentro de `region` (x0, y0, x1, y1).
 
@@ -138,15 +155,18 @@ def find_badge(img: Image.Image, region):
 def extract_photo(img: Image.Image, template: str = "auto"):
     """Retorna (foto, logo) — o logo é o selo branco recortado da arte antiga, quando existir."""
     img = ImageOps.exif_transpose(img).convert("RGB")
-    if template == "faixa":  # arte com foto em largura total no topo (Barbearia-1/2/3)
-        photo = img.crop((0, 0, img.width, int(img.height * 0.40)))
-        region = (0, 0, 320, 260)
+    if template == "faixa":  # arte com foto em largura total no topo
+        bottom = band_bottom(img)
+        if img.height <= 1400:  # feed: a faixa termina antes do cartão flutuante
+            bottom = min(bottom, int(img.height * 0.40))
+        photo = img.crop((0, 0, img.width, bottom))
+        region = (0, 0, 360, min(bottom, 520))
     else:
         box = detect_photo_box(img)
         if box is None:
             box = (0, 0, img.width, int(img.height * 0.45))
-        inset = 26  # remove os cantos arredondados da moldura antiga
         x0, y0, x1, y1 = box
+        inset = 26  # remove os cantos arredondados da moldura antiga
         photo = img.crop((x0 + inset, y0 + inset, x1 - inset, y1 - inset))
         region = (x0, y0, x0 + 300, y0 + 240)
     badge = find_badge(img, region)

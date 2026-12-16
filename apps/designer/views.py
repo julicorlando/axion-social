@@ -46,8 +46,20 @@ def editor(request, pk=None):
              "dark": c.dark_color, "light": c.light_color, "heading": c.heading_font, "body": c.body_font,
              "name": c.trade_name, "logo": reverse("designer:logo") if c.logo else ""}
     return render(request, "designer/editor.html", {
-        "project": project, "brand_json": json.dumps(brand), "canvas_json": json.dumps(project.canvas_json or {}),
+        "project": project, "brand": brand, "canvas_json": project.canvas_json or {},
+        "fonts": _editor_fonts(), "formats": FORMATS,
     })
+
+
+def _editor_fonts():
+    from django.contrib.staticfiles import finders
+
+    path = finders.find("fonts/fonts.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (TypeError, OSError, ValueError):
+        return {"Sans": ["Inter", "Montserrat", "Poppins"]}
 
 
 @company_required("design.manage")
@@ -62,6 +74,9 @@ def save(request, pk):
         return JsonResponse({"ok": False, "error": "Projeto muito grande."}, status=400)
     project.canvas_json = body.get("canvas") or {}
     project.name = (body.get("name") or project.name)[:150]
+    if body.get("format") in FORMATS and body["format"] != project.format:
+        project.format = body["format"]
+        _, project.width, project.height = FORMATS[project.format]
     if "is_template" in body:
         project.is_template = bool(body["is_template"])
     project.save()
@@ -71,26 +86,39 @@ def save(request, pk):
 @company_required("design.manage")
 @require_POST
 def export(request, pk):
+    """Recebe uma ou várias páginas renderizadas (data URLs) e cria as mídias na biblioteca."""
     project = get_object_or_404(DesignProject, pk=pk, company=request.company)
     try:
         body = json.loads(request.body)
-        header, b64 = body["image"].split(",", 1)
-        data = base64.b64decode(b64)
-    except (ValueError, KeyError, binascii.Error):
+        images = body.get("images") or [body["image"]]
+        decoded = []
+        for img in images[:10]:
+            header, b64 = img.split(",", 1)
+            decoded.append(("png" if "png" in header else "jpg", base64.b64decode(b64)))
+    except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
         return JsonResponse({"ok": False, "error": "Imagem inválida."}, status=400)
-    if len(data) > MAX_EXPORT:
+    if not decoded or any(len(d) > MAX_EXPORT for _, d in decoded):
         return JsonResponse({"ok": False, "error": "Imagem muito grande."}, status=400)
-    ext = "png" if "png" in header else "jpg"
+    assets = []
     try:
-        asset = create_asset_from_bytes(request.company, data, f"{project.name[:60]}.{ext}", request.user,
-                                        category="arte", title=project.name)
+        for i, (ext, data) in enumerate(decoded, start=1):
+            suffix = f"-{i}" if len(decoded) > 1 else ""
+            assets.append(create_asset_from_bytes(request.company, data, f"{project.name[:60]}{suffix}.{ext}",
+                                                  request.user, category="arte", title=project.name))
     except UploadError as exc:
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
-    project.preview = asset
+    project.preview = assets[0]
     project.save(update_fields=["preview"])
-    return JsonResponse({"ok": True, "asset": asset.pk,
-                         "publish_url": reverse("publications:create") + f"?midia={asset.pk}",
-                         "detail_url": reverse("media_library:detail", args=[asset.uuid])})
+    if len(assets) > 1:
+        tipo = "CARROSSEL"
+    elif project.format in ("stories", "capa_reels"):
+        tipo = "STORY"
+    else:
+        tipo = "IMAGEM"
+    ids = ",".join(str(a.pk) for a in assets)
+    return JsonResponse({"ok": True, "assets": [a.pk for a in assets], "asset": assets[0].pk,
+                         "publish_url": reverse("publications:create") + f"?midia={ids}&tipo={tipo}",
+                         "detail_url": reverse("media_library:detail", args=[assets[0].uuid])})
 
 
 @company_required("design.manage")
