@@ -255,3 +255,71 @@ class ReelsTests(TestCase):
         self.assertEqual((video.width, video.height), (1080, 1920))
         self.assertAlmostEqual(video.duration_seconds, 4, delta=0.3)
         self.assertEqual(cover.kind, MediaAsset.KIND_IMAGE)
+
+
+class ProfileAuditTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        make_account(self.company)
+        self.user = make_user("adm@a.com", self.company)
+
+    def _bd(self):
+        now = timezone.now()
+        media = [{"id": str(i), "caption": "Corte novo #barbearia" if i % 2 else "Agende pelo link! #corte #recife",
+                  "like_count": 20 + i, "comments_count": 2, "media_type": "IMAGE" if i % 3 else "CAROUSEL_ALBUM",
+                  "timestamp": (now - timedelta(days=5 * i + 2)).strftime("%Y-%m-%dT%H:%M:%S+0000"),
+                  "permalink": f"https://instagram.com/p/{i}", "media_url": "https://cdn/x.jpg"} for i in range(12)]
+        return {"business_discovery": {"username": "barbearia", "name": "Barbearia X", "biography": "Cortes",
+                                       "followers_count": 2000, "media_count": 120, "media": {"data": media}}}
+
+    def test_analise_completa_com_ia(self):
+        from apps.growth.audit import run_audit
+        from apps.growth.models import ProfileAudit
+
+        client = mock.Mock()
+        client.get.return_value = self._bd()
+        audit = ProfileAudit.objects.create(company=self.company, created_by=self.user, username="barbearia")
+        ai_text = "## Resumo executivo\nPerfil com **potencial**.\n- item\n## Como abordar o cliente\nOi João!"
+        with mock.patch("apps.growth.audit.GraphClient.for_account", return_value=client), \
+             mock.patch("apps.growth.audit.ai.run", return_value=ai_text) as run:
+            run_audit(audit)
+        audit.refresh_from_db()
+        self.assertEqual(audit.status, "PRONTO")
+        self.assertEqual(audit.metrics["analyzed"], 12)
+        self.assertIn("Pouco uso de Reels", [f["title"] for f in audit.findings])
+        self.assertIn("Sem link na bio", [f["title"] for f in audit.findings])
+        self.assertLess(audit.score, 80)
+        self.assertIn("barbearia", run.call_args.args[3])
+        self.client.login(email=self.user.email, password=PASSWORD)
+        r = self.client.get(reverse("growth:audit_detail", args=[audit.pk]))
+        self.assertContains(r, "<strong>potencial</strong>")
+        self.assertContains(r, "Oi João!")
+        pdf = self.client.get(reverse("growth:audit_detail", args=[audit.pk]) + "?pdf=cliente")
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+
+    def test_perfil_pessoal_ou_inexistente(self):
+        from apps.growth.audit import run_audit
+        from apps.growth.models import ProfileAudit
+        from apps.instagram.client import MetaAPIError
+
+        client = mock.Mock()
+        client.get.side_effect = MetaAPIError("Invalid user id")
+        audit = ProfileAudit.objects.create(company=self.company, username="pessoal")
+        with mock.patch("apps.growth.audit.GraphClient.for_account", return_value=client):
+            run_audit(audit)
+        self.assertEqual(audit.status, "ERRO")
+        self.assertIn("comercial", audit.error)
+
+    def test_formulario_aceita_link_e_arroba(self):
+        from apps.growth.models import ProfileAudit
+
+        self.client.login(email=self.user.email, password=PASSWORD)
+        with mock.patch("apps.growth.tasks.profile_audit_task.delay"):
+            self.client.post(reverse("growth:audits"), {"username": "https://www.instagram.com/Loja.Top/?hl=pt"})
+            self.client.post(reverse("growth:audits"), {"username": "@outra_loja"})
+        self.assertEqual(sorted(ProfileAudit.objects.values_list("username", flat=True)), ["loja.top", "outra_loja"])
+
+    def test_markdown_escapa_html(self):
+        from apps.growth.templatetags.growth_md import md_to_html
+
+        self.assertNotIn("<script>", md_to_html("## Oi\n<script>x</script>"))

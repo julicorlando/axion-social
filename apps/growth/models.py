@@ -150,3 +150,29 @@ class IntegrationSettings(models.Model):
                              choices=[("geral", "Geral"), ("barbearia", "Barbearia"),
                                       ("odontologia", "Odontologia"), ("automotiva", "Estética automotiva")])
     cta_detail = models.CharField("rodapé do story", max_length=120, default="Agende pelo link na bio")
+
+
+# ------------------------------------------------------------- análise de perfil
+class ProfileAudit(models.Model):
+    STATUS_PENDING, STATUS_DONE, STATUS_ERROR = "PROCESSANDO", "PRONTO", "ERRO"
+    company = models.ForeignKey("companies.Company", on_delete=models.CASCADE, related_name="profile_audits")
+    created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    username = models.CharField("@ do perfil", max_length=60)
+    niche = models.CharField("segmento do cliente", max_length=120, blank=True)
+    goal = models.CharField("o que você quer vender", max_length=300, blank=True)
+    status = models.CharField(max_length=12, default=STATUS_PENDING)
+    profile = models.JSONField(default=dict, blank=True)
+    metrics = models.JSONField(default=dict, blank=True)
+    findings = models.JSONField(default=list, blank=True)
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
+    ai_text = models.TextField(blank=True)
+    ai_error = models.CharField(max_length=500, blank=True)
+    error = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Análise @{self.username}"

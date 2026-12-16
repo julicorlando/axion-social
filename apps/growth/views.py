@@ -276,3 +276,66 @@ def reels_tool(request):
     return render(request, "growth/reels.html", {"form": form, "videos": videos[:60], "selected": selected})
 
 
+
+
+# ------------------------------------------------------------- análise de perfil (prospecção)
+@company_required("analytics.view")
+def audit_list(request):
+    from .models import ProfileAudit
+    from .tasks import profile_audit_task
+
+    if request.method == "POST":
+        if pk := request.POST.get("delete"):
+            ProfileAudit.objects.filter(company=request.company, pk=pk).delete()
+            return redirect("growth:audits")
+        username = request.POST.get("username", "").strip().lstrip("@").split("/")[-1].split("?")[0].lower()
+        if "instagram.com" in request.POST.get("username", ""):
+            parts = [x for x in request.POST["username"].split("/") if x and "instagram.com" not in x and ":" not in x]
+            username = (parts[0] if parts else "").lower()
+        if not username or not all(c.isalnum() or c in "._" for c in username):
+            messages.error(request, "Informe um @ válido.")
+            return redirect("growth:audits")
+        audit = ProfileAudit.objects.create(company=request.company, created_by=request.user, username=username,
+                                            niche=request.POST.get("niche", "")[:120],
+                                            goal=request.POST.get("goal", "")[:300])
+        profile_audit_task.delay(audit.pk)
+        log_action("growth.profile_audit", request=request, obj=audit)
+        return redirect("growth:audit_detail", pk=audit.pk)
+    return render(request, "growth/audits.html", {
+        "audits": ProfileAudit.objects.filter(company=request.company)[:50]})
+
+
+@company_required("analytics.view")
+def audit_detail(request, pk):
+    from .models import ProfileAudit
+
+    audit = get_object_or_404(ProfileAudit, pk=pk, company=request.company)
+    if request.method == "POST" and request.POST.get("rerun_ai"):
+        from .tasks import profile_audit_task
+
+        audit.status = ProfileAudit.STATUS_PENDING
+        audit.save(update_fields=["status"])
+        profile_audit_task.delay(audit.pk)
+        return redirect("growth:audit_detail", pk=audit.pk)
+    if fmt := request.GET.get("pdf"):
+        from .audit_pdf import build
+
+        pdf = build(audit, include_pitch=fmt == "completo")
+        resp = HttpResponse(pdf, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="diagnostico-{audit.username}.pdf"'
+        return resp
+    import re as _re
+
+    pitch = ""
+    if audit.ai_text:
+        parts = _re.split(r"(?im)^#+\s*como abordar[^\n]*\n", audit.ai_text, maxsplit=1)
+        pitch = parts[1] if len(parts) > 1 else ""
+        body = parts[0]
+    else:
+        body = ""
+    sev_order = {"alta": 0, "media": 1, "ok": 2}
+    findings = sorted(audit.findings or [], key=lambda f: sev_order.get(f["severity"], 1))
+    return render(request, "growth/audit_detail.html", {
+        "a": audit, "m": audit.metrics or {}, "p": audit.profile or {}, "findings": findings, "body": body,
+        "pitch": pitch, "high": sum(1 for f in findings if f["severity"] == "alta"),
+        "processing": audit.status == ProfileAudit.STATUS_PENDING})

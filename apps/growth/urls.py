@@ -12,5 +12,7 @@ urlpatterns = [
     path("relatorio-mensal/", views.monthly_report, name="report"),
     path("concorrentes/", views.competitor_list, name="competitors"),
     path("reels/", views.reels_tool, name="reels"),
+    path("analise-de-perfil/", views.audit_list, name="audits"),
+    path("analise-de-perfil/<int:pk>/", views.audit_detail, name="audit_detail"),
     path("aprovacao/<uuid:uuid>/link/", views.approval_link_create, name="approval_link"),
 ]

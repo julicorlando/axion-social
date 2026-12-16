@@ -65,3 +65,18 @@ def make_reel_task(asset_id, user_id, options):
     notify_user(user, "Reels pronto", "O vídeo editado e a capa estão na biblioteca. Clique para publicar.",
                 company=asset.company, level="success", link=link)
     return video.pk
+
+
+@shared_task(time_limit=1500, soft_time_limit=1400)
+def profile_audit_task(audit_id):
+    from .audit import run_audit
+    from .models import ProfileAudit
+
+    audit = ProfileAudit.objects.select_related("company", "created_by").get(pk=audit_id)
+    run_audit(audit)
+    if audit.created_by:
+        ok = audit.status == ProfileAudit.STATUS_DONE
+        notify_user(audit.created_by, f"Análise de @{audit.username} {'pronta' if ok else 'não concluída'}",
+                    audit.error or (f"Nota {audit.score}/100." if ok else ""), company=audit.company,
+                    level="success" if ok else "error", link=reverse("growth:audit_detail", args=[audit.pk]))
+    return audit.status

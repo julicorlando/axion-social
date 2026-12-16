@@ -1,0 +1,72 @@
+{% extends "base.html" %}{% load growth_md %}
+{% block title %}Análise @{{ a.username }}{% endblock %}
+{% block content %}
+<div id="audit" {% if processing %}hx-get="{{ request.path }}" hx-trigger="every 5s" hx-select="#audit" hx-swap="outerHTML"{% endif %}>
+<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div class="flex items-center gap-4">
+    <a href="{% url 'growth:audits' %}" class="btn-ghost btn-sm" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
+    {% if p.profile_picture_url %}<img src="{{ p.profile_picture_url }}" class="h-16 w-16 rounded-full object-cover ring-2 ring-axion/30" alt="">{% endif %}
+    <div><h1 class="page-title">@{{ a.username }}</h1><p class="muted">{{ p.name }}{% if a.niche %} · {{ a.niche }}{% endif %}</p>
+      {% if p.biography %}<p class="mt-1 max-w-xl whitespace-pre-line text-sm">{{ p.biography }}</p>{% endif %}
+      {% if p.website %}<a href="{{ p.website }}" target="_blank" rel="noopener" class="text-sm text-axion underline">{{ p.website }}</a>{% endif %}</div>
+  </div>
+  {% if a.status == 'PRONTO' %}<div class="flex flex-wrap gap-2">
+    <a href="https://instagram.com/{{ a.username }}" target="_blank" rel="noopener" class="btn-secondary btn-sm"><i data-lucide="instagram" class="h-4 w-4"></i> Ver perfil</a>
+    <a href="?pdf=cliente" class="btn-primary btn-sm" title="Sem a parte de abordagem comercial"><i data-lucide="file-down" class="h-4 w-4"></i> PDF para o cliente</a>
+    <a href="?pdf=completo" class="btn-secondary btn-sm"><i data-lucide="file-lock" class="h-4 w-4"></i> PDF completo (uso interno)</a>
+  </div>{% endif %}
+</div>
+
+{% if processing %}
+<div class="card card-pad flex items-center gap-3"><span class="h-5 w-5 animate-spin rounded-full border-2 border-axion border-t-transparent"></span><div><div class="font-semibold">Analisando @{{ a.username }}…</div><div class="text-sm text-slate-500">Lendo publicações e escrevendo o diagnóstico com IA. Esta página atualiza sozinha.</div></div></div>
+{% elif a.status == 'ERRO' %}
+<div class="card card-pad border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{{ a.error }}</div>
+{% else %}
+<div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+  <div class="card card-pad lg:col-span-1 text-center"><div class="text-xs text-slate-500">Nota do perfil</div><div class="text-4xl font-extrabold {% if a.score >= 70 %}text-emerald-600{% elif a.score >= 45 %}text-amber-600{% else %}text-red-600{% endif %}">{{ a.score }}</div><div class="text-xs text-slate-500">de 100 · {{ high }} prioridade{{ high|pluralize }} alta{{ high|pluralize }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Seguidores</div><div class="text-2xl font-bold">{{ m.followers }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Posts por semana</div><div class="text-2xl font-bold">{{ m.per_week }}</div><div class="text-xs text-slate-500">últimos 90 dias</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Engajamento por post</div><div class="text-2xl font-bold">{% if m.engagement_rate is not None %}{{ m.engagement_rate }}%{% else %}—{% endif %}</div><div class="text-xs text-slate-500">{{ m.avg_likes|default:"—" }} curtidas · {{ m.avg_comments|default:"—" }} coment.</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Última publicação</div><div class="text-2xl font-bold">{% if m.days_since_last is not None %}{{ m.days_since_last }}d{% else %}—{% endif %}</div><div class="text-xs text-slate-500">maior pausa: {{ m.max_gap|default:"—" }} dias</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Legendas com chamada</div><div class="text-2xl font-bold">{{ m.captions_with_cta_pct }}%</div><div class="text-xs text-slate-500">{{ m.avg_hashtags }} hashtags/post</div></div>
+</div>
+
+<div class="grid gap-6 xl:grid-cols-[1fr_380px]">
+  <div class="min-w-0 space-y-6">
+    <div class="card card-pad">
+      <h2 class="mb-3 font-bold">Diagnóstico rápido</h2>
+      <div class="space-y-2">{% for f in findings %}
+        <div class="flex gap-3 rounded-xl border p-3 {% if f.severity == 'alta' %}border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/20{% elif f.severity == 'media' %}border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20{% else %}border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/20{% endif %}">
+          <i data-lucide="{% if f.severity == 'alta' %}circle-alert{% elif f.severity == 'media' %}triangle-alert{% else %}circle-check{% endif %}" class="mt-0.5 h-5 w-5 shrink-0 {% if f.severity == 'alta' %}text-red-600{% elif f.severity == 'media' %}text-amber-600{% else %}text-emerald-600{% endif %}"></i>
+          <div><div class="font-semibold">{{ f.title }} <span class="text-xs font-normal text-slate-500">· {{ f.area }}</span></div><div class="text-sm">{{ f.detail }}</div><div class="mt-1 text-sm text-slate-600 dark:text-slate-300">➜ {{ f.action }}</div></div>
+        </div>{% endfor %}</div>
+      <p class="mt-3 text-xs text-slate-500">Referências de engajamento são médias de mercado aproximadas; os números do perfil vêm da API oficial ({{ m.analyzed }} publicações analisadas).</p>
+    </div>
+    <div class="card card-pad">
+      <div class="mb-2 flex items-center justify-between gap-2"><h2 class="font-bold"><i data-lucide="sparkles" class="inline h-4 w-4 text-axion"></i> Análise completa da IA</h2>
+        <form method="post">{% csrf_token %}<button name="rerun_ai" value="1" class="btn-ghost btn-sm"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Refazer</button></form></div>
+      {% if body %}<div class="text-sm leading-relaxed">{{ body|markdown }}</div>
+      {% else %}<div class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">A IA não respondeu{% if a.ai_error %}: {{ a.ai_error }}{% endif %}. O diagnóstico acima continua válido; clique em Refazer depois de verificar o provedor em Integrações de IA.</div>{% endif %}
+    </div>
+  </div>
+  <aside class="space-y-6">
+    {% if pitch %}<div class="card card-pad border-axion/40 ring-1 ring-axion/20" x-data="{ok:false}">
+      <div class="mb-2 flex items-center justify-between"><h2 class="font-bold"><i data-lucide="handshake" class="inline h-4 w-4 text-axion"></i> Como abordar o cliente</h2>
+        <button type="button" class="btn-secondary btn-sm" @click="navigator.clipboard.writeText($refs.p.innerText);ok=true"><span x-text="ok?'Copiado':'Copiar'"></span></button></div>
+      <div x-ref="p" class="text-sm leading-relaxed">{{ pitch|markdown }}</div>
+      <p class="mt-2 text-xs text-slate-500">Só para você: não vai no PDF do cliente.</p>
+    </div>{% endif %}
+    <div class="card card-pad"><h2 class="mb-2 font-bold">Formatos usados</h2>
+      {% for k, v in m.formats.items %}<div class="flex justify-between border-b border-slate-100 py-1.5 text-sm dark:border-slate-800"><span>{{ k }}</span><span><b>{{ v }}</b> posts{% for fk, fv in m.format_engagement.items %}{% if fk == k %} · {{ fv }} interações/post{% endif %}{% endfor %}</span></div>{% endfor %}
+      {% if m.top_hashtags %}<div class="mt-3 flex flex-wrap gap-1">{% for t in m.top_hashtags %}<span class="badge bg-slate-100 dark:bg-slate-800">{{ t }}</span>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="card card-pad"><h2 class="mb-3 font-bold">Publicações com melhor resultado</h2>
+      <div class="grid grid-cols-3 gap-2">{% for t in m.top_posts %}<a href="{{ t.permalink }}" target="_blank" rel="noopener" class="group relative overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800" title="{{ t.caption }}">
+        {% if t.image %}<img src="{{ t.image }}" class="aspect-square w-full object-cover" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="aspect-square"></div>{% endif %}
+        <span class="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[10px] text-white">❤ {{ t.likes|default:0 }} · 💬 {{ t.comments|default:0 }}</span></a>{% endfor %}</div>
+    </div>
+  </aside>
+</div>
+{% endif %}
+</div>
+{% endblock %}

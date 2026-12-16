@@ -29,6 +29,7 @@ MENU = [
     ]),
     ("Inteligência artificial", [
         ("Axion AI", "ai:hub", "sparkles", "ai.use"),
+        ("Análise de perfil", "growth:audits", "scan-search", "analytics.view"),
         ("Gerador de legendas", "ai:caption", "pen-line", "ai.use"),
         ("Planejamento mensal", "growth:plan", "calendar-range", "ai.use"),
     ]),
