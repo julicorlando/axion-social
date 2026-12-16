@@ -31,6 +31,7 @@ COPY --from=assets /build/static/css ./static/css
 COPY --from=assets /build/static/vendor ./static/vendor
 RUN SECRET_KEY=build-only DEBUG=0 python manage.py collectstatic --noinput -v0 \
  && mkdir -p /app/media /app/backups \
+ && chown axion:axion /app \
  && chown -R axion:axion /app/media /app/backups /app/staticfiles \
  && chmod +x docker/entrypoint.sh scripts/*.sh
 USER axion

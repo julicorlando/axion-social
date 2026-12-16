@@ -37,7 +37,7 @@ case "$ROLE" in
     ;;
   beat)
     wait_for_db
-    exec celery -A config beat --loglevel=INFO --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    exec celery -A config beat --loglevel=INFO --pidfile= --scheduler django_celery_beat.schedulers:DatabaseScheduler
     ;;
   manage)
     shift
