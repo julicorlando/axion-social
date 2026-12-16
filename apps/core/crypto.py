@@ -21,7 +21,21 @@ def _fernet() -> MultiFernet:
                 raise ImproperlyConfigured("Defina FIELD_ENCRYPTION_KEYS para criptografar tokens.")
         derived = base64.urlsafe_b64encode(hashlib.sha256(settings.SECRET_KEY.encode()).digest())
         keys = [derived.decode()]
-    return MultiFernet([Fernet(k.encode()) for k in keys])
+    return MultiFernet([Fernet(_as_fernet_key(k)) for k in keys])
+
+
+def _as_fernet_key(raw: str) -> bytes:
+    """Aceita uma chave Fernet válida ou deriva uma (SHA-256) de qualquer segredo forte.
+
+    Permite usar segredos gerados automaticamente pelo Coolify (SERVICE_BASE64_*).
+    """
+    try:
+        Fernet(raw.encode())
+        return raw.encode()
+    except (ValueError, TypeError):
+        if len(raw) < 32:
+            raise ImproperlyConfigured("FIELD_ENCRYPTION_KEYS: use uma chave com pelo menos 32 caracteres.")
+        return base64.urlsafe_b64encode(hashlib.sha256(raw.encode()).digest())
 
 
 def encrypt(value: str) -> str:

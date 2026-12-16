@@ -21,9 +21,9 @@ O Coolify lista automaticamente as variáveis usadas no `docker-compose.yml`. Pr
 
 | Variável | Como gerar / valor |
 |---|---|
-| `SECRET_KEY` | `python -c "import secrets; print(secrets.token_urlsafe(60))"` |
-| `FIELD_ENCRYPTION_KEYS` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` — **guarde uma cópia segura** |
-| `POSTGRES_PASSWORD` | senha forte exclusiva |
+| `SERVICE_BASE64_64_DJANGOSECRET` | **gerada automaticamente** pelo Coolify (SECRET_KEY) |
+| `SERVICE_BASE64_64_FIELDENCRYPTION` | **gerada automaticamente** (chave de criptografia dos tokens) — **copie e guarde uma cópia segura** |
+| `SERVICE_PASSWORD_POSTGRES` | **gerada automaticamente** (senha do PostgreSQL) |
 | `SITE_URL` | `https://social.applanner.com.br` |
 | `ALLOWED_HOSTS` | `social.applanner.com.br` |
 | `CSRF_TRUSTED_ORIGINS` | `https://social.applanner.com.br` |
@@ -31,7 +31,7 @@ O Coolify lista automaticamente as variáveis usadas no `docker-compose.yml`. Pr
 | `META_WEBHOOK_VERIFY_TOKEN` | texto aleatório que você também informa na Meta |
 | `EMAIL_*` | SMTP para recuperação de senha e convites |
 
-Marque `SECRET_KEY`, `FIELD_ENCRYPTION_KEYS`, `POSTGRES_PASSWORD`, `INSTAGRAM_APP_SECRET` e `EMAIL_HOST_PASSWORD` como **secretas**.
+Marque `INSTAGRAM_APP_SECRET` e `EMAIL_HOST_PASSWORD` como **secretas**.
 
 ## 5. Deploy
 Clique em **Deploy**. O container `web` executa automaticamente `migrate` e `bootstrap_axion` (idempotente) antes de subir o Gunicorn. O healthcheck usa `/health/`.
