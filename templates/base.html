@@ -5,12 +5,12 @@
   <title>{% block title %}Axion Social{% endblock %} · Axion Social</title>
   {% block head %}{% endblock %}
 </head>
-<body class="min-h-screen" x-data="layout()" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="min-h-screen" x-data="layout('{{ request.user.pk|escapejs }}')" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <!-- Overlay mobile -->
   <div x-cloak x-show="mobileOpen" x-transition.opacity @click="mobileOpen=false" class="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-sm lg:hidden"></div>
 
   <!-- Menu lateral -->
-  <aside :class="[collapsed ? 'lg:w-20' : 'lg:w-72', mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
+  <aside id="sidebar" @pointermove="armMenu()" @pointerdown="armMenu()" @keydown="armMenu()" @focusin="armMenu()" @scroll.capture="armMenu()" :class="[collapsed ? 'lg:w-20' : 'lg:w-72', mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
          class="fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-navy text-white transition-all duration-300">
     <div class="flex h-16 shrink-0 items-center gap-3 border-b border-white/5 px-4">
       <img src="{% static 'img/logo-mark.svg' %}" alt="" class="h-9 w-9 shrink-0">
@@ -18,10 +18,15 @@
         <div class="font-display text-[15px] font-extrabold tracking-[.12em]">AXION <span class="font-normal text-violet-300">SOCIAL</span></div>
         <div class="text-[10px] text-slate-400">Axion Web Digital</div>
       </div>
-      <button class="ml-auto hidden rounded-lg p-1.5 text-slate-400 hover:bg-white/5 hover:text-white lg:block" @click="toggleCollapse()" :title="collapsed ? 'Expandir menu' : 'Recolher menu'">
+      <button id="menu-collapse" x-show="!collapsed" aria-label="Recolher menu" class="ml-auto hidden rounded-lg p-1.5 text-slate-400 hover:bg-white/5 hover:text-white lg:block" @click="toggleCollapse()" :title="collapsed ? 'Expandir menu' : 'Recolher menu'">
         <i data-lucide="panel-left" class="h-5 w-5"></i>
       </button>
       <button class="ml-auto rounded-lg p-1.5 text-slate-400 lg:hidden" @click="mobileOpen=false" aria-label="Fechar menu"><i data-lucide="x" class="h-5 w-5"></i></button>
+    </div>
+    <div x-cloak x-show="collapsed" class="shrink-0 px-3 pt-3">
+      <button id="menu-expand" type="button" class="nav-link w-full justify-center" style="justify-content:center" @click="toggleCollapse()" title="Expandir menu" aria-label="Expandir menu" aria-controls="sidebar" aria-expanded="false">
+        <i data-lucide="panel-left" class="h-5 w-5"></i>
+      </button>
     </div>
     <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-4 [scrollbar-width:thin]">
       {% for section in menu %}
@@ -99,7 +104,7 @@
 
   <script src="{% static 'vendor/lucide.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
-  <script src="{% static 'js/app.js' %}"></script>
+  <script src="{% static 'js/app.js' %}?v=menu2"></script>
   {% block scripts %}{% endblock %}
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
 </body>
