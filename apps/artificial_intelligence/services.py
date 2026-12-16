@@ -43,7 +43,7 @@ def brand_context(company):
     return " ".join(parts)
 
 
-def run(company, user, feature, prompt, max_tokens=1200):
+def run(company, user, feature, prompt, max_tokens=1200, checkpoint=None):
     providers = get_providers(company)
     if not providers:
         raise AIUnavailable("Nenhum provedor de IA configurado. Configure em Configurações › Integrações de IA.")
@@ -54,7 +54,12 @@ def run(company, user, feature, prompt, max_tokens=1200):
     errors = []
     for config in providers:  # se um provedor falhar, tenta o próximo
         try:
-            result = generate(config, system, prompt, max_tokens)
+            if checkpoint:
+                checkpoint()
+                result = generate(config, system, prompt, max_tokens, checkpoint=checkpoint)
+                checkpoint()
+            else:
+                result = generate(config, system, prompt, max_tokens)
         except AIProviderError as exc:
             AIUsage.objects.create(company=company, user=user, provider=config.provider, model=config.model,
                                    feature=feature, success=False, error=str(exc)[:1000])

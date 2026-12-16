@@ -6,7 +6,7 @@
   <div class="flex items-center gap-4">
     <a href="{% url 'growth:audits' %}" class="btn-ghost btn-sm" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
     {% if p.profile_picture_url %}<img src="{{ p.profile_picture_url }}" class="h-16 w-16 rounded-full object-cover ring-2 ring-axion/30" alt="">{% endif %}
-    <div><h1 class="page-title">@{{ a.username }}</h1><p class="muted">{{ p.name }}{% if a.niche %} · {{ a.niche }}{% endif %}</p>
+    <div><h1 class="page-title">@{{ a.username }}</h1>{% if a.status == "PRONTO" %}<p class="muted text-sm">{{ a.stage }} · {{ a.elapsed }} (min:s)</p>{% endif %}<p class="muted">{{ p.name }}{% if a.niche %} · {{ a.niche }}{% endif %}</p>
       {% if p.biography %}<p class="mt-1 max-w-xl whitespace-pre-line text-sm">{{ p.biography }}</p>{% endif %}
       {% if p.website %}<a href="{{ p.website }}" target="_blank" rel="noopener" class="text-sm text-axion underline">{{ p.website }}</a>{% endif %}</div>
   </div>
@@ -17,8 +17,22 @@
   </div>{% endif %}
 </div>
 
-{% if processing %}
-<div class="card card-pad flex items-center gap-3"><span class="h-5 w-5 animate-spin rounded-full border-2 border-axion border-t-transparent"></span><div><div class="font-semibold">Analisando @{{ a.username }}…</div><div class="text-sm text-slate-500">{% if a.audit_attempts %}Tentativa {{ a.audit_attempts }} de 3. {% if p %}Preparando o diagnóstico com IA.{% else %}Consultando o Instagram.{% endif %}{% else %}Aguardando processamento.{% endif %} Esta página atualiza sozinha.</div></div></div>
+{% if processing or a.status == "PAUSADA" or a.status == "CANCELADA" %}
+<section class="card card-pad space-y-3" aria-live="polite">
+  <div class="flex flex-wrap items-center gap-3">
+    {% if processing %}<span class="h-5 w-5 animate-spin rounded-full border-2 border-axion border-t-transparent"></span>{% endif %}
+    <strong>{{ a.stage }}</strong>
+    {% if processing %}<span class="badge bg-sky-50 text-sky-700">Posição na fila · {{ a.position }}ª</span>{% endif %}
+    <span class="muted">Tempo decorrido · {{ a.elapsed }} (min:s)</span>
+  </div>
+  <p class="muted text-sm">{% if processing %}{% if a.audit_started %}Tentativa {{ a.audit_attempts }} de 2. {% endif %}Uma análise por vez. Atualização automática a cada 5 segundos.{% elif a.status == "PAUSADA" %}Ao retomar, o perfil volta ao fim da fila. As métricas coletadas serão reutilizadas.{% else %}Processamento cancelado. Você pode refazer a análise quando quiser.{% endif %}</p>
+  <div class="flex flex-wrap gap-3">
+    {% if processing %}<form method="post">{% csrf_token %}<button class="btn-secondary" name="action" value="pause">Pausar</button></form>
+    {% elif a.status == "PAUSADA" %}<form method="post">{% csrf_token %}<button class="btn-primary" name="action" value="resume">Retomar</button></form>
+    {% else %}<form method="post">{% csrf_token %}<button class="btn-primary" name="rerun_ai" value="1">Refazer</button></form>{% endif %}
+    {% if processing or a.status == "PAUSADA" %}<form method="post">{% csrf_token %}<button class="btn-secondary" name="action" value="cancel">Cancelar</button></form>{% endif %}
+  </div>
+</section>
 {% elif a.status == 'ERRO' %}
 <div class="card card-pad border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{{ a.error }}<form method="post">{% csrf_token %}<button class="btn-secondary mt-3" name="rerun_ai" value="1">Tentar novamente</button></form></div>
 {% else %}

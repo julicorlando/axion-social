@@ -161,6 +161,8 @@ class ProfileAudit(models.Model):
     niche = models.CharField("segmento do cliente", max_length=120, blank=True)
     goal = models.CharField("o que você quer vender", max_length=300, blank=True)
     status = models.CharField(max_length=12, default=STATUS_PENDING)
+    queued_at = models.DateTimeField(default=timezone.now)
+    elapsed_seconds = models.PositiveIntegerField(default=0)
     audit_attempts = models.PositiveSmallIntegerField(default=0)
     audit_started = models.DateTimeField(null=True, blank=True)
     profile = models.JSONField(default=dict, blank=True)
@@ -173,8 +175,48 @@ class ProfileAudit(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     finished_at = models.DateTimeField(null=True, blank=True)
 
+    @property
+    def elapsed(self):
+        seconds = self.elapsed_seconds
+        if self.status == self.STATUS_PENDING:
+            seconds += max(0, int((timezone.now() - self.queued_at).total_seconds()))
+        elif self.status not in ("PAUSADA", "CANCELADA") and self.finished_at:
+            seconds += max(0, int((self.finished_at - self.queued_at).total_seconds()))
+        return "%02d:%02d" % divmod(seconds, 60)
+
+    @property
+    def stage(self):
+        if self.status != self.STATUS_PENDING:
+            return {"PRONTO": "Concluído" if not self.ai_error else "Parcial", "ERRO": "Erro",
+                    "PAUSADA": "Pausada", "CANCELADA": "Cancelada"}.get(self.status, self.status)
+        if not self.audit_started:
+            return "Aguardando"
+        return "Gerando diagnóstico" if self.metrics else "Coletando dados"
+
+    @property
+    def position(self):
+        if self.status != self.STATUS_PENDING:
+            return None
+        if self.audit_started:
+            return 1
+        return 1 + ProfileAudit.objects.filter(status=self.STATUS_PENDING).filter(
+            models.Q(audit_started__isnull=False) | models.Q(queued_at__lt=self.queued_at) |
+            models.Q(queued_at=self.queued_at, pk__lt=self.pk)).count()
+
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(models.functions.Lower("username"), "company",
+                                    condition=models.Q(status__in=["PROCESSANDO", "PAUSADA"]),
+                                    name="growth_one_open_handle"),
+        ]
 
     def __str__(self):
         return f"Análise @{self.username}"
+
+
+class AuditSlot(models.Model):
+    """Uma reserva global, inclusive entre workers diferentes."""
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    owner = models.CharField(max_length=64, blank=True)
+    expires = models.DateTimeField(null=True)

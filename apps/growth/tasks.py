@@ -67,78 +67,91 @@ def make_reel_task(asset_id, user_id, options):
     return video.pk
 
 
-# A reserva dura mais que o limite rígido do worker.
-AUDIT_LIMIT = 300
-MAX_ATTEMPTS = 3
+AUDIT_LIMIT = 900
+MAX_ATTEMPTS = 2
+
+
+def wake_audits():
+    try:
+        profile_audit_task.apply_async(expires=90, retry=False)
+    except Exception:
+        logger.exception("Agendador retomará a fila de análises")
 
 
 @shared_task
 def recover_profile_audits():
-    from datetime import timedelta
-    from django.db.models import Q
     from django.utils import timezone
-    from .models import ProfileAudit
-
-    now = timezone.now()
-    due = ProfileAudit.objects.filter(status=ProfileAudit.STATUS_PENDING).filter(
-        Q(audit_started__isnull=True, created_at__lte=now - timedelta(minutes=1)) |
-        Q(audit_started__lte=now - timedelta(seconds=AUDIT_LIMIT + 30))
-    ).order_by("created_at", "pk")
-    ids = list(due.values_list("pk", flat=True)[:50])
-    for pk in ids:
-        profile_audit_task.apply_async(args=[pk], expires=120)
-    return len(ids)
+    from .models import AuditSlot, ProfileAudit
+    if AuditSlot.objects.filter(expires__gt=timezone.now()).exists():
+        return
+    if ProfileAudit.objects.filter(status=ProfileAudit.STATUS_PENDING).exists():
+        wake_audits()
 
 
-@shared_task(time_limit=AUDIT_LIMIT, soft_time_limit=AUDIT_LIMIT - 20)
-def profile_audit_task(audit_id):
+def _retry_or_finish(audit):
+    from django.utils import timezone
+    if audit.audit_attempts < MAX_ATTEMPTS:
+        audit.audit_started = None
+        audit.save(update_fields=["audit_started"])
+        return
+    audit.finished_at = timezone.now()
+    msg = "Não foi possível concluir após duas tentativas. Você pode refazer a análise."
+    if audit.score is not None and audit.metrics:
+        audit.status, audit.ai_text, audit.ai_error = audit.STATUS_DONE, "", msg
+    else:
+        audit.status, audit.error = audit.STATUS_ERROR, msg
+    audit.save(update_fields=["status", "ai_text", "ai_error", "error", "finished_at"])
+
+
+@shared_task(time_limit=AUDIT_LIMIT, soft_time_limit=AUDIT_LIMIT - 30)
+def profile_audit_task(audit_id=None):
+    # Mensagens antigas também apenas acordam a fila. A ordem vem do banco.
     from datetime import timedelta
+    from uuid import uuid4
     from django.db import transaction
     from django.utils import timezone
-    from .audit import run_audit
-    from .models import ProfileAudit
+    from .audit import run_audit, AuditStopped
+    from .models import AuditSlot, ProfileAudit
 
+    token = uuid4().hex
+    pending = ProfileAudit.objects.filter(status=ProfileAudit.STATUS_PENDING)
     with transaction.atomic():
-        audit = ProfileAudit.objects.select_for_update().filter(
-            pk=audit_id, status=ProfileAudit.STATUS_PENDING).first()
+        slot, _ = AuditSlot.objects.select_for_update().get_or_create(pk=1)
         now = timezone.now()
-        if not audit or (audit.audit_started and audit.audit_started > now - timedelta(seconds=AUDIT_LIMIT + 30)):
-            return "IGNORADA"
-        exhausted = audit.audit_attempts >= MAX_ATTEMPTS
-        if exhausted:
-            audit.audit_started = now
-            audit.save(update_fields=["audit_started"])
-        else:
-            audit.audit_attempts += 1
-            audit.audit_started = now
-            audit.save(update_fields=["audit_attempts", "audit_started"])
+        if slot.expires and slot.expires > now:
+            return "OCUPADO"
+        # O prazo excede o limite rígido do Celery. Uma reserva vencida indica interrupção.
+        for old in pending.select_for_update().filter(audit_started__isnull=False):
+            _retry_or_finish(old)
+        audit = pending.select_for_update().order_by("queued_at", "pk").first()
+        if not audit:
+            return "VAZIA"
+        slot.owner = token
+        slot.expires = now + timedelta(seconds=AUDIT_LIMIT + 30)
+        slot.save()
+        audit.audit_attempts += 1
+        audit.audit_started = now
+        audit.save(update_fields=["audit_attempts", "audit_started"])
 
-    if not exhausted:
+    try:
         try:
             run_audit(audit)
+        except AuditStopped:
+            return "INTERROMPIDA"
         except Exception:
-            logger.exception("Análise %s interrompida na tentativa %s", audit_id, audit.audit_attempts)
-            if audit.audit_attempts < MAX_ATTEMPTS:
-                # O próximo ciclo do Beat poderá retomar após um minuto.
-                ProfileAudit.objects.filter(pk=audit_id, status=ProfileAudit.STATUS_PENDING).update(
-                    audit_started=timezone.now() - timedelta(seconds=AUDIT_LIMIT - 30))
-                return "AGUARDANDO"
-            exhausted = True
-    if exhausted:
-        audit.refresh_from_db()
-        if audit.status != ProfileAudit.STATUS_PENDING:
-            return audit.status
-        audit.finished_at = timezone.now()
-        msg = "Tempo esgotado ou falha após três tentativas. Tente novamente."
-        if audit.score is not None and audit.metrics:
-            audit.status = ProfileAudit.STATUS_DONE
-            audit.ai_text, audit.ai_error = "", msg
-        else:
-            audit.status, audit.error = ProfileAudit.STATUS_ERROR, msg
-        audit.save(update_fields=["status", "ai_text", "ai_error", "error", "finished_at"])
-    if audit.created_by:
-        ok = audit.status == ProfileAudit.STATUS_DONE
-        notify_user(audit.created_by, f"Análise de @{audit.username} {'pronta' if ok else 'não concluída'}",
-                    audit.error or (f"Nota {audit.score}/100." if ok else ""), company=audit.company,
-                    level="success" if ok else "error", link=reverse("growth:audit_detail", args=[audit.pk]))
-    return audit.status
+            logger.exception("Análise %s, tentativa %s", audit.pk, audit.audit_attempts)
+            with transaction.atomic():
+                current = pending.select_for_update().filter(pk=audit.pk, audit_started=now).first()
+                if not current:
+                    return "INTERROMPIDA"
+                _retry_or_finish(current)
+                audit = current
+        if audit.status != audit.STATUS_PENDING and audit.created_by:
+            ok = audit.status == audit.STATUS_DONE and not audit.ai_error
+            notify_user(audit.created_by, f"Análise de @{audit.username} {'pronta' if ok else 'incompleta'}",
+                        audit.error or audit.ai_error or f"Nota {audit.score}/100.", company=audit.company,
+                        level="success" if ok else "error", link=reverse("growth:audit_detail", args=[audit.pk]))
+        return audit.status
+    finally:
+        if AuditSlot.objects.filter(pk=1, owner=token).update(owner="", expires=None) and pending.exists():
+            wake_audits()

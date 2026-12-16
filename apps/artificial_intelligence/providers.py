@@ -32,7 +32,7 @@ def _post(url, json, headers, timeout=90):
     return r.json()
 
 
-def generate(config, system: str, prompt: str, max_tokens: int = 1200) -> AIResult:
+def generate(config, system: str, prompt: str, max_tokens: int = 1200, checkpoint=None) -> AIResult:
     p = config.provider
     if p == "openai":
         base = (config.base_url or "https://api.openai.com").rstrip("/")
@@ -66,6 +66,8 @@ def generate(config, system: str, prompt: str, max_tokens: int = 1200) -> AIResu
     if p == "ollama":
         if not config.base_url:
             raise AIProviderError("Informe a URL do servidor Ollama.")
+        if checkpoint:
+            return _audit_stream(config, system, prompt, max_tokens, checkpoint)
         data = _post(f"{config.base_url.rstrip('/')}/api/chat", {
             "model": config.model, "stream": False, "keep_alive": "30m",
             "options": {"num_predict": max_tokens, "num_ctx": 4096, "temperature": 0.7},
@@ -74,3 +76,38 @@ def generate(config, system: str, prompt: str, max_tokens: int = 1200) -> AIResu
         return AIResult(data.get("message", {}).get("content", ""), data.get("prompt_eval_count", 0),
                         data.get("eval_count", 0))
     raise AIProviderError("Provedor desconhecido.")
+
+
+def _audit_stream(config, system, prompt, max_tokens, checkpoint):
+    """Fecha a conexão com o Ollama assim que a análise é pausada ou cancelada."""
+    import json
+    import time
+
+    payload = {
+        "model": config.model, "stream": True, "keep_alive": "30m", "think": False,
+        "options": {"num_predict": max_tokens, "num_ctx": 4096, "temperature": 0.5},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+    }
+    parts = []
+    last = time.monotonic()
+    try:
+        with httpx.stream("POST", config.base_url.rstrip("/") + "/api/chat", json=payload,
+                          timeout=settings.OLLAMA_TIMEOUT) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if time.monotonic() - last >= 2:
+                    checkpoint()
+                    last = time.monotonic()
+                if not line:
+                    continue
+                chunk = json.loads(line)
+                if chunk.get("error"):
+                    raise AIProviderError("Ollama interrompeu a geração.")
+                parts.append(chunk.get("message", {}).get("content", ""))
+                if chunk.get("done"):
+                    if chunk.get("done_reason") == "length":
+                        raise AIProviderError("Resposta incompleta do Ollama.")
+                    return AIResult("".join(parts), chunk.get("prompt_eval_count", 0), chunk.get("eval_count", 0))
+    except (httpx.HTTPError, ValueError) as exc:
+        raise AIProviderError("Falha na geração local: " + type(exc).__name__) from exc
+    raise AIProviderError("Resposta interrompida do Ollama.")

@@ -232,10 +232,27 @@ Escreva em português do Brasil, em Markdown, com exatamente estas seções (use
 ## Plano de 90 dias
 ## Como abordar o cliente
 (mensagem curta de WhatsApp/direct pronta para enviar + 3 argumentos de venda + resposta para a objeção “está caro”)
-Use somente os números fornecidos; não invente métricas, preços ou resultados garantidos."""
+Seja conciso, use até 550 palavras e complete todas as seções. Use somente os números fornecidos; não invente métricas, preços ou resultados garantidos."""
+
+
+class AuditStopped(Exception):
+    pass
 
 
 def run_audit(audit: ProfileAudit):
+    active = ProfileAudit.objects.filter(pk=audit.pk, status=ProfileAudit.STATUS_PENDING,
+                                         audit_started=audit.audit_started)
+
+    def check():
+        if not active.exists():
+            raise AuditStopped()
+
+    def persist():
+        if not active.update(**{k: getattr(audit, k) for k in (
+                "status", "error", "finished_at", "profile", "metrics", "findings", "score", "ai_text", "ai_error")}):
+            raise AuditStopped()
+
+    check()
     if audit.profile and audit.metrics and audit.score is not None:
         bd, metrics, findings = audit.profile, audit.metrics, audit.findings
     else:
@@ -244,14 +261,14 @@ def run_audit(audit: ProfileAudit):
         except AuditError as exc:
             audit.status, audit.error = ProfileAudit.STATUS_ERROR, str(exc)[:500]
             audit.finished_at = timezone.now()
-            audit.save(force_update=True)
+            persist()
             return audit
         metrics = compute(bd)
         findings, score = diagnose(metrics)
         audit.profile = {k: bd.get(k) for k in ("username", "name", "biography", "website", "profile_picture_url",
                                                 "followers_count", "follows_count", "media_count")}
         audit.metrics, audit.findings, audit.score = metrics, findings, score
-        audit.save(force_update=True)
+        persist()
     compact = {k: v for k, v in metrics.items() if k not in ("top_posts", "worst_posts")}
     compact["melhores_posts"] = [{k: p[k] for k in ("type", "likes", "comments", "caption")}
                                  for p in metrics["top_posts"][:3]]
@@ -263,14 +280,14 @@ def run_audit(audit: ProfileAudit):
         findings="\n".join(f"- [{x['severity']}] {x['title']}: {x['detail']}" for x in findings),
         captions="\n".join(f"- {c}" for c in caps if c) or "(sem legendas)")
     try:
-        audit.ai_text = ai.run(audit.company, audit.created_by, "analise_perfil", prompt, max_tokens=3000).strip()
+        audit.ai_text = ai.run(audit.company, audit.created_by, "analise_perfil", prompt, max_tokens=2100, checkpoint=check).strip()
         audit.ai_error = ""
     except ai.AIUnavailable as exc:
         audit.ai_error = str(exc)[:500]
-        if audit.audit_attempts < 3 and any(x in str(exc).lower() for x in ("timeout", "timed out", "tempo limite", "resposta vazia", "503", "502")):
+        if audit.audit_attempts < 2 and not any(x in str(exc) for x in ("Créditos de IA", "Nenhum provedor")):
             raise
         audit.ai_text = ""
     audit.status = ProfileAudit.STATUS_DONE
     audit.finished_at = timezone.now()
-    audit.save(force_update=True)
+    persist()
     return audit

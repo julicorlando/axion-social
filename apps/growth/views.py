@@ -282,7 +282,8 @@ def reels_tool(request):
 @company_required("analytics.view")
 def audit_list(request):
     from .models import ProfileAudit
-    from .tasks import profile_audit_task
+    from .tasks import wake_audits
+    from django.db import IntegrityError, transaction
 
     if request.method == "POST":
         if pk := request.POST.get("delete"):
@@ -292,13 +293,18 @@ def audit_list(request):
         if "instagram.com" in request.POST.get("username", ""):
             parts = [x for x in request.POST["username"].split("/") if x and "instagram.com" not in x and ":" not in x]
             username = (parts[0] if parts else "").lower()
-        if not username or not all(c.isalnum() or c in "._" for c in username):
+        username = username.strip().lstrip("@").lower()
+        if not username or len(username) > 30 or not username.isascii() or not all(c.isalnum() or c in "._" for c in username):
             messages.error(request, "Informe um @ válido.")
             return redirect("growth:audits")
-        audit = ProfileAudit.objects.create(company=request.company, created_by=request.user, username=username,
-                                            niche=request.POST.get("niche", "")[:120],
-                                            goal=request.POST.get("goal", "")[:300])
-        profile_audit_task.delay(audit.pk)
+        try:
+            with transaction.atomic():
+                audit = ProfileAudit.objects.create(company=request.company, created_by=request.user,
+                    username=username, niche=request.POST.get("niche", "")[:120],
+                    goal=request.POST.get("goal", "")[:300])
+        except IntegrityError:
+            return _existing_audit(request, username)
+        transaction.on_commit(wake_audits)
         log_action("growth.profile_audit", request=request, obj=audit)
         return redirect("growth:audit_detail", pk=audit.pk)
     from django.core.paginator import Paginator
@@ -308,12 +314,23 @@ def audit_list(request):
     term = q.lstrip("@").strip()
     # A Meta pode devolver a mesma resposta para contas pessoais e inexistentes.
     audits = ProfileAudit.objects.filter(company=request.company).exclude(
-        profile={}, status__in=[ProfileAudit.STATUS_PENDING, ProfileAudit.STATUS_ERROR]
+        profile={}, status=ProfileAudit.STATUS_ERROR
     ).order_by("-created_at", "-pk")
     if term:
         audits = audits.filter(Q(username__icontains=term) | Q(profile__name__icontains=term))
     page = Paginator(audits, 10).get_page(request.GET.get("page"))
-    return render(request, "growth/audits.html", {"audits": page, "q": q})
+    return render(request, "growth/audits.html", {"audits": page, "q": q,
+        "refresh": any(a.status == ProfileAudit.STATUS_PENDING for a in page)})
+
+
+def _existing_audit(request, username):
+    from .models import ProfileAudit
+    current = ProfileAudit.objects.filter(company=request.company, username__iexact=username,
+                                          status__in=["PROCESSANDO", "PAUSADA"]).first()
+    if not current:
+        raise
+    messages.info(request, "Este perfil já tem uma análise em andamento ou pausada.")
+    return redirect("growth:audit_detail", pk=current.pk)
 
 
 @company_required("analytics.view")
@@ -321,13 +338,37 @@ def audit_detail(request, pk):
     from .models import ProfileAudit
 
     audit = get_object_or_404(ProfileAudit, pk=pk, company=request.company)
-    if request.method == "POST" and request.POST.get("rerun_ai"):
-        from .tasks import profile_audit_task
+    if request.method == "POST":
+        from django.db import IntegrityError, transaction
+        from .tasks import wake_audits
 
-        if ProfileAudit.objects.filter(pk=audit.pk).exclude(status=ProfileAudit.STATUS_PENDING).update(
-                status=ProfileAudit.STATUS_PENDING, audit_started=None, audit_attempts=0,
-                finished_at=None, error="", ai_error=""):
-            profile_audit_task.delay(audit.pk)
+        action = "redo" if request.POST.get("rerun_ai") else request.POST.get("action")
+        try:
+            with transaction.atomic():
+                audit = get_object_or_404(ProfileAudit.objects.select_for_update(), pk=pk, company=request.company)
+                now = timezone.now()
+                if ((action == "pause" and audit.status == "PROCESSANDO") or
+                        (action == "cancel" and audit.status in ("PROCESSANDO", "PAUSADA"))):
+                    if audit.status == "PROCESSANDO":
+                        audit.elapsed_seconds += max(0, int((now - audit.queued_at).total_seconds()))
+                        if audit.audit_started:
+                            audit.audit_attempts = max(0, audit.audit_attempts - 1)
+                    audit.status = "PAUSADA" if action == "pause" else "CANCELADA"
+                    audit.audit_started = None
+                    audit.finished_at = now if action == "cancel" else None
+                    audit.save()
+                elif ((action == "resume" and audit.status == "PAUSADA") or
+                      (action == "redo" and audit.status in ("ERRO", "PRONTO", "CANCELADA"))):
+                    if action == "redo":
+                        audit.elapsed_seconds = audit.audit_attempts = 0
+                    audit.queued_at = now
+                    audit.audit_started = audit.finished_at = None
+                    audit.status = "PROCESSANDO"
+                    audit.error = audit.ai_error = ""
+                    audit.save()
+                    transaction.on_commit(wake_audits)
+        except IntegrityError:
+            return _existing_audit(request, audit.username)
         return redirect("growth:audit_detail", pk=audit.pk)
     if fmt := request.GET.get("pdf"):
         from .audit_pdf import build
