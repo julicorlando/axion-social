@@ -19,7 +19,7 @@
     <a href="{% url 'accounts:security' %}" class="btn-secondary w-full"><i data-lucide="shield-check" class="h-4 w-4"></i> Segurança e sessões</a>
   </div>
 </div>
-<form class="card card-pad mt-6 space-y-3" x-data="{ enabled: autoMenu }" @submit.prevent="saveMenu($el)">
+<form class="card card-pad mt-6 space-y-3" data-loading="off" x-data="{ enabled: autoMenu }" @submit.prevent="saveMenu($el)">
   <h2 class="font-bold">Menu lateral</h2>
   <p class="muted text-sm">Escolha quando recolher o menu neste navegador. Essa opção não bloqueia sua sessão.</p>
   <label class="flex items-center gap-2"><input type="checkbox" name="auto" x-model="enabled"> Recolher automaticamente</label>
