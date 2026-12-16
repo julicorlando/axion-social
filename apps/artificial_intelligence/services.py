@@ -15,9 +15,15 @@ class AIUnavailable(Exception):
     pass
 
 
+def get_providers(company):
+    """Provedores ativos em ordem de preferência: os da empresa, depois os globais (ex.: Ollama local)."""
+    return list(AIProviderConfig.objects.filter(is_active=True).filter(Q(company=company) | Q(company__isnull=True))
+                .order_by(F("company").asc(nulls_last=True), "-is_default", "id"))
+
+
 def get_provider(company):
-    return (AIProviderConfig.objects.filter(is_active=True).filter(Q(company=company) | Q(company__isnull=True))
-            .order_by(F("company").asc(nulls_last=True), "-is_default").first())
+    providers = get_providers(company)
+    return providers[0] if providers else None
 
 
 def credits_left(company):
@@ -38,23 +44,31 @@ def brand_context(company):
 
 
 def run(company, user, feature, prompt, max_tokens=1200):
-    config = get_provider(company)
-    if not config:
-        raise AIUnavailable("Nenhum provedor de IA configurado. Configure em Configurações › Integrações.")
+    providers = get_providers(company)
+    if not providers:
+        raise AIUnavailable("Nenhum provedor de IA configurado. Configure em Configurações › Integrações de IA.")
     left = credits_left(company)
     if left is not None and left <= 0:
         raise AIUnavailable("Créditos de IA do mês esgotados.")
     system = SYSTEM_BASE + " " + brand_context(company)
-    try:
-        result = generate(config, system, prompt, max_tokens)
-    except AIProviderError as exc:
+    errors = []
+    for config in providers:  # se um provedor falhar, tenta o próximo
+        try:
+            result = generate(config, system, prompt, max_tokens)
+        except AIProviderError as exc:
+            AIUsage.objects.create(company=company, user=user, provider=config.provider, model=config.model,
+                                   feature=feature, success=False, error=str(exc)[:1000])
+            errors.append(f"{config.get_provider_display()}: {exc}")
+            continue
+        if not result.text.strip():
+            errors.append(f"{config.get_provider_display()}: resposta vazia")
+            continue
         AIUsage.objects.create(company=company, user=user, provider=config.provider, model=config.model,
-                               feature=feature, success=False, error=str(exc)[:1000])
-        raise AIUnavailable(str(exc)) from exc
-    AIUsage.objects.create(company=company, user=user, provider=config.provider, model=config.model, feature=feature,
-                           input_tokens=result.input_tokens, output_tokens=result.output_tokens)
-    AIGeneration.objects.create(company=company, user=user, feature=feature, prompt=prompt[:5000], output=result.text)
-    return result.text
+                               feature=feature, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+        AIGeneration.objects.create(company=company, user=user, feature=feature, prompt=prompt[:5000],
+                                    output=result.text)
+        return result.text
+    raise AIUnavailable(" | ".join(errors))
 
 
 def caption_prompt(topic, objective, tone, post_type, cta, n_hashtags):

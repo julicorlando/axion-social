@@ -32,7 +32,7 @@ x-app: &app
     FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
     FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
     FACEBOOK_LOGIN_CONFIG_ID: ${FACEBOOK_LOGIN_CONFIG_ID:-}
-    META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+    META_WEBHOOK_VERIFY_TOKEN: ${SERVICE_PASSWORD_METAWEBHOOK}  # gerado pelo Coolify; copie para o painel da Meta
     EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}  # sem EMAIL_HOST usa o log
     EMAIL_HOST: ${EMAIL_HOST:-}
     EMAIL_PORT: ${EMAIL_PORT:-587}
@@ -44,6 +44,10 @@ x-app: &app
     WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
     CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
     IP_LOGGING_MODE: ${IP_LOGGING_MODE:-anonymized}
+    # IA local: Ollama do próprio stack
+    OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}  # use "off" para desativar
+    OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-280}
   volumes:
     - axion_media:/app/media
   depends_on:
@@ -74,6 +78,22 @@ services:
     command: ["beat"]
     volumes: []
 
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - axion_ollama:/root/.ollama
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-6g}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
   db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -102,6 +122,7 @@ services:
       retries: 10
 
 volumes:
+  axion_ollama:
   axion_db:
   axion_redis:
   axion_media:

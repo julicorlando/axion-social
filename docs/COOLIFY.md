@@ -49,3 +49,14 @@ A senha é pedida de forma interativa (não fica no histórico). Depois, entre e
 
 ## 8. Atualizações
 Cada push na `main` roda o CI (GitHub Actions). Ative **Auto Deploy** no Coolify para implantar após o merge.
+
+## 9. IA local (Ollama)
+O serviço `ollama` sobe junto com o stack (volume `axion_ollama`, limite de memória `OLLAMA_MEMORY_LIMIT`, padrão 6 GB).
+Na primeira subida o worker baixa o modelo `OLLAMA_MODEL` (padrão `qwen2.5:3b`, ≈2 GB) e cria o provedor global de IA.
+- Trocar de modelo: altere `OLLAMA_MODEL` e faça Redeploy (o download acontece sozinho).
+- Desativar: `OLLAMA_BASE_URL=off`.
+- Em CPU, respostas levam de 30 s a 2 min. Provedores pagos (Claude/OpenAI/Gemini) cadastrados na empresa têm prioridade; se falharem, o Ollama assume.
+
+## 10. Webhooks da Meta
+O token de verificação é gerado pelo Coolify em `SERVICE_PASSWORD_METAWEBHOOK`. Copie o valor e cole no painel da Meta
+(Webhooks › Instagram), com a URL `https://social.applanner.com.br/webhooks/meta/`, e assine o campo `comments`.

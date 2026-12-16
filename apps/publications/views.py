@@ -223,5 +223,28 @@ def reschedule_json(request, uuid):
 
 @company_required("publication.approve")
 def approvals(request):
-    pubs = Publication.objects.filter(company=request.company, status=PublicationStatus.AGUARDANDO_APROVACAO)
+    pubs = Publication.objects.filter(company=request.company, status=PublicationStatus.AGUARDANDO_APROVACAO).order_by(
+        "scheduled_at", "created_at")
     return render(request, "publications/approvals.html", {"pubs": pubs.prefetch_related("media_items__asset")})
+
+
+@company_required("publication.approve")
+@require_POST
+def approvals_bulk(request):
+    ids = [i for i in request.POST.getlist("ids") if i]
+    decision = request.POST.get("decision")
+    if decision not in ("APROVADO", "REPROVADO"):
+        raise Http404
+    pubs = Publication.objects.filter(company=request.company, status=PublicationStatus.AGUARDANDO_APROVACAO,
+                                      uuid__in=ids)
+    done, failed = 0, 0
+    for pub in pubs:
+        try:
+            services.decide(pub, request.user, decision, request.POST.get("comment", "").strip())
+            done += 1
+        except services.PublicationError:
+            failed += 1
+    log_action("publication.bulk_decision", request=request, data={"decision": decision, "count": done})
+    verb = "aprovada(s)" if decision == "APROVADO" else "reprovada(s)"
+    messages.success(request, f"{done} publicação(ões) {verb}." + (f" {failed} não puderam ser alteradas." if failed else ""))
+    return redirect("publications:approvals")

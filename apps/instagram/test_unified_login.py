@@ -1,6 +1,7 @@
-from unittest import TestCase
 from unittest.mock import Mock, patch
-from django.test import override_settings
+
+from django.test import TestCase, override_settings
+
 from apps.instagram import oauth
 
 

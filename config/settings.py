@@ -250,6 +250,13 @@ META_HTTP_TIMEOUT = env.float("META_HTTP_TIMEOUT", default=30.0)
 # Validade das URLs assinadas entregues à Meta (containers expiram em 24h)
 SIGNED_MEDIA_URL_MAX_AGE = env.int("SIGNED_MEDIA_URL_MAX_AGE", default=60 * 60 * 25)
 
+# Ollama local (opcional). Com OLLAMA_BASE_URL definido, vira o provedor global de IA.
+OLLAMA_BASE_URL = env("OLLAMA_BASE_URL", default="")
+if OLLAMA_BASE_URL.strip().lower() in ("off", "0", "false", "nao", "não"):
+    OLLAMA_BASE_URL = ""
+OLLAMA_MODEL = env("OLLAMA_MODEL", default="qwen2.5:3b")
+OLLAMA_TIMEOUT = env.float("OLLAMA_TIMEOUT", default=280.0)
+
 # Publicação
 PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)
 PUBLISH_PROCESSING_TIMEOUT_MINUTES = env.int("PUBLISH_PROCESSING_TIMEOUT_MINUTES", default=20)
@@ -284,6 +291,10 @@ CELERY_BEAT_SCHEDULE = {
     "sincronizar-metricas": {
         "task": "apps.analytics.tasks.sync_all_accounts",
         "schedule": crontab(minute=41, hour="*/6"),
+    },
+    "garantir-modelo-ollama": {
+        "task": "apps.artificial_intelligence.tasks.ensure_ollama_model",
+        "schedule": crontab(minute=7, hour="*/6"),
     },
     "processar-webhooks-pendentes": {
         "task": "apps.instagram.tasks.process_pending_webhooks",

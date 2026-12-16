@@ -37,5 +37,14 @@ class Command(BaseCommand):
             "website": "https://applanner.com.br", "timezone": "America/Recife",
             "plan": Plan.objects.get(name="Interno"),
         })
+        from apps.artificial_intelligence.ollama import ensure_global_provider
+
+        if ensure_global_provider():
+            try:  # baixa o modelo em segundo plano (worker)
+                from apps.artificial_intelligence.tasks import ensure_ollama_model
+
+                ensure_ollama_model.delay()
+            except Exception:  # noqa: BLE001 — o beat tenta de novo depois
+                pass
         self.stdout.write(self.style.SUCCESS(
             "Dados iniciais prontos." + (" Empresa ApPlanner criada." if created else "")))

@@ -24,7 +24,7 @@ Domínio: `https://social.applanner.com.br` — sistema **independente** do ApPl
 | **Campanhas** | Campanhas com objetivo, público, período, cor e hashtags; banco de ideias |
 | **Relatórios** | Dashboard e relatórios com **somente métricas reais** da API (métrica ausente = “Indisponível”), crescimento, engajamento, melhores dias/horários, desempenho por formato, comparativo mensal, exportação CSV |
 | **Atendimento** | Comentários (webhook + sincronização), resposta, ocultar, respostas rápidas |
-| **IA (opcional)** | OpenAI, Anthropic Claude, Google Gemini e Ollama local; gerador de legendas, planejamento mensal, tom de voz da marca, créditos por plano e consumo |
+| **IA** | **Ollama local já incluído no stack** (modelo `qwen2.5:3b`, sem custo por uso) como provedor global; OpenAI, Anthropic Claude e Google Gemini opcionais por empresa, com **fallback automático** entre provedores; gerador de legendas, planejamento mensal, tom de voz da marca, créditos por plano e consumo |
 | **API e agentes** | API REST `/api/v1/` com chaves por empresa e escopos, documentação em `/api/docs/`, servidor **MCP** em `/mcp/` para agentes externos de IA |
 | **Administração master** | Empresas (suspender/reativar), usuários, planos, assinaturas, financeiro (BRL), consumo de IA, monitoramento, auditoria, backups, textos jurídicos editáveis |
 

@@ -20,6 +20,10 @@ def notify_company(company, title, message="", *, level="info", link="", roles=(
                    email=False):
     users = {m.user for m in Membership.objects.filter(company=company, is_active=True, role__in=roles)
              .select_related("user") if m.user.is_active}
+    if not users:  # empresa sem equipe cadastrada: avisa os usuários MASTER para nada se perder
+        from apps.accounts.models import User
+
+        users = set(User.objects.filter(is_master=True, is_active=True))
     for user in users:
         notify_user(user, title, message, company=company, level=level, link=link, email=email)
     return len(users)

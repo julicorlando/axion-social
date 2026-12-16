@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 import httpx
+from django.conf import settings
 
 
 @dataclass
@@ -66,9 +67,10 @@ def generate(config, system: str, prompt: str, max_tokens: int = 1200) -> AIResu
         if not config.base_url:
             raise AIProviderError("Informe a URL do servidor Ollama.")
         data = _post(f"{config.base_url.rstrip('/')}/api/chat", {
-            "model": config.model, "stream": False,
+            "model": config.model, "stream": False, "keep_alive": "30m",
+            "options": {"num_predict": max_tokens, "num_ctx": 4096, "temperature": 0.7},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-        }, {}, timeout=180)
+        }, {}, timeout=settings.OLLAMA_TIMEOUT)
         return AIResult(data.get("message", {}).get("content", ""), data.get("prompt_eval_count", 0),
                         data.get("eval_count", 0))
     raise AIProviderError("Provedor desconhecido.")
