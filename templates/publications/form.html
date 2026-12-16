@@ -1,0 +1,169 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{% if pub %}Editar publicação{% else %}Criar publicação{% endif %}{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center gap-3">
+  <a href="{% if pub %}{% url 'publications:detail' pub.uuid %}{% else %}{% url 'publications:list' %}{% endif %}" class="btn-ghost btn-sm" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
+  <div><h1 class="page-title">{% if pub %}Editar publicação{% else %}Criar publicação{% endif %}</h1>
+  <p class="muted">Horários no fuso da empresa ({{ current_company.timezone }}).</p></div>
+</div>
+<script id="init-media-list" type="application/json">[{% for m in media %}{"id":{{ m.pk }},"kind":"{{ m.kind }}","name":"{{ m|escapejs }}","width":{{ m.width|default:"null" }},"height":{{ m.height|default:"null" }},"duration":{% if m.duration_seconds %}{{ m.duration_seconds|stringformat:"f" }}{% else %}null{% endif %},"thumb":"{% url 'media_library:file' m.uuid 'thumb' %}"}{% if not forloop.last %},{% endif %}{% endfor %}]</script>
+
+<form method="post" x-data="pubForm()" class="grid gap-6 xl:grid-cols-[1fr_380px]">
+  {% csrf_token %}
+  <input type="hidden" name="media_ids" :value="media.map(m => m.id).join(',')">
+  <div class="space-y-6">
+    {% if form.non_field_errors %}<div class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <div class="card card-pad grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2"><label class="mb-1.5 block" for="id_title">Título interno *</label>{{ form.title }}{% for e in form.title.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
+      <div><label class="mb-1.5 block" for="id_social_account">Conta social</label>{{ form.social_account }}</div>
+      <div><label class="mb-1.5 block" for="id_post_type">Tipo de publicação</label>
+        <select name="post_type" id="id_post_type" x-model="type">{% for v, l in form.fields.post_type.choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      <div><label class="mb-1.5 block" for="id_campaign">Campanha</label>{{ form.campaign }}</div>
+      <div><label class="mb-1.5 block" for="id_responsible">Responsável</label>{{ form.responsible }}</div>
+    </div>
+
+    <div class="card card-pad">
+      <div class="mb-3 flex items-center justify-between"><h2 class="font-bold">Mídias</h2><span class="muted text-xs" x-text="rule()"></span></div>
+      <div @dragover.prevent="drag=true" @dragleave.prevent="drag=false" @drop.prevent="drag=false; upload($event.dataTransfer.files)"
+           :class="drag ? 'border-axion bg-axion-50 dark:bg-axion/10' : 'border-slate-200 dark:border-slate-700'"
+           class="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition">
+        <i data-lucide="cloud-upload" class="h-8 w-8 text-axion"></i>
+        <p class="text-sm">Arraste imagens ou vídeos aqui</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <label class="btn-secondary btn-sm cursor-pointer"><i data-lucide="upload" class="h-3.5 w-3.5"></i> Enviar arquivos
+            <input type="file" multiple accept="image/*,video/mp4,video/quicktime" class="hidden" @change="upload($event.target.files)"></label>
+          <button type="button" class="btn-secondary btn-sm" @click="openPicker()"><i data-lucide="folder-open" class="h-3.5 w-3.5"></i> Da biblioteca</button>
+        </div>
+        <div x-show="uploading" class="w-full max-w-xs"><div class="h-1.5 overflow-hidden rounded-full bg-slate-200"><div class="h-1.5 animate-pulse rounded-full bg-axion" style="width:70%"></div></div><p class="mt-1 text-xs text-slate-500">Enviando…</p></div>
+      </div>
+      <div class="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5" x-show="media.length">
+        <template x-for="(m, i) in media" :key="m.id">
+          <div class="group relative aspect-square cursor-move overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800" draggable="true"
+               @dragstart="dragIndex=i" @dragover.prevent @drop.prevent.stop="move(dragIndex, i)">
+            <img :src="m.thumb" class="h-full w-full object-cover" alt="">
+            <span class="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-[10px] font-bold text-white" x-text="i+1"></span>
+            <span x-show="m.kind==='VIDEO'" class="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 text-[10px] text-white" x-text="m.duration ? Math.round(m.duration)+'s' : 'vídeo'"></span>
+            <button type="button" @click="media.splice(i,1)" class="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1 text-red-600 opacity-0 shadow group-hover:opacity-100 max-sm:opacity-100" aria-label="Remover"><svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          </div>
+        </template>
+      </div>
+      <template x-for="w in warnings()"><p class="field-error mt-2" x-text="w"></p></template>
+    </div>
+
+    <div class="card card-pad space-y-4">
+      <div>
+        <div class="mb-1.5 flex items-center justify-between"><label for="id_caption">Legenda</label>
+          <a href="{% url 'ai:caption' %}" target="_blank" class="text-xs font-semibold text-axion"><i data-lucide="sparkles" class="inline h-3.5 w-3.5"></i> Gerar com IA</a></div>
+        <textarea name="caption" id="id_caption" rows="8" x-model="caption" maxlength="2200">{{ form.caption.value|default:"" }}</textarea>
+        <div class="mt-1 flex justify-between text-xs text-slate-500"><span x-text="hashtagCount() + ' hashtags · ' + mentionCount() + ' menções'"></span>
+          <span :class="totalLength() > 2200 && 'text-red-600 font-semibold'" x-text="totalLength().toLocaleString('pt-BR') + ' / 2.200 (com hashtags)'"></span></div>
+      </div>
+      <div><label class="mb-1.5 block" for="id_hashtags">Hashtags</label><textarea name="hashtags" id="id_hashtags" rows="2" x-model="hashtags" placeholder="#marketing #applanner">{{ form.hashtags.value|default:"" }}</textarea></div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div x-show="type !== 'STORY'"><label class="mb-1.5 block" for="id_first_comment">Primeiro comentário</label>{{ form.first_comment }}</div>
+        <div x-show="type === 'IMAGEM'"><label class="mb-1.5 block" for="id_alt_text">Texto alternativo (acessibilidade)</label>{{ form.alt_text }}</div>
+      </div>
+      <label class="flex items-center gap-2 font-normal">{{ form.is_ai_generated }} Sinalizar como conteúdo gerado por IA no Instagram</label>
+    </div>
+
+    <div class="card card-pad grid gap-4 sm:grid-cols-3">
+      <div><label class="mb-1.5 block" for="id_date">Data</label>{{ form.date }}</div>
+      <div><label class="mb-1.5 block" for="id_time">Hora</label>{{ form.time }}</div>
+      <div><label class="mb-1.5 block" for="id_timezone">Fuso horário</label>{{ form.timezone }}{% for e in form.timezone.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
+      <div class="sm:col-span-3"><label class="mb-1.5 block" for="id_internal_notes">Observações internas</label>{{ form.internal_notes }}</div>
+    </div>
+  </div>
+
+  <aside class="space-y-4 xl:sticky xl:top-20 xl:self-start">
+    <div class="card overflow-hidden">
+      <div class="flex items-center gap-2 border-b border-slate-100 p-3 dark:border-slate-800">
+        <div class="h-8 w-8 rounded-full bg-gradient-to-br from-pink-500 via-axion to-azul p-[2px]"><div class="h-full w-full rounded-full bg-white dark:bg-slate-900"></div></div>
+        <div class="text-sm font-semibold" x-text="accountName()"></div><span class="ml-auto text-xs text-slate-400" x-text="typeLabel()"></span>
+      </div>
+      <div class="relative bg-slate-100 dark:bg-slate-800" :class="type==='STORY'||type==='REELS' ? 'aspect-[9/16]' : 'aspect-[4/5]'">
+        <template x-if="media.length"><img :src="media[preview]?.thumb" class="h-full w-full object-cover" alt=""></template>
+        <template x-if="!media.length"><div class="flex h-full items-center justify-center text-slate-400"><i data-lucide="image" class="h-10 w-10"></i></div></template>
+        <div x-show="media.length > 1" class="absolute inset-x-0 bottom-2 flex justify-center gap-1">
+          <template x-for="(m,i) in media"><button type="button" @click="preview=i" class="h-1.5 w-1.5 rounded-full" :class="i===preview ? 'bg-axion' : 'bg-white/70'"></button></template></div>
+      </div>
+      <div class="flex gap-4 px-3 pt-3 text-slate-700 dark:text-slate-300"><i data-lucide="heart" class="h-5 w-5"></i><i data-lucide="message-circle" class="h-5 w-5"></i><i data-lucide="send" class="h-5 w-5"></i><i data-lucide="bookmark" class="ml-auto h-5 w-5"></i></div>
+      <div class="max-h-56 overflow-y-auto whitespace-pre-line p-3 text-sm" x-show="type!=='STORY'"><span class="font-semibold" x-text="accountName()"></span> <span x-text="caption"></span><span class="text-azul" x-text="hashtags ? '\n\n' + hashtags : ''"></span></div>
+    </div>
+    <div class="card card-pad space-y-2">
+      <button name="action" value="draft" class="btn-secondary w-full"><i data-lucide="save" class="h-4 w-4"></i> Salvar rascunho</button>
+      <button name="action" value="approval" class="btn-secondary w-full"><i data-lucide="send" class="h-4 w-4"></i> Enviar para aprovação</button>
+      {% if can_schedule %}
+      <button name="action" value="schedule" class="btn-primary w-full"><i data-lucide="calendar-clock" class="h-4 w-4"></i> Agendar</button>
+      <button name="action" value="publish_now" class="btn-success w-full" data-confirm="Publicar agora no Instagram?"><i data-lucide="zap" class="h-4 w-4"></i> Publicar agora</button>
+      {% endif %}
+      {% if require_approval %}<p class="text-xs text-slate-500">Esta empresa exige aprovação antes do agendamento.</p>{% endif %}
+    </div>
+  </aside>
+
+  <!-- Seletor da biblioteca -->
+  <div x-cloak x-show="picker" class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-4 backdrop-blur-sm sm:items-center" @keydown.escape.window="picker=false">
+    <div class="card flex max-h-[85vh] w-full max-w-3xl flex-col" @click.outside="picker=false">
+      <div class="flex items-center gap-3 border-b border-slate-100 p-4 dark:border-slate-800"><h3 class="font-bold">Biblioteca de mídias</h3>
+        <input type="search" placeholder="Buscar" x-model="pickerQ" @input.debounce.400ms="loadLibrary()" class="ml-auto max-w-xs !py-2">
+        <button type="button" @click="picker=false" class="btn-ghost btn-sm" aria-label="Fechar">✕</button></div>
+      <div class="grid flex-1 grid-cols-3 gap-3 overflow-y-auto p-4 sm:grid-cols-5">
+        <template x-for="a in library" :key="a.id">
+          <button type="button" @click="toggle(a)" class="relative aspect-square overflow-hidden rounded-xl ring-offset-2 dark:ring-offset-slate-900" :class="media.find(m=>m.id===a.id) && 'ring-4 ring-axion'">
+            <img :src="a.thumb" class="h-full w-full object-cover" alt=""><span x-show="a.kind==='VIDEO'" class="absolute bottom-1 left-1 rounded bg-black/70 px-1 text-[10px] text-white">vídeo</span></button>
+        </template>
+        <p x-show="!library.length" class="col-span-full muted py-10 text-center">Nenhuma mídia encontrada.</p>
+      </div>
+      <div class="flex justify-end border-t border-slate-100 p-4 dark:border-slate-800"><button type="button" class="btn-primary" @click="picker=false">Concluir</button></div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+function pubForm() {
+  return {
+    media: JSON.parse(document.getElementById('init-media-list').textContent),
+    type: '{{ form.post_type.value|default:"IMAGEM" }}',
+    caption: document.getElementById('id_caption')?.value || '',
+    hashtags: document.getElementById('id_hashtags')?.value || '',
+    drag: false, dragIndex: null, uploading: false, picker: false, pickerQ: '', library: [], preview: 0,
+    init() { this.$watch('media', () => { if (this.preview >= this.media.length) this.preview = 0; this.$nextTick(axionIcons); }); },
+    accountName() { const s = document.getElementById('id_social_account'); const t = s && s.selectedOptions[0] ? s.selectedOptions[0].text : ''; return t && t !== '---------' ? t.replace('@','') : 'sua_conta'; },
+    typeLabel() { return {IMAGEM:'Feed', CARROSSEL:'Carrossel', REELS:'Reels', STORY:'Story'}[this.type]; },
+    rule() { return {IMAGEM:'1 imagem · 4:5 a 1,91:1', CARROSSEL:'2 a 10 itens', REELS:'1 vídeo · 3 s a 15 min', STORY:'1 imagem ou vídeo (até 60 s)'}[this.type]; },
+    hashtagCount() { return ((this.caption + ' ' + this.hashtags).match(/(^|\s)#[\wÀ-ú]+/g) || []).length; },
+    mentionCount() { return ((this.caption + ' ' + this.hashtags).match(/(^|\s)@[\w.]+/g) || []).length; },
+    totalLength() { return this.caption.length + (this.hashtags ? this.hashtags.length + 2 : 0); },
+    warnings() {
+      const w = [], n = this.media.length, imgs = this.media.filter(m => m.kind === 'IMAGEM'), vids = this.media.filter(m => m.kind === 'VIDEO');
+      if (this.type === 'IMAGEM' && n && (n !== 1 || imgs.length !== 1)) w.push('Publicação de imagem aceita exatamente 1 imagem.');
+      if (this.type === 'CARROSSEL' && n && (n < 2 || n > 10)) w.push('Carrossel precisa de 2 a 10 itens.');
+      if (this.type === 'REELS' && n && (n !== 1 || vids.length !== 1)) w.push('Reels aceita exatamente 1 vídeo.');
+      if (this.type === 'STORY' && n > 1) w.push('Story aceita apenas 1 mídia.');
+      if (this.type === 'IMAGEM' || this.type === 'CARROSSEL') imgs.forEach(m => { if (m.width && m.height) { const r = m.width / m.height; if (r < 0.79 || r > 1.92) w.push(m.name + ': proporção fora de 4:5 a 1,91:1.'); } });
+      if (this.hashtagCount() > 30) w.push('Máximo de 30 hashtags.');
+      return w;
+    },
+    move(from, to) { if (from === null || from === to) return; const [x] = this.media.splice(from, 1); this.media.splice(to, 0, x); this.dragIndex = null; },
+    toggle(a) { const i = this.media.findIndex(m => m.id === a.id); if (i >= 0) this.media.splice(i, 1); else if (this.media.length < 10) this.media.push(a); },
+    async openPicker() { this.picker = true; await this.loadLibrary(); },
+    async loadLibrary() {
+      const r = await fetch('{% url "media_library:list" %}?formato=json&q=' + encodeURIComponent(this.pickerQ), {credentials: 'same-origin'});
+      const d = await r.json(); this.library = d.results.filter(a => a.kind === 'IMAGEM' || a.kind === 'VIDEO');
+    },
+    async upload(files) {
+      if (!files || !files.length) return;
+      this.uploading = true;
+      const fd = new FormData(); [...files].forEach(f => fd.append('files', f)); fd.append('category', 'geral');
+      try {
+        const r = await fetch('{% url "media_library:upload" %}', {method: 'POST', body: fd, headers: {'X-CSRFToken': axionCsrf(), 'X-Requested-With': 'fetch', 'Accept': 'application/json'}, credentials: 'same-origin'});
+        const d = await r.json();
+        (d.created || []).forEach(a => this.media.length < 10 && this.media.push(a));
+        (d.errors || []).forEach(e => axionToast(e, 'error'));
+      } catch (e) { axionToast('Falha no envio: ' + e.message, 'error'); }
+      this.uploading = false;
+    },
+  };
+}
+</script>
+{% endblock %}

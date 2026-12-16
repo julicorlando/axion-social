@@ -1,0 +1,110 @@
+"""Menu lateral exibido conforme as permissões do usuário.
+
+A visibilidade aqui é apenas conveniência: cada view valida a permissão
+no backend.
+"""
+
+from django.urls import NoReverseMatch, reverse
+
+from apps.companies.roles import user_can
+
+# (rótulo, nome da URL, ícone lucide, capacidade | "master" | None)
+MENU = [
+    ("Visão geral", [
+        ("Dashboard", "dashboard:home", "layout-dashboard", None),
+        ("Minha empresa", "companies:mine", "building-2", None),
+        ("Notificações", "notifications:list", "bell", None),
+    ]),
+    ("Marketing", [
+        ("Criar publicação", "publications:create", "square-plus", "publication.create"),
+        ("Publicações", "publications:list", "images", "publication.view"),
+        ("Aprovações", "publications:approvals", "badge-check", "publication.approve"),
+        ("Calendário editorial", "calendar_editorial:calendar", "calendar-days", "publication.view"),
+        ("Campanhas", "campaigns:list", "megaphone", "campaign.view"),
+        ("Biblioteca de mídias", "media_library:list", "folder-open", "media.view"),
+        ("Editor de artes", "designer:list", "palette", "design.manage"),
+        ("Banco de ideias", "campaigns:ideas", "lightbulb", "publication.create"),
+    ]),
+    ("Inteligência artificial", [
+        ("Axion AI", "ai:hub", "sparkles", "ai.use"),
+        ("Gerador de legendas", "ai:caption", "pen-line", "ai.use"),
+        ("Planejamento mensal", "ai:monthly_plan", "calendar-range", "ai.use"),
+    ]),
+    ("Atendimento", [
+        ("Comentários", "inbox:comments", "message-circle", "inbox.view"),
+        ("Mensagens", "inbox:messages", "mail", "inbox.view"),
+        ("Respostas rápidas", "inbox:quick_replies", "zap", "inbox.reply"),
+    ]),
+    ("Relatórios", [
+        ("Visão geral", "analytics:report", "chart-no-axes-combined", "analytics.view"),
+        ("Crescimento", ("analytics:report_tab", "crescimento"), "trending-up", "analytics.view"),
+        ("Engajamento", ("analytics:report_tab", "engajamento"), "heart", "analytics.view"),
+        ("Desempenho", ("analytics:report_tab", "desempenho"), "gauge", "analytics.view"),
+        ("Relatórios personalizados", ("analytics:report_tab", "personalizado"), "file-chart-column", "analytics.view"),
+    ]),
+    ("Configurações", [
+        ("Redes sociais", "social_accounts:list", "instagram", None),
+        ("Identidade visual", "companies:brand", "swatch-book", "brand.manage"),
+        ("Equipe", "companies:team", "users", "team.manage"),
+        ("Integrações de IA", "ai:providers", "plug", "ai.configure"),
+        ("API", "system_settings:api_keys", "key-round", "api.manage"),
+        ("Auditoria", "audit:list", "scroll-text", "audit.view"),
+        ("Segurança", "accounts:security", "shield-check", None),
+        ("Meu plano", "subscriptions:mine", "credit-card", None),
+        ("Minha conta", "accounts:account", "user-round", None),
+    ]),
+    ("Administração master", [
+        ("Empresas", "companies:master_list", "building", "master"),
+        ("Usuários", "companies:master_users", "users-round", "master"),
+        ("Planos", "subscriptions:plans", "package", "master"),
+        ("Assinaturas", "subscriptions:subscriptions", "repeat", "master"),
+        ("Financeiro", "subscriptions:finance", "wallet", "master"),
+        ("Consumo de IA", "ai:usage", "cpu", "master"),
+        ("Monitoramento", "system_settings:monitoring", "activity", "master"),
+        ("Logs", "audit:list", "list", "master"),
+        ("Backups", "system_settings:backups", "database-backup", "master"),
+        ("Configurações globais", "system_settings:legal", "settings", "master"),
+    ]),
+]
+
+
+def _url(target):
+    try:
+        if isinstance(target, tuple):
+            return reverse(target[0], args=target[1:])
+        return reverse(target)
+    except NoReverseMatch:
+        return None
+
+
+def build_menu(request):
+    path = request.path
+    sections = []
+    for title, items in MENU:
+        visible = []
+        for label, target, icon, cap in items:
+            if cap == "master":
+                allowed = request.user.is_master
+            elif cap is None:
+                allowed = True
+            else:
+                allowed = request.company is not None and user_can(request, cap)
+            if not allowed:
+                continue
+            url = _url(target)
+            if url is None:
+                continue
+            visible.append({"label": label, "url": url, "icon": icon, "active": False})
+        if visible:
+            sections.append({"title": title, "items": visible})
+    # Destaca apenas o item cuja URL é o prefixo mais longo do caminho atual
+    best = None
+    for sec in sections:
+        for item in sec["items"]:
+            u = item["url"].split("?")[0]
+            if path == u or (u != "/" and path.startswith(u)):
+                if best is None or len(u) > len(best["url"].split("?")[0]):
+                    best = item
+    if best:
+        best["active"] = True
+    return sections

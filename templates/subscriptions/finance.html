@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Financeiro{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Financeiro</h1>
+<div class="mb-6 grid gap-4 sm:grid-cols-3">
+  {% include "components/stat.html" with label="Receita recorrente mensal" icon="repeat" value=mrr|brl %}
+  {% include "components/stat.html" with label="Recebido no mês" icon="wallet" value=received|brl tone="bg-emerald-50 text-verde" %}
+  {% include "components/stat.html" with label="Em atraso" icon="circle-alert" value=overdue|brl tone="bg-red-50 text-red-600" %}
+</div>
+<div class="grid gap-6 lg:grid-cols-[420px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}<h2 class="mb-4 font-bold">Nova fatura</h2>{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Salvar</button></form>
+  <div class="card overflow-x-auto"><table class="table"><thead><tr><th>Empresa</th><th>Referência</th><th>Valor</th><th>Vencimento</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for i in invoices %}<tr><td>{{ i.subscription.company }}</td><td>{{ i.reference|default:"—" }}</td><td>{{ i.amount|brl }}</td><td>{{ i.due_date|date:"d/m/Y" }}</td><td>{{ i.get_status_display }}</td>
+    <td>{% if i.status != 'PAGA' %}<form method="post" action="{% url 'subscriptions:invoice_paid' i.pk %}">{% csrf_token %}<button class="btn-ghost btn-sm">Marcar paga</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">Nenhuma fatura.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

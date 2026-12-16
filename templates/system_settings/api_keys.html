@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}API{% endblock %}
+{% block content %}
+<h1 class="page-title">API e agentes de IA</h1><p class="muted mb-6">Chaves para a API REST (<code>{{ site_url }}/api/v1/</code>) e para o servidor MCP (<code>{{ site_url }}/mcp/</code>).</p>
+{% if new_key %}<div class="card card-pad mb-6 border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20" x-data><div class="font-bold">Nova chave criada — copie agora</div>
+  <div class="mt-2 flex gap-2"><code class="flex-1 break-all rounded-lg bg-white p-3 text-sm dark:bg-slate-900" x-ref="k">{{ new_key }}</code><button class="btn-secondary" @click="navigator.clipboard.writeText($refs.k.innerText); axionToast('Copiada!')">Copiar</button></div></div>{% endif %}
+<div class="grid gap-6 lg:grid-cols-[380px_1fr]">
+  <form method="post" class="card card-pad space-y-3 self-start">{% csrf_token %}
+    <div><label class="mb-1.5 block">Nome</label><input name="name" required placeholder="Ex.: Agente de marketing"></div>
+    <div><label class="mb-1.5 block">Escopos</label>{% for v, l in scopes %}<label class="flex items-center gap-2 py-1 font-normal"><input type="checkbox" name="scopes" value="{{ v }}" {% if v == 'read' %}checked{% endif %}> {{ l }}</label>{% endfor %}</div>
+    <button class="btn-primary w-full">Gerar chave</button>
+    <a href="{% url 'api-docs' %}" target="_blank" class="btn-ghost w-full">Documentação da API</a></form>
+  <div class="card overflow-x-auto"><table class="table"><thead><tr><th>Nome</th><th>Prefixo</th><th>Escopos</th><th>Último uso</th><th></th></tr></thead><tbody>
+    {% for k in keys %}<tr class="{% if not k.is_active %}opacity-50{% endif %}"><td>{{ k.name }}</td><td class="font-mono text-xs">{{ k.prefix }}…</td><td class="text-xs">{{ k.scopes|join:", " }}</td><td class="text-xs">{{ k.last_used_at|date:"d/m/Y H:i"|default:"nunca" }}</td>
+      <td>{% if k.is_active %}<form method="post" action="{% url 'system_settings:api_key_revoke' k.pk %}" data-confirm="Revogar a chave {{ k.name }}?">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600">Revogar</button></form>{% else %}Revogada{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Nenhuma chave criada.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="card card-pad mt-6 text-sm"><h2 class="font-bold">Exemplo de uso do servidor MCP</h2>
+<pre class="mt-2 overflow-x-auto rounded-xl bg-slate-900 p-4 text-xs text-slate-100">{ "mcpServers": { "axion-social": { "type": "http", "url": "{{ site_url }}/mcp/",
+  "headers": { "Authorization": "Bearer SUA_CHAVE" } } } }</pre></div>
+{% endblock %}

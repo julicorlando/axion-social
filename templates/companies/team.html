@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Equipe{% endblock %}
+{% block content %}
+<h1 class="page-title">Equipe</h1><p class="muted mb-6">Convide pessoas e defina o papel de cada uma nesta empresa.</p>
+<div class="grid gap-6 lg:grid-cols-[360px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}<h2 class="mb-4 font-bold">Convidar por e-mail</h2>{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full"><i data-lucide="mail-plus" class="h-4 w-4"></i> Enviar convite</button>
+    <dl class="mt-6 space-y-2 text-xs text-slate-500"><div><strong>Administrador:</strong> gerencia empresa, equipe, redes e aprova.</div><div><strong>Social media:</strong> cria, agenda e responde comentários.</div><div><strong>Designer:</strong> artes, templates e arquivos.</div><div><strong>Aprovador:</strong> aprova, reprova e pede ajustes.</div><div><strong>Cliente:</strong> visualiza, aprova e vê relatórios.</div></dl></form>
+  <div class="space-y-6">
+    <div class="card overflow-x-auto"><table class="table"><thead><tr><th>Pessoa</th><th>Papel</th><th>Status</th><th></th></tr></thead><tbody>
+      {% for m in members %}<tr><td><div class="font-medium">{{ m.user.full_name }}</div><div class="text-xs text-slate-500">{{ m.user.email }}</div></td><td>{{ m.get_role_display }}</td><td>{% if m.is_active %}<span class="badge bg-emerald-50 text-emerald-700">Ativo</span>{% else %}<span class="badge bg-slate-100 text-slate-600">Inativo</span>{% endif %}</td>
+        <td class="text-right"><a href="{% url 'companies:member_edit' m.pk %}" class="btn-ghost btn-sm">Editar</a></td></tr>{% endfor %}</tbody></table></div>
+    {% if invites %}<div class="card overflow-x-auto"><h2 class="p-5 font-bold">Convites pendentes</h2><table class="table"><tbody>
+      {% for i in invites %}<tr><td>{{ i.email }}</td><td>{{ i.get_role_display }}</td><td class="text-xs">expira {{ i.expires_at|date:"d/m/Y" }}</td><td class="text-right"><form method="post" action="{% url 'companies:invite_cancel' i.pk %}">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600">Cancelar</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

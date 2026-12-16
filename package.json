@@ -1,0 +1,21 @@
+{
+  "name": "axion-social",
+  "version": "1.0.0",
+  "description": "Assets do Axion Social (Tailwind compilado localmente e bibliotecas JS)",
+  "scripts": {
+    "build": "sh scripts/build_assets.sh",
+    "watch": "npx @tailwindcss/cli -i assets/tailwind.css -o static/css/app.css --watch"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "alpinejs": "^3.17.6",
+    "chart.js": "^4.6.3",
+    "fabric": "^6.9.1",
+    "fullcalendar": "^6.1.22",
+    "htmx.org": "^2.0.11",
+    "lucide": "^0.577.0",
+    "tailwindcss": "^4.3.5"
+  },
+  "private": true
+}

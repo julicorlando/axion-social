@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Gerador de legendas{% endblock %}
+{% block content %}
+<h1 class="page-title">Gerador de legendas</h1><p class="muted mb-6">{% if provider %}Usando {{ provider.get_provider_display }} ({{ provider.model }}).{% else %}Nenhum provedor de IA configurado.{% endif %}</p>
+<div class="grid gap-6 lg:grid-cols-2">
+  <form method="post" class="card card-pad">{% csrf_token %}{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full" {% if not provider %}disabled{% endif %}><i data-lucide="sparkles" class="h-4 w-4"></i> Gerar legenda</button></form>
+  <div class="card card-pad" x-data>
+    {% if result %}
+      <div class="mb-2 flex items-center justify-between"><h2 class="font-bold">Legenda sugerida</h2><button class="btn-ghost btn-sm" @click="navigator.clipboard.writeText($refs.c.innerText); axionToast('Copiado!')"><i data-lucide="copy" class="h-4 w-4"></i> Copiar</button></div>
+      <div x-ref="c" class="whitespace-pre-line rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800">{{ result.caption }}</div>
+      {% if result.hashtags %}<h3 class="mt-4 mb-1 text-sm font-semibold">Hashtags</h3><div class="rounded-xl bg-slate-50 p-3 text-sm text-azul dark:bg-slate-800">{{ result.hashtags }}</div>{% endif %}
+      <p class="mt-4 text-xs text-slate-500">Revise antes de publicar. Ao usar na publicação, marque “conteúdo gerado por IA” se aplicável.</p>
+    {% else %}{% include "components/empty.html" with icon="sparkles" title="Sua legenda aparecerá aqui" %}{% endif %}
+  </div>
+</div>
+{% endblock %}

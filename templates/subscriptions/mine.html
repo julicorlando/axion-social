@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Meu plano{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Meu plano</h1>
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="card card-pad"><div class="muted">Plano atual</div><div class="mt-1 text-2xl font-extrabold">{{ plan.name|default:"Sem plano" }}</div>
+    {% if plan %}<div class="mt-1 text-lg">{{ plan.monthly_price|brl }}<span class="muted">/mês</span></div>{% endif %}
+    <div class="mt-4 text-sm"><span class="muted">Vencimento:</span> {{ current_company.due_date|date:"d/m/Y"|default:"—" }}</div>
+    <div class="text-sm"><span class="muted">Status:</span> {{ current_company.get_status_display }}</div></div>
+  <div class="card card-pad space-y-4 lg:col-span-2 text-sm">
+    {% if plan %}
+    <div><div class="flex justify-between"><span>Redes sociais</span><span>{{ accounts }} / {{ plan.max_social_accounts }}</span></div><div class="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-2 rounded-full bg-axion" style="width: {{ accounts|percent_of:plan.max_social_accounts }}%"></div></div></div>
+    <div><div class="flex justify-between"><span>Usuários</span><span>{{ users }} / {{ plan.max_users }}</span></div><div class="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-2 rounded-full bg-azul" style="width: {{ users|percent_of:plan.max_users }}%"></div></div></div>
+    {% endif %}
+    <div><div class="flex justify-between"><span>Armazenamento</span><span>{{ storage_used|filesizeformat }} / {{ storage_limit|filesizeformat }}</span></div><div class="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-2 rounded-full bg-verde" style="width: {{ storage_used|percent_of:storage_limit }}%"></div></div></div>
+    {% if plan %}<div class="flex justify-between"><span>Publicações agendadas por mês</span><span>{{ plan.max_scheduled_posts }}</span></div><div class="flex justify-between"><span>Créditos de IA por mês</span><span>{{ plan.ai_monthly_credits }}</span></div>{% endif %}
+    <p class="text-xs text-slate-500">Para alterar o plano, fale com a Axion Web Digital.</p>
+  </div>
+</div>
+{% endblock %}

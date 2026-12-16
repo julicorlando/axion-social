@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Biblioteca de mídias{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div><h1 class="page-title">{% if trash %}Lixeira{% else %}Biblioteca de mídias{% endif %}</h1>
+    <p class="muted">{{ storage_used|filesizeformat }} de {{ storage_limit|filesizeformat }} usados</p>
+    <div class="mt-2 h-1.5 w-64 rounded-full bg-slate-200 dark:bg-slate-800"><div class="h-1.5 rounded-full {% if storage_pct > 90 %}bg-red-500{% else %}bg-gradient-to-r from-axion to-azul{% endif %}" style="width: {{ storage_pct }}%"></div></div></div>
+  <div class="flex flex-wrap gap-2">
+    {% if trash %}<a href="{% url 'media_library:list' %}" class="btn-secondary"><i data-lucide="arrow-left" class="h-4 w-4"></i> Voltar</a>
+    {% else %}<a href="?lixeira=1" class="btn-ghost"><i data-lucide="trash-2" class="h-4 w-4"></i> Lixeira</a>
+    <form method="post" action="{% url 'media_library:folder_create' %}" class="flex gap-2" x-data="{o:false}">{% csrf_token %}
+      <input x-show="o" x-cloak name="name" placeholder="Nome da pasta" class="!py-2" required><button type="button" x-show="!o" @click="o=true" class="btn-secondary"><i data-lucide="folder-plus" class="h-4 w-4"></i> Nova pasta</button><button x-show="o" x-cloak class="btn-secondary">Criar</button></form>
+    {% endif %}
+  </div>
+</div>
+
+{% if not trash %}
+<form method="post" action="{% url 'media_library:upload' %}" enctype="multipart/form-data" x-data="{drag:false}" class="mb-6"
+      @dragover.prevent="drag=true" @dragleave.prevent="drag=false" @drop.prevent="drag=false; $refs.f.files=$event.dataTransfer.files; $el.submit()">
+  {% csrf_token %}{% if folder %}<input type="hidden" name="folder" value="{{ folder.pk }}">{% endif %}
+  <label :class="drag ? 'border-axion bg-axion-50 dark:bg-axion/10' : 'border-slate-200 dark:border-slate-700'" class="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition">
+    <i data-lucide="cloud-upload" class="h-8 w-8 text-axion"></i><span class="font-semibold">Arraste arquivos ou clique para enviar</span>
+    <span class="muted text-xs">Imagens, vídeos (MP4/MOV), documentos, fontes e manuais · até 500 MB por vídeo</span>
+    <input x-ref="f" type="file" name="files" multiple class="hidden" @change="$el.form.submit()">
+  </label>
+  <div class="mt-2 flex items-center gap-2 text-sm"><span class="muted">Categoria dos novos arquivos:</span>
+    <select name="category" class="!w-auto !py-1.5">{% for v, l in categories %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+</form>
+{% endif %}
+
+<div class="grid gap-6 lg:grid-cols-[220px_1fr]">
+  <aside class="space-y-1 text-sm">
+    <a href="{% url 'media_library:list' %}{% if trash %}?lixeira=1{% endif %}" class="flex items-center gap-2 rounded-lg px-3 py-2 {% if not folder %}bg-axion-50 font-semibold text-axion-700 dark:bg-axion/15 dark:text-violet-200{% endif %}"><i data-lucide="layers" class="h-4 w-4"></i> Todos</a>
+    <a href="?favoritos=1" class="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="star" class="h-4 w-4"></i> Favoritos</a>
+    {% for f in folders %}<a href="?pasta={{ f.pk }}" class="flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 {% if folder.pk == f.pk %}bg-axion-50 font-semibold dark:bg-axion/15{% endif %}"><i data-lucide="folder" class="h-4 w-4"></i> {{ f.name }}</a>{% endfor %}
+    {% if tags %}<div class="px-3 pt-4 text-xs font-semibold uppercase text-slate-500">Tags</div><div class="flex flex-wrap gap-1 px-3">{% for t in tags %}<a href="?tag={{ t.name|urlencode }}" class="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">#{{ t.name }}</a>{% endfor %}</div>{% endif %}
+  </aside>
+  <div>
+    <form method="get" class="mb-4 flex flex-wrap gap-2">{% if trash %}<input type="hidden" name="lixeira" value="1">{% endif %}{% if folder %}<input type="hidden" name="pasta" value="{{ folder.pk }}">{% endif %}
+      <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Buscar por nome ou tag" class="!w-64 !py-2">
+      <select name="tipo" class="!w-auto !py-2"><option value="">Todos os tipos</option>{% for v, l in kinds %}<option value="{{ v }}" {% if request.GET.tipo == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="categoria" class="!w-auto !py-2"><option value="">Todas as categorias</option>{% for v, l in categories %}<option value="{{ v }}" {% if request.GET.categoria == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <button class="btn-secondary !py-2">Buscar</button></form>
+    {% if page.object_list %}
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+      {% for a in page %}
+      <div class="group card overflow-hidden">
+        <a href="{% url 'media_library:detail' a.uuid %}" class="relative block aspect-square bg-slate-100 dark:bg-slate-800">
+          {% if a.thumbnail %}<img src="{% url 'media_library:file' a.uuid 'thumb' %}" class="h-full w-full object-cover" loading="lazy" alt="">
+          {% else %}<div class="flex h-full items-center justify-center text-slate-400"><i data-lucide="{% if a.kind == 'FONTE' %}type{% elif a.kind == 'VIDEO' %}film{% else %}file-text{% endif %}" class="h-10 w-10"></i></div>{% endif %}
+          {% if a.is_video %}<span class="absolute bottom-2 left-2 rounded bg-black/70 px-1.5 text-[10px] text-white">{{ a.duration_seconds|floatformat:0 }}s</span>{% endif %}
+          {% if a.is_favorite %}<span class="absolute right-2 top-2 text-amber-400">★</span>{% endif %}
+        </a>
+        <div class="p-2"><div class="truncate text-xs font-medium">{{ a }}</div><div class="text-[10px] text-slate-500">{% if a.width %}{{ a.width }}×{{ a.height }} · {% endif %}{{ a.size_bytes|filesizeformat }}</div>
+          {% if trash %}<div class="mt-2 flex gap-1">
+            <form method="post" action="{% url 'media_library:action' a.uuid 'restaurar' %}">{% csrf_token %}<button class="btn-secondary btn-sm">Restaurar</button></form>
+            <form method="post" action="{% url 'media_library:action' a.uuid 'excluir' %}" data-confirm="Excluir definitivamente {{ a }}?">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600">Excluir</button></form></div>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% include "components/pagination.html" %}
+    {% else %}{% include "components/empty.html" with icon="folder-open" title="Nenhum arquivo aqui" text="Envie imagens e vídeos para usá-los nas publicações e no editor de artes." %}{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@source "../templates";
+@source "../apps";
+@source "../static/js";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-navy: #0F172A;
+  --color-axion: #7C3AED;
+  --color-axion-50: #F5F3FF;
+  --color-axion-100: #EDE9FE;
+  --color-axion-600: #7C3AED;
+  --color-axion-700: #6D28D9;
+  --color-azul: #2563EB;
+  --color-verde: #10B981;
+  --color-claro: #F8FAFC;
+  --color-escuro: #020617;
+  --font-sans: "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-display: "Montserrat", "Inter", "Segoe UI", system-ui, sans-serif;
+  --animate-fade-in: fade-in .25s ease-out;
+  --animate-slide-up: slide-up .3s ease-out;
+  @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes slide-up { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-claro text-slate-800 antialiased dark:bg-escuro dark:text-slate-200; }
+  [x-cloak] { display: none !important; }
+  input[type=text], input[type=email], input[type=password], input[type=number], input[type=url],
+  input[type=date], input[type=time], input[type=datetime-local], input[type=search], input[type=tel],
+  select, textarea {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm
+      transition placeholder:text-slate-400 focus:border-axion focus:outline-none focus:ring-4 focus:ring-axion/15
+      dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100;
+  }
+  input[type=color] { @apply h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900; }
+  input[type=checkbox] { @apply h-4 w-4 rounded border-slate-300 accent-axion; }
+  input[type=file] { @apply block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-axion-50 file:px-3 file:py-2 file:font-medium file:text-axion-700 dark:file:bg-slate-800 dark:file:text-slate-200; }
+  label { @apply text-sm font-medium text-slate-700 dark:text-slate-300; }
+  h1, h2, h3 { @apply font-display; }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
+      focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer whitespace-nowrap;
+}
+@utility btn-primary {
+  @apply btn bg-gradient-to-r from-axion to-azul text-white shadow-md shadow-axion/25 hover:brightness-110 focus-visible:ring-axion/30;
+}
+@utility btn-secondary {
+  @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
+}
+@utility btn-success {
+  @apply btn bg-verde text-white hover:brightness-110;
+}
+@utility btn-danger {
+  @apply btn bg-red-600 text-white hover:bg-red-700;
+}
+@utility btn-ghost {
+  @apply btn text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800;
+}
+@utility btn-sm {
+  @apply px-3! py-1.5! text-xs! rounded-lg!;
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-slate-200/70 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/70; }
+  .card-pad { @apply p-5 sm:p-6; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .page-title { @apply text-2xl font-bold tracking-tight text-navy dark:text-white; }
+  .muted { @apply text-sm text-slate-500 dark:text-slate-400; }
+  .nav-link { @apply flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-400 transition hover:bg-white/5 hover:text-white; }
+  .nav-link.active { @apply bg-gradient-to-r from-axion/90 to-azul/80 text-white shadow-lg shadow-axion/20; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-slate-200 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800; }
+  .table td { @apply border-b border-slate-100 px-4 py-3 align-middle dark:border-slate-800/70; }
+  .stat-value { @apply mt-1 text-2xl font-bold text-navy dark:text-white; }
+  .empty-state { @apply flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center dark:border-slate-800; }
+  .field-error { @apply mt-1 text-xs font-medium text-red-600; }
+  .tab { @apply rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:text-navy dark:hover:text-white; }
+  .tab.active { @apply bg-white text-navy shadow-sm dark:bg-slate-800 dark:text-white; }
+  .skeleton { @apply animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800; }
+}
+
+/* FullCalendar */
+.fc { --fc-border-color: rgb(226 232 240); --fc-today-bg-color: rgb(124 58 237 / .07); --fc-button-bg-color: #0F172A;
+      --fc-button-border-color: #0F172A; --fc-button-active-bg-color: #7C3AED; --fc-button-active-border-color: #7C3AED;
+      --fc-event-border-color: transparent; font-size: .85rem; }
+.dark .fc { --fc-border-color: rgb(30 41 59); --fc-page-bg-color: transparent; --fc-neutral-bg-color: rgb(15 23 42); }
+.fc .fc-button { border-radius: .6rem; text-transform: capitalize; }
+.fc-event { border-radius: .5rem; padding: 1px 3px; cursor: pointer; }
+.fc .fc-toolbar-title { font-size: 1.15rem; font-weight: 700; }

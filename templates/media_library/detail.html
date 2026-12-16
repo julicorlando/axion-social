@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ asset }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center gap-3"><a href="{% url 'media_library:list' %}" class="btn-ghost btn-sm" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a><h1 class="page-title truncate">{{ asset }}</h1></div>
+<div class="grid gap-6 lg:grid-cols-[1fr_380px]">
+  <div class="card flex min-h-80 items-center justify-center overflow-hidden bg-slate-100 p-4 dark:bg-slate-800">
+    {% if asset.is_image %}<img src="{% url 'media_library:file' asset.uuid 'original' %}" class="max-h-[70vh] rounded-lg object-contain" alt="{{ asset.alt_text }}">
+    {% elif asset.is_video %}<video src="{% url 'media_library:file' asset.uuid 'original' %}" class="max-h-[70vh] rounded-lg" controls playsinline></video>
+    {% else %}<div class="text-center"><i data-lucide="file" class="mx-auto h-16 w-16 text-slate-400"></i><a href="{% url 'media_library:file' asset.uuid 'original' %}?download=1" class="btn-primary mt-4">Baixar arquivo</a></div>{% endif %}
+  </div>
+  <div class="space-y-4">
+    <div class="card card-pad text-sm"><dl class="grid grid-cols-2 gap-3">
+      <div><dt class="muted text-xs">Tipo</dt><dd>{{ asset.get_kind_display }}</dd></div><div><dt class="muted text-xs">Tamanho</dt><dd>{{ asset.size_bytes|filesizeformat }}</dd></div>
+      <div><dt class="muted text-xs">Dimensões</dt><dd>{% if asset.width %}{{ asset.width }}×{{ asset.height }}{% else %}—{% endif %}</dd></div>
+      <div><dt class="muted text-xs">Duração</dt><dd>{% if asset.duration_seconds %}{{ asset.duration_seconds|floatformat:1 }} s{% else %}—{% endif %}</dd></div>
+      <div><dt class="muted text-xs">Enviado em</dt><dd>{{ asset.created_at|date:"d/m/Y H:i" }}</dd></div><div><dt class="muted text-xs">Por</dt><dd>{{ asset.uploaded_by|default:"—" }}</dd></div>
+      <div class="col-span-2"><dt class="muted text-xs">Arquivo original</dt><dd class="truncate">{{ asset.original_name }}</dd></div></dl>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <a href="{% url 'media_library:file' asset.uuid 'original' %}?download=1" class="btn-secondary btn-sm"><i data-lucide="download" class="h-3.5 w-3.5"></i> Baixar</a>
+        {% if asset.is_image or asset.is_video %}<a href="{% url 'publications:create' %}?midia={{ asset.pk }}" class="btn-primary btn-sm"><i data-lucide="square-plus" class="h-3.5 w-3.5"></i> Criar publicação</a>{% endif %}
+        <form method="post" action="{% url 'media_library:action' asset.uuid 'favoritar' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn-secondary btn-sm">{% if asset.is_favorite %}★ Remover favorito{% else %}☆ Favoritar{% endif %}</button></form>
+        {% if not asset.deleted_at %}<form method="post" action="{% url 'media_library:action' asset.uuid 'lixeira' %}" data-confirm="Mover para a lixeira?">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i> Lixeira</button></form>{% endif %}
+      </div></div>
+    <form method="post" class="card card-pad">{% csrf_token %}{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Salvar informações</button></form>
+    <div class="card card-pad"><h2 class="mb-2 font-bold">Histórico de utilização</h2>
+      {% for u in usages %}<a href="{% url 'publications:detail' u.publication.uuid %}" class="block truncate py-1 text-sm hover:text-axion">• {{ u.publication.title }} <span class="muted">({{ u.publication.get_status_display }})</span></a>
+      {% empty %}<p class="muted">Ainda não usado em publicações.</p>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

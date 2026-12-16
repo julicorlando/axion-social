@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Backups{% endblock %}
+{% block content %}
+<h1 class="page-title">Backups</h1><p class="muted mb-6">Rotina recomendada para o Coolify.</p>
+<div class="card card-pad max-w-3xl space-y-4 text-sm">
+  <p><strong>Banco de dados:</strong> no Coolify, abra o recurso PostgreSQL do Axion Social › <em>Backups</em> e ative backups agendados (ex.: diário às 03:00) com retenção de 14 dias e envio para armazenamento S3 compatível.</p>
+  <p><strong>Manual (no container web):</strong></p>
+  <pre class="rounded-xl bg-slate-900 p-4 text-xs text-slate-100">./scripts/backup.sh            # gera /app/backups/axion-AAAAMMDD-HHMM.sql.gz
+./scripts/restore.sh arquivo.sql.gz</pre>
+  <p><strong>Mídias:</strong> o volume <code>axion_media</code> deve ser incluído no backup de volumes do servidor, ou use armazenamento S3/MinIO (<code>USE_S3=1</code>).</p>
+  <p><strong>Chave de criptografia:</strong> guarde <code>FIELD_ENCRYPTION_KEYS</code> em local seguro. Sem ela, os tokens salvos não podem ser lidos após uma restauração.</p>
+</div>
+{% endblock %}

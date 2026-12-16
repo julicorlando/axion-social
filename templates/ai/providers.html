@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Integrações de IA{% endblock %}
+{% block content %}
+<h1 class="page-title">Integrações de IA</h1><p class="muted mb-6">Opcional. Chaves são armazenadas criptografadas e usadas apenas por esta empresa.</p>
+<div class="grid gap-6 lg:grid-cols-[400px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Adicionar provedor</button>
+    <p class="mt-3 text-xs text-slate-500">Ollama: informe a URL base (ex.: http://ollama:11434) e o nome do modelo instalado. Não requer chave.</p></form>
+  <div class="card"><table class="table"><thead><tr><th>Provedor</th><th>Modelo</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for p in items %}<tr><td>{{ p.get_provider_display }}{% if p.is_default %} <span class="badge bg-axion-50 text-axion-700">padrão</span>{% endif %}</td><td class="font-mono text-xs">{{ p.model }}</td><td>{% if p.is_active %}Ativo{% else %}Inativo{% endif %}</td>
+      <td class="text-right"><form method="post" action="{% url 'ai:provider_delete' p.pk %}" data-confirm="Remover este provedor?">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600">Remover</button></form></td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Nenhum provedor próprio.{% if global_items %} A plataforma oferece um provedor global.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

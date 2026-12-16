@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{% if obj %}Editar campanha{% else %}Nova campanha{% endif %}{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">{% if obj %}Editar campanha{% else %}Nova campanha{% endif %}</h1>
+<form method="post" class="card card-pad max-w-3xl">{% csrf_token %}{% include "components/fields.html" with cols=2 %}
+<div class="mt-6 flex justify-end gap-2"><a href="{% url 'campaigns:list' %}" class="btn-secondary">Cancelar</a><button class="btn-primary">Salvar</button></div></form>
+{% endblock %}

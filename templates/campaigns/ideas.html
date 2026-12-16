@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Banco de ideias{% endblock %}
+{% block content %}
+<h1 class="page-title">Banco de ideias</h1><p class="muted mb-6">Guarde ideias de conteúdo para usar depois.</p>
+<div class="grid gap-6 lg:grid-cols-[360px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Adicionar ideia</button></form>
+  <div class="space-y-3">{% for i in ideas %}
+    <div class="card card-pad flex items-start gap-4 {% if i.used %}opacity-60{% endif %}">
+      <form method="post" action="{% url 'campaigns:idea_toggle' i.pk %}">{% csrf_token %}<button class="mt-0.5 flex h-5 w-5 items-center justify-center rounded border-2 {% if i.used %}border-verde bg-verde text-white{% else %}border-slate-300{% endif %}" title="Marcar como usada">{% if i.used %}✓{% endif %}</button></form>
+      <div class="flex-1"><div class="font-semibold {% if i.used %}line-through{% endif %}">{{ i.title }}</div>{% if i.description %}<p class="muted mt-1">{{ i.description }}</p>{% endif %}
+        <div class="mt-2 flex gap-2 text-xs">{% if i.format_hint %}<span class="badge bg-axion-50 text-axion-700">{{ i.format_hint }}</span>{% endif %}{% if i.campaign %}<span class="badge bg-slate-100 text-slate-600">{{ i.campaign }}</span>{% endif %}</div></div>
+      <form method="post" action="{% url 'campaigns:idea_toggle' i.pk %}" data-confirm="Excluir esta ideia?">{% csrf_token %}<input type="hidden" name="op" value="excluir"><button class="btn-ghost btn-sm text-red-600" aria-label="Excluir"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form>
+    </div>{% empty %}{% include "components/empty.html" with icon="lightbulb" title="Nenhuma ideia registrada" %}{% endfor %}</div>
+</div>
+{% endblock %}

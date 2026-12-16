@@ -1,0 +1,81 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}{{ pub.title }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+  <div class="flex items-start gap-3">
+    <a href="{% url 'publications:list' %}" class="btn-ghost btn-sm mt-1" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
+    <div><div class="flex flex-wrap items-center gap-2"><h1 class="page-title">{{ pub.title }}</h1>{% status_badge pub %}</div>
+      <p class="muted">{{ pub.get_post_type_display }}{% if pub.social_account %} · @{{ pub.social_account.username }}{% endif %}{% if pub.campaign %} · {{ pub.campaign }}{% endif %}</p></div>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    {% if can_edit %}<a href="{% url 'publications:edit' pub.uuid %}" class="btn-secondary"><i data-lucide="pencil" class="h-4 w-4"></i> Editar</a>{% endif %}
+    {% if can_edit and pub.status in 'RASCUNHO,FALHOU,CANCELADO' %}<form method="post" action="{% url 'publications:action' pub.uuid 'enviar-aprovacao' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="send" class="h-4 w-4"></i> Enviar para aprovação</button></form>{% endif %}
+    {% if can_schedule and pub.status == 'FALHOU' %}<form method="post" action="{% url 'publications:action' pub.uuid 'tentar-novamente' %}">{% csrf_token %}<button class="btn-primary"><i data-lucide="rotate-ccw" class="h-4 w-4"></i> Tentar novamente</button></form>{% endif %}
+    {% if can_schedule and pub.status in 'AGENDADO,APROVADO,AGUARDANDO_APROVACAO' %}<form method="post" action="{% url 'publications:action' pub.uuid 'cancelar' %}" data-confirm="Cancelar o agendamento desta publicação?">{% csrf_token %}<button class="btn-secondary text-red-600"><i data-lucide="calendar-x" class="h-4 w-4"></i> Cancelar agendamento</button></form>{% endif %}
+    <form method="post" action="{% url 'publications:action' pub.uuid 'duplicar' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="copy" class="h-4 w-4"></i> Duplicar</button></form>
+    {% if pub.permalink %}<a href="{{ pub.permalink }}" target="_blank" rel="noopener" class="btn-primary"><i data-lucide="external-link" class="h-4 w-4"></i> Ver no Instagram</a>{% endif %}
+  </div>
+</div>
+
+{% if pub.status == 'AGUARDANDO_APROVACAO' and can_approve %}
+<form method="post" class="card card-pad mb-6 border-amber-200 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/20" x-data>
+  {% csrf_token %}
+  <h2 class="font-bold">Aprovação</h2><p class="muted mb-3">Revise o conteúdo e registre sua decisão.</p>
+  <textarea name="comment" rows="2" placeholder="Comentário (obrigatório para solicitar alterações)"></textarea>
+  <div class="mt-3 flex flex-wrap gap-2">
+    <button formaction="{% url 'publications:action' pub.uuid 'aprovar' %}" class="btn-success"><i data-lucide="check" class="h-4 w-4"></i> Aprovar</button>
+    <button formaction="{% url 'publications:action' pub.uuid 'alteracoes' %}" class="btn-secondary">Solicitar alterações</button>
+    <button formaction="{% url 'publications:action' pub.uuid 'reprovar' %}" class="btn-danger" data-confirm="Reprovar esta publicação?">Reprovar</button>
+  </div>
+</form>
+{% endif %}
+
+{% if pub.last_error and pub.status in 'FALHOU,AGENDADO,AGUARDANDO_RECONCILIACAO' %}<div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"><strong>Último erro:</strong> {{ pub.last_error }}</div>{% endif %}
+{% if errors %}<div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"><strong>Pendências para publicar:</strong><ul class="mt-1 list-disc pl-5">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+<div class="grid gap-6 xl:grid-cols-[1fr_380px]">
+  <div class="space-y-6">
+    <div class="card card-pad">
+      <div class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+        <div><div class="muted text-xs">Agendada para</div><div class="font-semibold">{{ pub.local_scheduled|date:"d/m/Y H:i"|default:"—" }}</div></div>
+        <div><div class="muted text-xs">Publicada em</div><div class="font-semibold">{{ pub.published_at|date:"d/m/Y H:i"|default:"—" }}</div></div>
+        <div><div class="muted text-xs">Tentativas</div><div class="font-semibold">{{ pub.attempts }}</div></div>
+        <div><div class="muted text-xs">ID externo</div><div class="font-mono text-xs">{{ pub.external_id|default:"—" }}</div></div>
+        <div><div class="muted text-xs">Responsável</div><div>{{ pub.responsible|default:"—" }}</div></div>
+        <div><div class="muted text-xs">Criada por</div><div>{{ pub.created_by|default:"—" }}</div></div>
+        <div><div class="muted text-xs">Caracteres</div><div>{{ stats.chars }} / 2.200</div></div>
+        <div><div class="muted text-xs">Hashtags</div><div>{{ stats.hashtags }} / 30</div></div>
+      </div>
+      {% if pub.internal_notes %}<div class="mt-4 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800"><strong>Observações internas:</strong> {{ pub.internal_notes|linebreaksbr }}</div>{% endif %}
+    </div>
+    {% if approvals %}<div class="card card-pad"><h2 class="mb-3 font-bold">Aprovações</h2>
+      {% for a in approvals %}<div class="border-b border-slate-100 py-2 text-sm last:border-0 dark:border-slate-800"><strong>{{ a.get_decision_display }}</strong> por {{ a.user }} · <span class="muted">{{ a.created_at|date:"d/m/Y H:i" }}</span>{% if a.comment %}<p class="mt-1">{{ a.comment }}</p>{% endif %}</div>{% endfor %}</div>{% endif %}
+    <div class="card card-pad"><h2 class="mb-3 font-bold">Histórico</h2>
+      <ol class="relative space-y-4 border-l border-slate-200 pl-5 dark:border-slate-700">
+      {% for e in events %}<li><span class="absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full border-2 border-white bg-axion dark:border-slate-900"></span>
+        <div class="text-sm"><strong>{% if e.to_status %}{{ e.from_status|default:"—" }} → {{ e.to_status }}{% else %}{{ e.event|capfirst }}{% endif %}</strong>{% if e.user %} · {{ e.user }}{% endif %}</div>
+        <div class="text-xs text-slate-500">{{ e.created_at|date:"d/m/Y H:i:s" }}</div>{% if e.message %}<p class="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{{ e.message }}</p>{% endif %}</li>
+      {% empty %}<li class="muted">Sem eventos.</li>{% endfor %}</ol></div>
+  </div>
+  <aside class="xl:sticky xl:top-20 xl:self-start">
+    <div class="card overflow-hidden" x-data="{i:0, n:{{ media|length }}}">
+      <div class="flex items-center gap-2 border-b border-slate-100 p-3 dark:border-slate-800">
+        {% if pub.social_account.profile_picture_url %}<img src="{{ pub.social_account.profile_picture_url }}" class="h-8 w-8 rounded-full" alt="" referrerpolicy="no-referrer">{% else %}<div class="h-8 w-8 rounded-full bg-gradient-to-br from-pink-500 to-axion"></div>{% endif %}
+        <span class="text-sm font-semibold">{{ pub.social_account.username|default:"sua_conta" }}</span></div>
+      <div class="relative bg-slate-100 dark:bg-slate-800 {% if pub.post_type == 'STORY' or pub.post_type == 'REELS' %}aspect-[9/16]{% else %}aspect-[4/5]{% endif %}">
+        {% for m in media %}<div x-show="i=={{ forloop.counter0 }}" class="h-full w-full">
+          {% if m.is_video %}<video src="{% url 'media_library:file' m.uuid 'original' %}" poster="{% url 'media_library:file' m.uuid 'thumb' %}" class="h-full w-full object-cover" controls playsinline preload="none"></video>
+          {% else %}<img src="{% url 'media_library:file' m.uuid 'publish' %}" class="h-full w-full object-cover" alt="{{ pub.alt_text }}">{% endif %}</div>
+        {% empty %}<div class="flex h-full items-center justify-center text-slate-400"><i data-lucide="image-off" class="h-10 w-10"></i></div>{% endfor %}
+        {% if media|length > 1 %}<button @click="i=(i-1+n)%n" class="absolute left-2 top-1/2 rounded-full bg-white/80 p-1" aria-label="Anterior"><i data-lucide="chevron-left" class="h-4 w-4"></i></button>
+        <button @click="i=(i+1)%n" class="absolute right-2 top-1/2 rounded-full bg-white/80 p-1" aria-label="Próxima"><i data-lucide="chevron-right" class="h-4 w-4"></i></button>{% endif %}
+      </div>
+      {% if pub.post_type != 'STORY' %}<div class="whitespace-pre-line p-3 text-sm"><strong>{{ pub.social_account.username|default:"sua_conta" }}</strong> {{ pub.caption }}{% if pub.hashtags %}
+
+<span class="text-azul">{{ pub.hashtags }}</span>{% endif %}</div>
+      {% if pub.first_comment %}<div class="border-t border-slate-100 p-3 text-xs dark:border-slate-800"><span class="muted">Primeiro comentário:</span> {{ pub.first_comment }}</div>{% endif %}{% endif %}
+    </div>
+    {% if pub.status in 'RASCUNHO,CANCELADO' and can_edit %}<form method="post" action="{% url 'publications:action' pub.uuid 'excluir' %}" class="mt-3" data-confirm="Excluir definitivamente esta publicação?">{% csrf_token %}<button class="btn-ghost w-full text-red-600"><i data-lucide="trash-2" class="h-4 w-4"></i> Excluir</button></form>{% endif %}
+  </aside>
+</div>
+{% endblock %}

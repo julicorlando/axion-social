@@ -1,0 +1,10 @@
+{% extends "accounts/_auth_layout.html" %}
+{% block title %}Aceitar convite{% endblock %}
+{% block auth %}
+<h2 class="text-2xl font-bold">Convite para {{ inv.company }}</h2>
+<p class="muted mt-1">Papel: <strong>{{ inv.get_role_display }}</strong> · {{ inv.email }}</p>
+<form method="post" class="mt-8 space-y-4">{% csrf_token %}
+  {% if existing %}<button class="btn-primary w-full py-3">Aceitar convite</button>
+  {% else %}{% include "components/fields.html" %}<button class="btn-primary w-full py-3">Criar conta e entrar</button>{% endif %}
+</form>
+{% endblock %}

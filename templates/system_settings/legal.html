@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Textos jurídicos{% endblock %}
+{% block content %}
+<h1 class="page-title">Configurações globais · Textos jurídicos</h1><p class="muted mb-6">Páginas públicas exigidas pela Meta. Permanecem marcadas como rascunho até revisão jurídica.</p>
+<div class="grid gap-6 lg:grid-cols-[260px_1fr]">
+  <div class="space-y-1">{% for p in pages %}<a href="{% url 'system_settings:legal_edit' p.slug %}" class="flex items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800 {% if page.pk == p.pk %}bg-axion-50 font-semibold dark:bg-axion/15{% endif %}">{{ p.title }}{% if p.is_draft %}<span class="badge bg-amber-50 text-amber-700">rascunho</span>{% endif %}</a>{% endfor %}</div>
+  {% if form %}<form method="post" class="card card-pad">{% csrf_token %}{% include "components/fields.html" %}
+    <div class="mt-4 flex justify-between"><a href="/{{ page.slug }}/" target="_blank" class="btn-ghost">Ver página pública</a><button class="btn-primary">Salvar</button></div></form>
+  {% else %}<p class="muted">Selecione uma página para editar.</p>{% endif %}
+</div>
+{% endblock %}

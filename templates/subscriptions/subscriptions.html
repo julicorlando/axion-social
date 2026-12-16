@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Assinaturas{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Assinaturas</h1>
+<div class="grid gap-6 lg:grid-cols-[420px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}<h2 class="mb-4 font-bold">Registrar assinatura</h2>{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Salvar</button></form>
+  <div class="card overflow-x-auto"><table class="table"><thead><tr><th>Empresa</th><th>Plano</th><th>Valor</th><th>Status</th><th>Período até</th></tr></thead><tbody>
+    {% for s in items %}<tr><td>{{ s.company }}</td><td>{{ s.plan }}</td><td>{{ s.price|brl }}</td><td>{{ s.get_status_display }}</td><td>{{ s.current_period_end|date:"d/m/Y" }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Nenhuma assinatura registrada.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

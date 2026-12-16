@@ -1,0 +1,15 @@
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% if form.non_field_errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+<div class="grid gap-4 {% if cols %}sm:grid-cols-{{ cols }}{% endif %}">
+{% for field in form.visible_fields %}
+  <div class="{% if field.field.widget.input_type == 'checkbox' %}flex items-center gap-2 pt-2{% endif %} {% if field.field.widget.attrs.rows %}sm:col-span-full{% endif %}">
+    {% if field.field.widget.input_type == 'checkbox' %}{{ field }} <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% else %}
+      <label for="{{ field.id_for_label }}" class="mb-1.5 block">{{ field.label }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}</label>
+      {{ field }}
+    {% endif %}
+    {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+    {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  </div>
+{% endfor %}
+</div>

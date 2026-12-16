@@ -1,0 +1,84 @@
+import logging
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
+
+from celery import shared_task
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from apps.notifications.services import notify_company
+from apps.social_accounts.models import SocialAccount
+
+from .client import MetaAPIError, MetaTimeoutError
+from .models import WebhookEvent
+from .oauth import handle_api_error_on_account, refresh_instagram_token
+
+logger = logging.getLogger(__name__)
+
+
+@shared_task
+def refresh_expiring_tokens():
+    """Renova tokens de longa duração (Instagram Login) que expiram em até 15 dias."""
+    now = timezone.now()
+    qs = SocialAccount.objects.filter(
+        provider=SocialAccount.PROVIDER_INSTAGRAM_LOGIN, status=SocialAccount.STATUS_CONNECTED,
+        token_expires_at__lte=now + timedelta(days=15), token_obtained_at__lte=now - timedelta(hours=24),
+    )
+    done = 0
+    for acc in qs:
+        try:
+            refresh_instagram_token(acc)
+            done += 1
+        except MetaAPIError as exc:
+            handle_api_error_on_account(acc, exc)
+            logger.warning("Falha ao renovar token de %s: %s", acc, exc)
+        except MetaTimeoutError:
+            logger.warning("Timeout ao renovar token de %s", acc)
+    # contas cujo token já expirou
+    for acc in SocialAccount.objects.filter(status=SocialAccount.STATUS_CONNECTED, token_expires_at__lt=now):
+        acc.status = SocialAccount.STATUS_EXPIRED
+        acc.save(update_fields=["status", "updated_at"])
+        notify_company(acc.company, f"Token do Instagram @{acc.username} expirou", "Reconecte a conta.",
+                       level="error", link=reverse("social_accounts:list"), email=True)
+    return done
+
+
+@shared_task
+def process_pending_webhooks():
+    from apps.inbox.models import InstagramComment
+
+    count = 0
+    for ev in WebhookEvent.objects.filter(status="PENDENTE").select_related("social_account")[:200]:
+        try:
+            change = ev.payload.get("change", {})
+            value = change.get("value", {}) or {}
+            if ev.field == "comments" and ev.social_account:
+                ts = value.get("timestamp") or ev.payload.get("time")
+                commented_at = None
+                if isinstance(ts, (int, float)):
+                    commented_at = datetime.fromtimestamp(ts, tz=dt_timezone.utc)
+                elif isinstance(ts, str):
+                    commented_at = parse_datetime(ts)
+                InstagramComment.objects.update_or_create(
+                    social_account=ev.social_account, comment_id=str(value.get("id", "")),
+                    defaults={
+                        "company": ev.social_account.company,
+                        "media_id": str((value.get("media") or {}).get("id", "")),
+                        "parent_id": str(value.get("parent_id", "") or ""),
+                        "username": (value.get("from") or {}).get("username", ""),
+                        "text": value.get("text", ""),
+                        "commented_at": commented_at,
+                        "is_own": (value.get("from") or {}).get("id") == ev.social_account.external_id,
+                    },
+                )
+                ev.status = "PROCESSADO"
+            else:
+                ev.status = "IGNORADO"
+        except Exception as exc:  # noqa: BLE001
+            ev.status = "ERRO"
+            ev.error = str(exc)[:1000]
+        ev.processed_at = timezone.now()
+        ev.save(update_fields=["status", "error", "processed_at"])
+        count += 1
+    return count

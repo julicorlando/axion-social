@@ -1,0 +1,12 @@
+{% extends "accounts/_auth_layout.html" %}
+{% block title %}Verificação em duas etapas{% endblock %}
+{% block auth %}
+<div class="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-axion-50 text-axion"><i data-lucide="shield-check" class="h-6 w-6"></i></div>
+<h2 class="text-2xl font-bold">Verificação em duas etapas</h2>
+<p class="muted mt-1">Digite o código de 6 dígitos do seu aplicativo autenticador.</p>
+<form method="post" class="mt-8 space-y-4">{% csrf_token %}
+  {{ form.code }}{% for e in form.code.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  <button class="btn-primary w-full py-3">Verificar</button>
+  <a href="{% url 'accounts:login' %}" class="btn-ghost w-full">Voltar</a>
+</form>
+{% endblock %}

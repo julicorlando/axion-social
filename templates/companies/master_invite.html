@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Convidar{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Convidar para {{ company }}</h1>
+<form method="post" class="card card-pad max-w-lg">{% csrf_token %}{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Enviar convite</button></form>
+{% endblock %}

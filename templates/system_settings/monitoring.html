@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Monitoramento{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Monitoramento</h1>
+<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  {% include "components/stat.html" with label="Redis / fila" icon="server" value=redis_ok|yesno:"Online,Offline" hint=queue|default_if_none:"—"|stringformat:"s" %}
+  {% include "components/stat.html" with label="Webhooks pendentes" icon="webhook" value=webhooks_pending %}
+  {% include "components/stat.html" with label="Webhooks com erro" icon="circle-x" value=webhooks_error tone="bg-red-50 text-red-600" %}
+  {% include "components/stat.html" with label="Disco livre (mídias)" icon="hard-drive" value=disk.free|filesizeformat %}
+</div>
+<div class="grid gap-6 lg:grid-cols-2">
+  <div class="card"><h2 class="p-5 font-bold">Publicações por status</h2><table class="table"><tbody>{% for s in status_counts %}<tr><td>{{ s.status }}</td><td class="text-right font-semibold">{{ s.n }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card"><h2 class="p-5 font-bold">Tarefas periódicas (Celery Beat)</h2><table class="table"><tbody>{% for t in periodic %}<tr><td class="text-xs">{{ t.name }}</td><td class="text-xs">{{ t.last_run_at|date:"d/m H:i"|default:"nunca" }}</td><td>{% if t.enabled %}✅{% else %}⏸{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card"><h2 class="p-5 font-bold">Em processamento / reconciliação</h2><table class="table"><tbody>{% for p in stuck %}<tr><td>{{ p.company }}</td><td>{{ p.title }}</td><td class="text-xs">{{ p.status }}</td></tr>{% empty %}<tr><td class="muted">Nenhuma.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card"><h2 class="p-5 font-bold">Contas com problema</h2><table class="table"><tbody>{% for a in accounts_problem %}<tr><td>{{ a.company }}</td><td>@{{ a.username }}</td><td class="text-xs">{{ a.get_status_display }}</td></tr>{% empty %}<tr><td class="muted">Nenhuma.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card lg:col-span-2"><h2 class="p-5 font-bold">Últimas falhas</h2><table class="table"><tbody>{% for p in failed %}<tr><td>{{ p.company }}</td><td>{{ p.title }}</td><td class="max-w-md truncate text-xs text-red-600">{{ p.last_error }}</td></tr>{% empty %}<tr><td class="muted">Nenhuma falha.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<p class="mt-4 text-xs text-slate-500">Healthcheck público: <code>/health/</code> · atualizado em {{ now|date:"d/m/Y H:i:s" }}</p>
+{% endblock %}

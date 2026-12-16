@@ -1,0 +1,104 @@
+# Axion Social — stack completa (compatível com Coolify: "Docker Compose" build pack).
+# No Coolify, defina o domínio https://social.applanner.com.br no serviço "web" (porta 8000).
+# Este stack é independente do ApPlanner: banco, Redis, volumes e credenciais próprios.
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: axion-social:latest
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # Variáveis referenciadas aqui aparecem automaticamente no painel do Coolify.
+    DEBUG: ${DEBUG:-0}
+    SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY}
+    FIELD_ENCRYPTION_KEYS: ${FIELD_ENCRYPTION_KEYS:?defina FIELD_ENCRYPTION_KEYS}
+    SITE_URL: ${SITE_URL:-https://social.applanner.com.br}
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-social.applanner.com.br}
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-https://social.applanner.com.br}
+    SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-1}
+    DATABASE_URL: postgres://${POSTGRES_USER:-axion}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-axion_social}
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/1
+    MEDIA_ROOT: /app/media
+    META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v26.0}
+    INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+    INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
+    FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
+    FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+    META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+    EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+    EMAIL_HOST: ${EMAIL_HOST:-}
+    EMAIL_PORT: ${EMAIL_PORT:-587}
+    EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+    EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+    EMAIL_USE_TLS: ${EMAIL_USE_TLS:-1}
+    DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-Axion Social <nao-responda@applanner.com.br>}
+    USE_S3: ${USE_S3:-0}
+    WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+    CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
+    IP_LOGGING_MODE: ${IP_LOGGING_MODE:-anonymized}
+  volumes:
+    - axion_media:/app/media
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  web:
+    <<: *app
+    command: ["web"]
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ["worker"]
+
+  beat:
+    <<: *app
+    command: ["beat"]
+    volumes: []
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-axion_social}
+      POSTGRES_USER: ${POSTGRES_USER:-axion}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+    volumes:
+      - axion_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - axion_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  axion_db:
+  axion_redis:
+  axion_media:

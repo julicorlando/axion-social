@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Minha empresa{% endblock %}
+{% block content %}
+<h1 class="page-title">Minha empresa</h1><p class="muted mb-6">Dados cadastrais de {{ current_company }}.</p>
+<form method="post" class="card card-pad max-w-4xl">{% csrf_token %}
+  <fieldset {% if not can_edit %}disabled{% endif %}>{% include "components/fields.html" with cols=2 %}</fieldset>
+  {% if can_edit %}<div class="mt-6 flex justify-end"><button class="btn-primary">Salvar</button></div>{% endif %}
+</form>
+{% endblock %}

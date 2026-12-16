@@ -1,0 +1,6 @@
+<div class="empty-state">
+  <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-axion-50 text-axion dark:bg-axion/15"><i data-lucide="{{ icon|default:'inbox' }}" class="h-7 w-7"></i></div>
+  <div class="text-base font-semibold">{{ title }}</div>
+  {% if text %}<p class="muted max-w-md">{{ text }}</p>{% endif %}
+  {% if url %}<a href="{{ url }}" class="btn-primary mt-1">{{ action }}</a>{% endif %}
+</div>

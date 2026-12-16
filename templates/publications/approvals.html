@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Aprovações{% endblock %}
+{% block content %}
+<h1 class="page-title">Aprovações pendentes</h1><p class="muted mb-6">Conteúdos aguardando sua revisão.</p>
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+{% for p in pubs %}
+  <a href="{% url 'publications:detail' p.uuid %}" class="card overflow-hidden hover:shadow-lg">
+    {% with first=p.media_items.all.0 %}<div class="aspect-square bg-slate-100 dark:bg-slate-800">{% if first %}<img src="{% url 'media_library:file' first.asset.uuid 'thumb' %}" class="h-full w-full object-cover" alt="">{% endif %}</div>{% endwith %}
+    <div class="p-4"><div class="font-semibold">{{ p.title }}</div><div class="muted text-xs">{{ p.local_scheduled|date:"d/m/Y H:i"|default:"Sem data" }}</div></div>
+  </a>
+{% empty %}<div class="sm:col-span-2 xl:col-span-4">{% include "components/empty.html" with icon="badge-check" title="Tudo em dia" text="Não há conteúdos aguardando aprovação." %}</div>{% endfor %}
+</div>
+{% endblock %}

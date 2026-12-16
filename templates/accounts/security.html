@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Segurança{% endblock %}
+{% block content %}
+<h1 class="page-title">Segurança</h1>
+<p class="muted mb-6">Senha, autenticação em dois fatores, sessões e histórico de acesso.</p>
+<div class="grid gap-6 lg:grid-cols-2">
+  <div class="card card-pad">
+    <h2 class="font-bold">Senha</h2><p class="muted mt-1">Ao alterar, as outras sessões são encerradas.</p>
+    <a href="{% url 'accounts:password_change' %}" class="btn-secondary mt-4"><i data-lucide="key-round" class="h-4 w-4"></i> Alterar senha</a>
+  </div>
+  <div class="card card-pad">
+    <h2 class="font-bold">Autenticação em dois fatores</h2>
+    {% if request.user.totp_enabled %}
+      <p class="mt-1 text-sm"><span class="badge bg-emerald-50 text-emerald-700">Ativa</span></p>
+      <form method="post" action="{% url 'accounts:2fa_disable' %}" class="mt-4 flex gap-2" data-confirm="Desativar a autenticação em dois fatores?">{% csrf_token %}
+        <input type="password" name="password" placeholder="Sua senha" required><button class="btn-danger">Desativar</button></form>
+    {% else %}
+      <p class="muted mt-1">Proteja sua conta com um código do Google Authenticator, Authy ou similar.</p>
+      <a href="{% url 'accounts:2fa_setup' %}" class="btn-primary mt-4"><i data-lucide="smartphone" class="h-4 w-4"></i> Ativar 2FA</a>
+    {% endif %}
+  </div>
+  <div class="card lg:col-span-2">
+    <div class="flex items-center justify-between p-5"><h2 class="font-bold">Sessões ativas</h2>
+      <form method="post" action="{% url 'accounts:revoke_all_sessions' %}" data-confirm="Encerrar todas as outras sessões?">{% csrf_token %}<button class="btn-secondary btn-sm">Encerrar as outras</button></form></div>
+    <div class="overflow-x-auto"><table class="table">
+      <thead><tr><th>Dispositivo</th><th>IP</th><th>Último acesso</th><th></th></tr></thead>
+      <tbody>{% for s in sessions %}<tr>
+        <td><div class="font-medium">{{ s.device }}{% if s.session_key == current_key %} <span class="badge bg-axion-50 text-axion-700">esta sessão</span>{% endif %}</div><div class="max-w-xs truncate text-xs text-slate-500">{{ s.user_agent }}</div></td>
+        <td class="text-xs">{{ s.ip_address|default:"—" }}</td><td class="text-xs">{{ s.last_seen|date:"d/m/Y H:i" }}</td>
+        <td class="text-right"><form method="post" action="{% url 'accounts:revoke_session' s.pk %}" data-confirm="Encerrar esta sessão?">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600">Encerrar</button></form></td>
+      </tr>{% endfor %}</tbody></table></div>
+  </div>
+  <div class="card lg:col-span-2">
+    <h2 class="p-5 font-bold">Histórico de acesso</h2>
+    <div class="overflow-x-auto"><table class="table"><thead><tr><th>Evento</th><th>Data</th><th>IP</th><th>Navegador</th></tr></thead>
+      <tbody>{% for h in history %}<tr><td>{{ h.get_event_display }}</td><td class="text-xs">{{ h.created_at|date:"d/m/Y H:i" }}</td><td class="text-xs">{{ h.ip_address|default:"—" }}</td><td class="max-w-xs truncate text-xs text-slate-500">{{ h.user_agent }}</td></tr>
+      {% empty %}<tr><td colspan="4" class="muted">Sem registros.</td></tr>{% endfor %}</tbody></table></div>
+    <p class="px-5 pb-5 text-xs text-slate-500">Endereços IP são registrados conforme a política de privacidade (podem estar anonimizados).</p>
+  </div>
+</div>
+{% endblock %}

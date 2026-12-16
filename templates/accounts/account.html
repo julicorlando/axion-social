@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Minha conta{% endblock %}
+{% block content %}
+<h1 class="page-title">Minha conta</h1>
+<p class="muted mb-6">Dados pessoais e preferências.</p>
+<div class="grid gap-6 lg:grid-cols-3">
+  <form method="post" class="card card-pad lg:col-span-2">{% csrf_token %}
+    {% include "components/fields.html" with cols=2 %}
+    <div class="mt-6 flex justify-end"><button class="btn-primary">Salvar</button></div>
+  </form>
+  <div class="card card-pad space-y-3 text-sm">
+    <div><span class="muted">E-mail</span><div class="font-semibold">{{ request.user.email }}</div></div>
+    <div><span class="muted">Status do e-mail</span><div>
+      {% if request.user.email_verified %}<span class="badge bg-emerald-50 text-emerald-700">Confirmado</span>
+      {% else %}<span class="badge bg-amber-50 text-amber-700">Não confirmado</span>
+        <form method="post" action="{% url 'accounts:resend_confirmation' %}" class="mt-2">{% csrf_token %}<button class="btn-secondary btn-sm">Reenviar confirmação</button></form>{% endif %}
+    </div></div>
+    <div><span class="muted">Cadastro</span><div>{{ request.user.date_joined|date:"d/m/Y" }}</div></div>
+    <a href="{% url 'accounts:security' %}" class="btn-secondary w-full"><i data-lucide="shield-check" class="h-4 w-4"></i> Segurança e sessões</a>
+  </div>
+</div>
+{% endblock %}

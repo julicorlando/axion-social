@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Axion AI{% endblock %}
+{% block content %}
+<div class="card mb-6 overflow-hidden bg-gradient-to-br from-navy via-axion-700 to-azul p-8 text-white">
+  <div class="flex items-center gap-3"><i data-lucide="sparkles" class="h-8 w-8"></i><h1 class="text-2xl font-extrabold">Axion AI</h1></div>
+  <p class="mt-2 max-w-2xl text-violet-100">Crie legendas e planejamentos usando o tom de voz de {{ current_company }}. Os conteúdos gerados são sugestões e passam por revisão humana.</p>
+  <div class="mt-4 text-sm">{% if provider %}Provedor ativo: <strong>{{ provider.get_provider_display }}</strong> · {{ provider.model }}{% else %}<span class="rounded-lg bg-white/15 px-2 py-1">Nenhum provedor configurado</span>{% endif %}
+    {% if credits is not None %} · Créditos restantes no mês: <strong>{{ credits }}</strong>{% endif %}</div>
+</div>
+<div class="grid gap-4 md:grid-cols-3">
+  <a href="{% url 'ai:caption' %}" class="card card-pad hover:border-axion"><i data-lucide="pen-line" class="h-6 w-6 text-axion"></i><div class="mt-3 font-bold">Gerador de legendas</div><p class="muted mt-1">Legenda + hashtags a partir de um tema.</p></a>
+  <a href="{% url 'ai:monthly_plan' %}" class="card card-pad hover:border-axion"><i data-lucide="calendar-range" class="h-6 w-6 text-azul"></i><div class="mt-3 font-bold">Planejamento mensal</div><p class="muted mt-1">Calendário de 4 semanas com temas e formatos.</p></a>
+  <a href="{% url 'companies:brand' %}" class="card card-pad hover:border-axion"><i data-lucide="mic" class="h-6 w-6 text-verde"></i><div class="mt-3 font-bold">Tom de voz da marca</div><p class="muted mt-1">Ensine a IA a escrever como a sua marca.</p></a>
+</div>
+{% if not provider %}<div class="card card-pad mt-6 text-sm">Para usar a IA, um administrador deve cadastrar um provedor (OpenAI, Anthropic Claude, Google Gemini ou Ollama local) em <a href="{% url 'ai:providers' %}" class="font-semibold text-axion">Integrações de IA</a>. As integrações pagas são opcionais.</div>{% endif %}
+{% if recent %}<div class="card mt-6"><h2 class="p-5 font-bold">Gerações recentes</h2><div class="divide-y divide-slate-100 dark:divide-slate-800">{% for g in recent %}<details class="px-5 py-3"><summary class="cursor-pointer text-sm"><strong>{{ g.feature|capfirst }}</strong> · <span class="muted">{{ g.created_at|date:"d/m/Y H:i" }} · {{ g.user }}</span></summary><pre class="mt-2 whitespace-pre-wrap font-sans text-sm">{{ g.output }}</pre></details>{% endfor %}</div></div>{% endif %}
+{% endblock %}

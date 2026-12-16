@@ -1,0 +1,16 @@
+<div x-data x-cloak x-show="$store.confirm.open" x-transition.opacity class="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 p-4 backdrop-blur-sm sm:items-center"
+     @keydown.escape.window="$store.confirm.cancel()">
+  <div class="card card-pad w-full max-w-md animate-slide-up" @click.outside="$store.confirm.cancel()">
+    <div class="flex gap-4">
+      <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 dark:bg-red-950/40"><i data-lucide="triangle-alert" class="h-5 w-5"></i></div>
+      <div>
+        <h3 class="text-base font-bold">Confirmar ação</h3>
+        <p class="muted mt-1" x-text="$store.confirm.message"></p>
+      </div>
+    </div>
+    <div class="mt-6 flex justify-end gap-2">
+      <button class="btn-secondary" @click="$store.confirm.cancel()">Cancelar</button>
+      <button class="btn-danger" @click="$store.confirm.accept()">Confirmar</button>
+    </div>
+  </div>
+</div>

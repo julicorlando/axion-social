@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+  <div><div class="flex items-center gap-2"><span class="h-3 w-3 rounded-full" style="background: {{ c.color }}"></span><h1 class="page-title">{{ c.name }}</h1></div>
+    <p class="muted">{{ c.get_status_display }} · {{ c.start_date|date:"d/m/Y"|default:"—" }} → {{ c.end_date|date:"d/m/Y"|default:"—" }}</p></div>
+  {% if can_manage %}<div class="flex gap-2"><a href="{% url 'publications:create' %}?campanha={{ c.pk }}" class="btn-primary"><i data-lucide="plus" class="h-4 w-4"></i> Publicação</a>
+    <a href="{% url 'campaigns:edit' c.pk %}" class="btn-secondary">Editar</a>
+    <form method="post" action="{% url 'campaigns:delete' c.pk %}" data-confirm="Excluir esta campanha? As publicações serão mantidas.">{% csrf_token %}<button class="btn-ghost text-red-600">Excluir</button></form></div>{% endif %}
+</div>
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="card card-pad space-y-3 text-sm"><div><div class="muted text-xs">Objetivo</div>{{ c.objective|default:"—"|linebreaksbr }}</div>
+    <div><div class="muted text-xs">Público-alvo</div>{{ c.target_audience|default:"—"|linebreaksbr }}</div><div><div class="muted text-xs">Hashtags</div><span class="text-azul">{{ c.hashtags|default:"—" }}</span></div></div>
+  <div class="card lg:col-span-2"><h2 class="p-5 font-bold">Publicações da campanha</h2>
+    <table class="table"><tbody>{% for p in pubs %}<tr><td><a href="{% url 'publications:detail' p.uuid %}" class="font-medium hover:text-axion">{{ p.title }}</a></td><td class="text-xs">{{ p.local_scheduled|date:"d/m/Y H:i"|default:"—" }}</td><td>{% status_badge p %}</td></tr>
+    {% empty %}<tr><td class="muted">Nenhuma publicação vinculada.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

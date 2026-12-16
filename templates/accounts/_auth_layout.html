@@ -1,0 +1,37 @@
+{% extends "base_public.html" %}{% load static %}
+{% block content %}
+<div class="grid min-h-screen lg:grid-cols-2">
+  <section class="relative hidden overflow-hidden bg-navy p-12 text-white lg:flex lg:flex-col">
+    <div class="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-axion/40 blur-3xl"></div>
+    <div class="absolute -bottom-40 right-0 h-[28rem] w-[28rem] rounded-full bg-azul/30 blur-3xl"></div>
+    <div class="relative flex items-center gap-3">
+      <img src="{% static 'img/logo-mark.svg' %}" class="h-11 w-11" alt="">
+      <span class="font-display text-lg font-extrabold tracking-[.14em]">AXION <span class="font-normal text-violet-300">SOCIAL</span></span>
+    </div>
+    <div class="relative mt-auto max-w-lg">
+      <h1 class="text-4xl font-extrabold leading-tight">Sua marca.<br>Seu conteúdo.<br><span class="bg-gradient-to-r from-violet-300 to-sky-300 bg-clip-text text-transparent">No momento certo.</span></h1>
+      <p class="mt-5 text-slate-300">Planeje, crie, aprove e publique no Instagram com as APIs oficiais da Meta — tudo em um só lugar.</p>
+      <div class="mt-10 grid grid-cols-3 gap-4 text-sm">
+        <div class="rounded-2xl bg-white/5 p-4 backdrop-blur"><i data-lucide="calendar-check" class="mb-2 h-5 w-5 text-violet-300"></i>Agendamento automático</div>
+        <div class="rounded-2xl bg-white/5 p-4 backdrop-blur"><i data-lucide="sparkles" class="mb-2 h-5 w-5 text-sky-300"></i>Conteúdo com IA</div>
+        <div class="rounded-2xl bg-white/5 p-4 backdrop-blur"><i data-lucide="chart-line" class="mb-2 h-5 w-5 text-emerald-300"></i>Métricas reais</div>
+      </div>
+    </div>
+    <p class="relative mt-10 text-xs text-slate-500">© Axion Web Digital</p>
+  </section>
+  <section class="flex items-center justify-center p-6 sm:p-10">
+    <div class="w-full max-w-md animate-slide-up">
+      <div class="mb-8 flex items-center gap-3 lg:hidden">
+        <img src="{% static 'img/logo-mark.svg' %}" class="h-10 w-10" alt="">
+        <span class="font-display font-extrabold tracking-[.14em]">AXION <span class="font-normal text-axion">SOCIAL</span></span>
+      </div>
+      {% block auth %}{% endblock %}
+      <div class="mt-10 flex flex-wrap gap-4 text-xs text-slate-500">
+        <a href="{% url 'core:privacy' %}" class="hover:text-axion">Privacidade</a>
+        <a href="{% url 'core:terms' %}" class="hover:text-axion">Termos de uso</a>
+        <a href="{% url 'core:data_deletion' %}" class="hover:text-axion">Exclusão de dados</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

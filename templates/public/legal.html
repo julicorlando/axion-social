@@ -1,0 +1,11 @@
+{% extends "public/_public_layout.html" %}{% load axion %}
+{% block title %}{{ page.title|default:"Página" }}{% endblock %}
+{% block page %}
+<article class="mx-auto max-w-3xl px-6 py-16">
+  {% if page %}
+  {% if page.is_draft %}<div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Rascunho pendente de revisão jurídica · atualizado em {{ page.updated_at|date:"d/m/Y" }}</div>{% endif %}
+  <h1 class="text-3xl font-extrabold">{{ page.title }}</h1>
+  <div class="mt-6 leading-relaxed text-slate-700 dark:text-slate-300">{{ page.content|simple_markdown }}</div>
+  {% else %}<h1 class="text-3xl font-extrabold">Conteúdo em preparação</h1><p class="muted mt-4">Esta página será publicada em breve.</p>{% endif %}
+</article>
+{% endblock %}

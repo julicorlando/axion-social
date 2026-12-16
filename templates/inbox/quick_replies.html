@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Respostas rápidas{% endblock %}
+{% block content %}
+<h1 class="page-title">Respostas rápidas</h1><p class="muted mb-6">Textos prontos para responder comentários com agilidade.</p>
+<div class="grid gap-6 lg:grid-cols-[360px_1fr]">
+  <form method="post" class="card card-pad space-y-3 self-start">{% csrf_token %}
+    <div><label class="mb-1.5 block">Atalho</label><input name="title" required maxlength="80" placeholder="Ex.: Agradecimento"></div>
+    <div><label class="mb-1.5 block">Resposta</label><textarea name="text" rows="4" required></textarea></div><button class="btn-primary w-full">Salvar</button></form>
+  <div class="space-y-3">{% for q in items %}<div class="card card-pad flex items-start gap-3"><div class="flex-1"><div class="font-semibold">{{ q.title }}</div><p class="muted mt-1">{{ q.text }}</p></div>
+    <form method="post" data-confirm="Excluir esta resposta rápida?">{% csrf_token %}<input type="hidden" name="delete" value="{{ q.pk }}"><button class="btn-ghost btn-sm text-red-600" aria-label="Excluir"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form></div>
+  {% empty %}{% include "components/empty.html" with icon="zap" title="Nenhuma resposta rápida" %}{% endfor %}</div>
+</div>
+{% endblock %}

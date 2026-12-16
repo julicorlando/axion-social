@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Calendário editorial{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div><h1 class="page-title">Calendário editorial</h1><p class="muted">Clique em uma data para criar · arraste para reagendar.</p></div>
+  <form id="cal-filters" class="flex flex-wrap items-center gap-2 text-sm">
+    <select name="conta" class="!w-auto !py-2"><option value="">Todas as contas</option>{% for a in accounts %}<option value="{{ a.pk }}">@{{ a.username }}</option>{% endfor %}</select>
+    <select name="campanha" class="!w-auto !py-2"><option value="">Todas as campanhas</option>{% for c in campaigns %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}</select>
+    <select name="responsavel" class="!w-auto !py-2"><option value="">Todos os responsáveis</option>{% for m in members %}<option value="{{ m.user_id }}">{{ m.user.first_name }}</option>{% endfor %}</select>
+    <select name="status" class="!w-auto !py-2"><option value="">Todos os status</option>{% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+    <label class="flex items-center gap-1.5 font-normal"><input type="checkbox" name="datas" value="1" checked> Datas comemorativas</label>
+    <label class="flex items-center gap-1.5 font-normal"><input type="checkbox" name="vazios" value="1"> Destacar dias sem publicação</label>
+  </form>
+</div>
+<div class="mb-4 flex flex-wrap gap-3 text-xs">{% for item in legend %}<span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full" style="background: {{ item.1 }}"></span>{{ item.0 }}</span>{% endfor %}</div>
+<div class="card card-pad"><div id="calendar" class="min-h-[640px]"></div></div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/fullcalendar.min.js' %}"></script>
+<script src="{% static 'vendor/fullcalendar-pt-br.min.js' %}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const filters = document.getElementById('cal-filters');
+  const mobile = window.innerWidth < 768;
+  const cal = new FullCalendar.Calendar(document.getElementById('calendar'), {
+    locale: 'pt-br', timeZone: 'UTC', /* horários já chegam no fuso da empresa */ height: 'auto', firstDay: 0, nowIndicator: true,
+    initialView: mobile ? 'listWeek' : 'dayGridMonth',
+    headerToolbar: mobile ? {left: 'prev,next', center: 'title', right: 'today'} : {left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'},
+    footerToolbar: mobile ? {center: 'dayGridMonth,timeGridWeek,listWeek'} : false,
+    buttonText: {today: 'Hoje', month: 'Mês', week: 'Semana', day: 'Dia', list: 'Lista'},
+    editable: {{ can_edit|yesno:"true,false" }}, eventStartEditable: true, eventDurationEditable: false, dayMaxEvents: 4,
+    events: function (info, ok, fail) {
+      const p = new URLSearchParams(new FormData(filters));
+      if (!filters.datas.checked) p.set('datas', '0');
+      p.set('start', info.startStr); p.set('end', info.endStr);
+      fetch('{% url "calendar_editorial:events" %}?' + p, {credentials: 'same-origin'}).then(r => r.json()).then(ok).catch(fail);
+    },
+    dateClick: function (info) { window.location = '{% url "publications:create" %}?data=' + info.dateStr.slice(0, 10); },
+    eventClick: function (info) { if (info.event.url) { info.jsEvent.preventDefault(); window.location = info.event.url; } },
+    eventContent: function (arg) {
+      const p = arg.event.extendedProps;
+      if (p.holiday || p.empty) return true;
+      const wrap = document.createElement('div'); wrap.className = 'flex items-center gap-1.5 overflow-hidden';
+      if (p.thumb) { const img = document.createElement('img'); img.src = p.thumb; img.className = 'h-5 w-5 shrink-0 rounded object-cover'; wrap.appendChild(img); }
+      const t = document.createElement('span'); t.className = 'truncate text-[11px] font-medium text-white'; t.textContent = (arg.timeText ? arg.timeText + ' ' : '') + arg.event.title;
+      wrap.appendChild(t); return {domNodes: [wrap]};
+    },
+    eventDidMount: function (info) { const p = info.event.extendedProps; if (p.status) info.el.title = info.event.title + ' — ' + p.status + ' (' + p.type + ')'; },
+    eventDrop: async function (info) {
+      const p = info.event.extendedProps;
+      if (!p.reschedule) { info.revert(); return; }
+      const ok = await Alpine.store('confirm').ask('Reagendar "' + info.event.title + '" para ' + info.event.start.toLocaleString('pt-BR', {timeZone: 'UTC', dateStyle: 'short', timeStyle: 'short'}) + '?');
+      if (!ok) { info.revert(); return; }
+      try { await axionPost(p.reschedule, {start: info.event.startStr.replace('Z', '').slice(0, 19), local: true}); axionToast('Publicação reagendada.'); }
+      catch (e) { info.revert(); axionToast(e.message, 'error'); }
+    },
+  });
+  cal.render();
+  new ResizeObserver(() => cal.updateSize()).observe(document.getElementById('calendar').parentElement);
+  filters.addEventListener('change', () => cal.refetchEvents());
+});
+</script>
+{% endblock %}

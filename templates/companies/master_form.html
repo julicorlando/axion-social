@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Empresa{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">{% if obj %}{{ obj }}{% else %}Nova empresa{% endif %}</h1>
+<form method="post" class="card card-pad max-w-4xl">{% csrf_token %}{% include "components/fields.html" with cols=2 %}<div class="mt-6 flex justify-end gap-2"><a href="{% url 'companies:master_list' %}" class="btn-secondary">Cancelar</a><button class="btn-primary">Salvar</button></div></form>
+{% endblock %}

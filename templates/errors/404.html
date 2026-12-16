@@ -1,0 +1,9 @@
+{% extends "base_public.html" %}
+{% block title %}Página não encontrada{% endblock %}
+{% block content %}
+<div class="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+  <div class="text-7xl font-extrabold bg-gradient-to-r from-axion to-azul bg-clip-text text-transparent">404</div>
+  <h1 class="text-2xl font-bold">Página não encontrada</h1><p class="muted max-w-md">{% if message %}{{ message }}{% else %}O endereço pode ter mudado ou não existe.{% endif %}</p>
+  <a href="/" class="btn-primary mt-2">Voltar ao início</a>
+</div>
+{% endblock %}

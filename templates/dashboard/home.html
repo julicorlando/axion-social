@@ -1,0 +1,104 @@
+{% extends "base.html" %}{% load axion static %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+  <div>
+    <h1 class="page-title">Olá, {{ request.user.first_name }} 👋</h1>
+    <p class="muted">{{ current_company }} · {{ start|date:"d/m/Y" }} a {{ end|date:"d/m/Y" }}</p>
+  </div>
+  {% include "components/period_filter.html" %}
+</div>
+
+{% if not has_accounts %}
+<div class="card card-pad mb-6 flex flex-col items-start gap-4 border-axion/30 bg-gradient-to-r from-axion-50 to-white sm:flex-row sm:items-center dark:from-axion/10 dark:to-transparent">
+  <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-axion to-azul text-white"><i data-lucide="instagram" class="h-6 w-6"></i></div>
+  <div class="flex-1"><div class="font-bold">Conecte o Instagram para começar</div><p class="muted">As métricas exibidas aqui vêm exclusivamente da API oficial da Meta.</p></div>
+  <a href="{% url 'social_accounts:list' %}" class="btn-primary">Conectar Instagram</a>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+  {% include "components/stat.html" with label="Seguidores" icon="users" value=followers|metric hint="Soma das contas conectadas" %}
+  {% with g=summary.followers_growth %}{% include "components/stat.html" with label="Crescimento" icon="trending-up" value=g|metric tone="bg-emerald-50 text-verde dark:bg-emerald-500/15" hint="No período" %}{% endwith %}
+  {% include "components/stat.html" with label="Alcance" icon="radar" value=summary.reach|metric tone="bg-blue-50 text-azul dark:bg-blue-500/15" %}
+  {% include "components/stat.html" with label="Visualizações" icon="eye" value=summary.views|metric tone="bg-sky-50 text-sky-600 dark:bg-sky-500/15" %}
+  {% include "components/stat.html" with label="Curtidas" icon="heart" value=summary.likes|metric tone="bg-pink-50 text-pink-600 dark:bg-pink-500/15" %}
+  {% include "components/stat.html" with label="Comentários" icon="message-circle" value=summary.comments|metric %}
+  {% include "components/stat.html" with label="Compartilhamentos" icon="send" value=summary.shares|metric tone="bg-blue-50 text-azul dark:bg-blue-500/15" %}
+  {% include "components/stat.html" with label="Salvamentos" icon="bookmark" value=summary.saves|metric tone="bg-amber-50 text-amber-600 dark:bg-amber-500/15" %}
+</div>
+
+<div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  {% include "components/stat.html" with label="Taxa de engajamento" icon="activity" value=summary.engagement_rate|metric:"%" hint="Interações ÷ alcance" %}
+  {% include "components/stat.html" with label="Publicadas no período" icon="circle-check" value=counts.published tone="bg-emerald-50 text-verde dark:bg-emerald-500/15" %}
+  {% include "components/stat.html" with label="Agendadas" icon="clock" value=counts.scheduled tone="bg-violet-50 text-axion dark:bg-axion/15" %}
+  {% include "components/stat.html" with label="Com falha" icon="circle-x" value=counts.failed tone="bg-red-50 text-red-600 dark:bg-red-500/15" %}
+</div>
+
+{% if not summary.has_data and has_accounts %}
+<div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+  Ainda não há métricas sincronizadas para este período. Elas são coletadas automaticamente a cada 6 horas.
+  <form method="post" action="{% url 'analytics:sync' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="font-semibold underline">Sincronizar agora</button></form>
+</div>
+{% endif %}
+
+<div class="mt-6 grid gap-6 xl:grid-cols-3">
+  <div class="card card-pad xl:col-span-2">
+    <div class="mb-4 flex items-center justify-between"><h2 class="font-bold">Crescimento diário de seguidores</h2></div>
+    {% if series.labels %}<div class="h-72"><canvas id="chFollowers"></canvas></div>{% else %}{% include "components/empty.html" with icon="chart-line" title="Sem dados no período" text="Os dados aparecem após a primeira sincronização." %}{% endif %}
+  </div>
+  <div class="card card-pad">
+    <h2 class="mb-4 font-bold">Próximas publicações</h2>
+    <div class="space-y-3">
+      {% for p in upcoming %}
+      <a href="{% url 'publications:detail' p.uuid %}" class="flex items-center gap-3 rounded-xl p-2 hover:bg-slate-50 dark:hover:bg-slate-800">
+        <div class="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-axion-50 text-axion dark:bg-axion/15">
+          {% with l=p.local_scheduled %}<span class="text-xs font-bold leading-none">{{ l|date:"d" }}</span><span class="text-[10px] uppercase">{{ l|date:"M" }}</span>{% endwith %}</div>
+        <div class="min-w-0 flex-1"><div class="truncate text-sm font-semibold">{{ p.title }}</div>
+          <div class="text-xs text-slate-500">{{ p.local_scheduled|date:"H:i" }} · {{ p.get_post_type_display }}{% if p.social_account %} · @{{ p.social_account.username }}{% endif %}</div></div>
+      </a>
+      {% empty %}<p class="muted py-6 text-center">Nada agendado. <a href="{% url 'publications:create' %}" class="font-semibold text-axion">Criar publicação</a></p>{% endfor %}
+    </div>
+    <a href="{% url 'calendar_editorial:calendar' %}" class="btn-ghost btn-sm mt-3 w-full">Abrir calendário</a>
+  </div>
+
+  <div class="card card-pad xl:col-span-2">
+    <h2 class="mb-4 font-bold">Engajamento por período</h2>
+    {% if series.labels %}<div class="h-64"><canvas id="chEngagement"></canvas></div>{% else %}<p class="muted">Sem dados.</p>{% endif %}
+  </div>
+  <div class="card card-pad">
+    <h2 class="mb-1 font-bold">Resumo operacional</h2>
+    <dl class="mt-3 space-y-3 text-sm">
+      <div class="flex justify-between"><dt class="muted">Campanhas ativas</dt><dd class="font-semibold">{{ active_campaigns }}</dd></div>
+      <div class="flex justify-between"><dt class="muted">Aguardando aprovação</dt><dd class="font-semibold">{{ counts.awaiting }}</dd></div>
+      <div><div class="flex justify-between"><dt class="muted">Consumo de IA no mês</dt><dd class="font-semibold">{{ ai_used }}{% if ai_limit %} / {{ ai_limit }}{% endif %}</dd></div>
+        {% if ai_limit %}<div class="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-2 rounded-full bg-gradient-to-r from-axion to-azul" style="width: {{ ai_used|percent_of:ai_limit }}%"></div></div>{% endif %}</div>
+    </dl>
+    {% if awaiting %}<h3 class="mt-6 mb-2 text-sm font-semibold">Aguardando aprovação</h3>
+      {% for p in awaiting %}<a href="{% url 'publications:detail' p.uuid %}" class="block truncate rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">• {{ p.title }}</a>{% endfor %}{% endif %}
+  </div>
+
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Melhores dias</h2>
+    {% if media.count %}<div class="h-56"><canvas id="chDays"></canvas></div>{% else %}<p class="muted">Sem publicações com métricas no período.</p>{% endif %}</div>
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Melhores horários</h2>
+    {% if media.count %}<div class="h-56"><canvas id="chHours"></canvas></div>{% else %}<p class="muted">Sem publicações com métricas no período.</p>{% endif %}</div>
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Desempenho por formato</h2>
+    {% if media.formats.labels %}<div class="h-56"><canvas id="chFormats"></canvas></div>{% else %}<p class="muted">Sem dados.</p>{% endif %}</div>
+
+  <div class="card card-pad xl:col-span-2"><h2 class="mb-4 font-bold">Comparativo mensal</h2><div class="h-64"><canvas id="chMonthly"></canvas></div></div>
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Distribuição de conteúdos</h2>
+    {% if distribution %}<div class="h-56"><canvas id="chDist"></canvas></div>{% else %}<p class="muted">Nenhuma publicação criada ainda.</p>{% endif %}</div>
+
+  <div class="card xl:col-span-3"><h2 class="p-5 font-bold">Desempenho por publicação</h2>
+    <div class="overflow-x-auto"><table class="table"><thead><tr><th>Publicação</th><th>Data</th><th>Alcance</th><th>Curtidas</th><th>Comentários</th><th>Salvamentos</th><th>Interações</th></tr></thead><tbody>
+    {% for m in media.top %}<tr><td class="max-w-xs"><a href="{{ m.permalink }}" target="_blank" rel="noopener" class="line-clamp-1 font-medium hover:text-axion">{{ m.caption|default:"(sem legenda)"|truncatechars:70 }}</a><span class="text-xs text-slate-500">{{ m.media_product_type|default:m.media_type }}</span></td>
+      <td class="text-xs">{{ m.posted_at|date:"d/m/Y H:i" }}</td><td>{{ m.reach|metric }}</td><td>{{ m.likes|metric }}</td><td>{{ m.comments|metric }}</td><td>{{ m.saves|metric }}</td><td class="font-semibold">{{ m.engagement|metric }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="muted">Nenhuma publicação com métricas no período.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+
+{{ series|json_script:"d-series" }}{{ media.weekdays|json_script:"d-days" }}{{ media.hours|json_script:"d-hours" }}{{ media.formats|json_script:"d-formats" }}{{ monthly|json_script:"d-monthly" }}{{ distribution|json_script:"d-dist" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/chart.min.js' %}"></script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

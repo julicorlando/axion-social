@@ -1,0 +1,17 @@
+[project]
+name = "axion-social"
+version = "1.0.0"
+description = "Axion Social — gerenciamento de redes sociais e automação de marketing (Axion Web Digital)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+extend-exclude = ["*/migrations/*", "node_modules", "staticfiles"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["B904"]
+
+[tool.ruff.lint.per-file-ignores]
+"apps/system_settings/legal_defaults.py" = ["E501"]

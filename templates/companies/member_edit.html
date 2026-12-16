@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Editar membro{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">{{ member.user.full_name }}</h1>
+<form method="post" class="card card-pad max-w-lg">{% csrf_token %}{% include "components/fields.html" %}<div class="mt-6 flex justify-end gap-2"><a href="{% url 'companies:team' %}" class="btn-secondary">Voltar</a><button class="btn-primary">Salvar</button></div></form>
+{% endblock %}

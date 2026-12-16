@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Ativar 2FA{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Ativar autenticação em dois fatores</h1>
+<div class="card card-pad grid max-w-3xl gap-8 md:grid-cols-2">
+  <div>
+    <ol class="list-decimal space-y-2 pl-5 text-sm">
+      <li>Abra o aplicativo autenticador no celular.</li>
+      <li>Escaneie o QR Code ao lado ou digite a chave manualmente.</li>
+      <li>Informe o código de 6 dígitos gerado.</li>
+    </ol>
+    <div class="mt-4 rounded-xl bg-slate-100 p-3 font-mono text-xs break-all dark:bg-slate-800">{{ secret }}</div>
+    <form method="post" class="mt-6 space-y-3">{% csrf_token %}{{ form.code }}{% for e in form.code.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      <button class="btn-primary w-full">Confirmar e ativar</button></form>
+  </div>
+  <div class="flex items-center justify-center rounded-2xl bg-white p-4"><img src="{{ qr }}" alt="QR Code para o aplicativo autenticador" class="h-56 w-56"></div>
+</div>
+{% endblock %}

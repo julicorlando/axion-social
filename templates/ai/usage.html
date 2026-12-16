@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Consumo de IA{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Consumo de IA</h1>
+<div class="card overflow-x-auto"><table class="table"><thead><tr><th>Empresa</th><th>Provedor</th><th>Modelo</th><th>Chamadas</th><th>Tokens de entrada</th><th>Tokens de saída</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.company__trade_name|default:"—" }}</td><td>{{ r.provider }}</td><td class="font-mono text-xs">{{ r.model }}</td><td>{{ r.calls }}</td><td>{{ r.tin }}</td><td>{{ r.tout }}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">Sem consumo registrado.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

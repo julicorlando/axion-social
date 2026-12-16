@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Planejamento mensal{% endblock %}
+{% block content %}
+<h1 class="page-title">Planejamento mensal com IA</h1><p class="muted mb-6">Gere uma sugestão de calendário editorial para as próximas 4 semanas.</p>
+<form method="post" class="card card-pad mb-6 grid gap-4 sm:grid-cols-[1fr_200px_auto] sm:items-end">{% csrf_token %}
+  <div><label class="mb-1.5 block">Objetivo do mês</label><input name="goal" required placeholder="Ex.: aumentar downloads do app ApPlanner" value="{{ request.POST.goal }}"></div>
+  <div><label class="mb-1.5 block">Publicações por semana</label><select name="freq">{% for n in "234567" %}<option {% if n == "3" %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+  <button class="btn-primary"><i data-lucide="sparkles" class="h-4 w-4"></i> Gerar</button></form>
+{% if result %}<div class="card card-pad"><pre class="whitespace-pre-wrap font-sans text-sm leading-relaxed">{{ result }}</pre>
+  <a href="{% url 'campaigns:ideas' %}" class="btn-secondary mt-4">Levar ideias ao banco de ideias</a></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "public/_public_layout.html" %}
+{% block title %}Status da exclusão de dados{% endblock %}
+{% block page %}
+<div class="mx-auto max-w-xl px-6 py-16 text-center">
+  <h1 class="text-2xl font-extrabold">Solicitação de exclusão de dados</h1>
+  <div class="card card-pad mt-6 text-left text-sm"><p><strong>Código:</strong> <code>{{ req.confirmation_code }}</code></p><p><strong>Status:</strong> {% if req.status == 'CONCLUIDA' %}Concluída{% else %}{{ req.status }}{% endif %}</p>
+    <p><strong>Recebida em:</strong> {{ req.created_at|date:"d/m/Y H:i" }}</p>{% if req.completed_at %}<p><strong>Concluída em:</strong> {{ req.completed_at|date:"d/m/Y H:i" }}</p>{% endif %}</div>
+</div>
+{% endblock %}

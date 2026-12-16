@@ -1,0 +1,106 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+  {% include "base_head.html" %}
+  <title>{% block title %}Axion Social{% endblock %} · Axion Social</title>
+  {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen" x-data="layout()" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <!-- Overlay mobile -->
+  <div x-cloak x-show="mobileOpen" x-transition.opacity @click="mobileOpen=false" class="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-sm lg:hidden"></div>
+
+  <!-- Menu lateral -->
+  <aside :class="[collapsed ? 'lg:w-20' : 'lg:w-72', mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
+         class="fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-navy text-white transition-all duration-300">
+    <div class="flex h-16 shrink-0 items-center gap-3 border-b border-white/5 px-4">
+      <img src="{% static 'img/logo-mark.svg' %}" alt="" class="h-9 w-9 shrink-0">
+      <div x-show="!collapsed" class="leading-tight">
+        <div class="font-display text-[15px] font-extrabold tracking-[.12em]">AXION <span class="font-normal text-violet-300">SOCIAL</span></div>
+        <div class="text-[10px] text-slate-400">Axion Web Digital</div>
+      </div>
+      <button class="ml-auto hidden rounded-lg p-1.5 text-slate-400 hover:bg-white/5 hover:text-white lg:block" @click="toggleCollapse()" :title="collapsed ? 'Expandir menu' : 'Recolher menu'">
+        <i data-lucide="panel-left" class="h-5 w-5"></i>
+      </button>
+      <button class="ml-auto rounded-lg p-1.5 text-slate-400 lg:hidden" @click="mobileOpen=false" aria-label="Fechar menu"><i data-lucide="x" class="h-5 w-5"></i></button>
+    </div>
+    <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-4 [scrollbar-width:thin]">
+      {% for section in menu %}
+        <div>
+          <div x-show="!collapsed" class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.14em] text-slate-500">{{ section.title }}</div>
+          <div class="space-y-0.5">
+            {% for item in section.items %}
+              <a href="{{ item.url }}" class="nav-link {% if item.active %}active{% endif %}" :class="collapsed && 'lg:justify-center'" title="{{ item.label }}">
+                <i data-lucide="{{ item.icon }}" class="h-[18px] w-[18px] shrink-0"></i>
+                <span x-show="!collapsed" class="truncate">{{ item.label }}</span>
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </nav>
+    <div x-show="!collapsed" class="border-t border-white/5 p-4 text-[11px] text-slate-500">Sua marca. Seu conteúdo. No momento certo.</div>
+  </aside>
+
+  <div :class="collapsed ? 'lg:pl-20' : 'lg:pl-72'" class="transition-all duration-300">
+    <!-- Cabeçalho fixo -->
+    <header class="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/80 sm:px-6">
+      <button class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden" @click="mobileOpen=true" aria-label="Abrir menu"><i data-lucide="menu" class="h-5 w-5"></i></button>
+
+      {% if user_companies %}
+      <form method="post" action="{% url 'companies:switch' %}" class="min-w-0 max-w-[60vw] sm:max-w-xs">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="sr-only" for="company-select">Empresa</label>
+        <select id="company-select" name="company_id" onchange="this.form.submit()" class="!py-2 font-semibold">
+          {% for c in user_companies %}<option value="{{ c.id }}" {% if c.id == current_company.id %}selected{% endif %}>{{ c.trade_name }}{% if c.status == 'SUSPENSA' %} (suspensa){% endif %}</option>{% endfor %}
+        </select>
+      </form>
+      {% endif %}
+
+      <div class="ml-auto flex items-center gap-1 sm:gap-2">
+        {% if current_company %}
+        <a href="{% url 'publications:create' %}" class="btn-primary btn-sm hidden sm:inline-flex"><i data-lucide="plus" class="h-4 w-4"></i> Criar</a>
+        {% endif %}
+        <button @click="cycleTheme()" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" :title="'Tema: ' + themeLabel()" aria-label="Alternar tema">
+          <i data-lucide="sun-moon" class="h-5 w-5"></i>
+        </button>
+        <a href="{% url 'notifications:list' %}" class="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Notificações">
+          <i data-lucide="bell" class="h-5 w-5"></i>
+          {% if unread_notifications %}<span class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{{ unread_notifications }}</span>{% endif %}
+        </a>
+        <div class="relative" x-data="{open:false}" @click.outside="open=false">
+          <button @click="open=!open" class="flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-slate-100 dark:hover:bg-slate-800">
+            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-axion to-azul text-xs font-bold text-white">{{ request.user.initials }}</span>
+            <span class="hidden text-sm font-medium md:block">{{ request.user.first_name }}</span>
+            <i data-lucide="chevron-down" class="hidden h-4 w-4 text-slate-400 md:block"></i>
+          </button>
+          <div x-cloak x-show="open" x-transition.origin.top.right class="absolute right-0 mt-2 w-60 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div class="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+              <div class="text-sm font-semibold">{{ request.user.full_name }}</div>
+              <div class="truncate text-xs text-slate-500">{{ request.user.email }}</div>
+              {% if current_membership %}<div class="mt-1 badge bg-axion-50 text-axion-700 dark:bg-axion/20 dark:text-violet-200">{{ current_membership.get_role_display }}</div>{% elif request.user.is_master %}<div class="mt-1 badge bg-emerald-50 text-emerald-700">MASTER</div>{% endif %}
+            </div>
+            <a href="{% url 'accounts:account' %}" class="flex items-center gap-2 px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"><i data-lucide="user-round" class="h-4 w-4"></i> Minha conta</a>
+            <a href="{% url 'accounts:security' %}" class="flex items-center gap-2 px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"><i data-lucide="shield-check" class="h-4 w-4"></i> Segurança</a>
+            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+              <button class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"><i data-lucide="log-out" class="h-4 w-4"></i> Sair</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-[1440px] animate-fade-in px-4 py-6 sm:px-6 lg:px-8">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {% include "components/toasts.html" %}
+  {% include "components/confirm_modal.html" %}
+
+  <script src="{% static 'vendor/lucide.min.js' %}"></script>
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+</body>
+</html>

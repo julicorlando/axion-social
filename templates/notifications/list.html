@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Notificações{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-end justify-between"><h1 class="page-title">Notificações</h1>
+<form method="post" action="{% url 'notifications:read_all' %}">{% csrf_token %}<button class="btn-secondary btn-sm">Marcar todas como lidas</button></form></div>
+<div class="card divide-y divide-slate-100 dark:divide-slate-800">
+{% for n in page %}
+<form method="post" action="{% url 'notifications:read' n.pk %}" class="flex items-start gap-3 p-4 {% if not n.read_at %}bg-axion-50/50 dark:bg-axion/5{% endif %}">{% csrf_token %}
+  <i data-lucide="{% if n.level == 'error' %}circle-x{% elif n.level == 'success' %}circle-check{% elif n.level == 'warning' %}triangle-alert{% else %}info{% endif %}" class="mt-0.5 h-5 w-5 shrink-0 {% if n.level == 'error' %}text-red-500{% elif n.level == 'success' %}text-verde{% elif n.level == 'warning' %}text-amber-500{% else %}text-azul{% endif %}"></i>
+  <div class="flex-1"><div class="font-semibold">{{ n.title }}</div>{% if n.message %}<p class="muted">{{ n.message }}</p>{% endif %}<div class="mt-1 text-xs text-slate-500">{{ n.created_at|date:"d/m/Y H:i" }}</div></div>
+  {% if not n.read_at or n.link %}<button class="btn-ghost btn-sm">{% if n.link %}Abrir{% else %}Lida{% endif %}</button>{% endif %}
+</form>
+{% empty %}<div class="p-6">{% include "components/empty.html" with icon="bell" title="Nenhuma notificação" %}</div>{% endfor %}
+</div>{% include "components/pagination.html" %}
+{% endblock %}

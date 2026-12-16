@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Planos{% endblock %}
+{% block content %}
+<h1 class="page-title mb-6">Planos</h1>
+<div class="grid gap-6 lg:grid-cols-[420px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}<h2 class="mb-4 font-bold">{% if obj %}Editar {{ obj }}{% else %}Novo plano{% endif %}</h2>{% include "components/fields.html" %}
+    <div class="mt-4 flex gap-2">{% if obj %}<a href="{% url 'subscriptions:plans' %}" class="btn-secondary">Cancelar</a>{% endif %}<button class="btn-primary flex-1">Salvar</button></div></form>
+  <div class="card overflow-x-auto"><table class="table"><thead><tr><th>Plano</th><th>Preço</th><th>Contas</th><th>Usuários</th><th>Posts/mês</th><th>Armaz.</th><th>IA</th><th></th></tr></thead><tbody>
+    {% for p in plans %}<tr><td class="font-semibold">{{ p.name }}{% if not p.is_active %} <span class="badge bg-slate-100">inativo</span>{% endif %}</td><td>{{ p.monthly_price|brl }}</td><td>{{ p.max_social_accounts }}</td><td>{{ p.max_users }}</td><td>{{ p.max_scheduled_posts }}</td><td>{{ p.storage_mb }} MB</td><td>{{ p.ai_monthly_credits }}</td><td><a href="{% url 'subscriptions:plan_edit' p.pk %}" class="btn-ghost btn-sm">Editar</a></td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

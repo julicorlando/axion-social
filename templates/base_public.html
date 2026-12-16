@@ -1,0 +1,14 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+  {% include "base_head.html" %}
+  <title>{% block title %}Axion Social{% endblock %} · Axion Social</title>
+</head>
+<body class="min-h-screen">
+  {% block content %}{% endblock %}
+  {% include "components/toasts.html" %}
+  <script src="{% static 'vendor/lucide.min.js' %}"></script>
+  <script src="{% static 'js/app.js' %}"></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+</body>
+</html>

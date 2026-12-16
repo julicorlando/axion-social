@@ -1,0 +1,14 @@
+{% if messages %}
+<div class="pointer-events-none fixed inset-x-0 top-4 z-[60] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-4 sm:items-end">
+  {% for m in messages %}
+  <div x-data="{show:true}" x-init="setTimeout(()=>show=false, {% if m.tags == 'error' %}9000{% else %}5000{% endif %})" x-show="show" x-transition
+       class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-white p-4 shadow-xl dark:bg-slate-900
+       {% if m.tags == 'error' %}border-red-200 dark:border-red-900{% elif m.tags == 'success' %}border-emerald-200 dark:border-emerald-900{% elif m.tags == 'warning' %}border-amber-200 dark:border-amber-900{% else %}border-slate-200 dark:border-slate-700{% endif %}">
+    <i data-lucide="{% if m.tags == 'error' %}circle-alert{% elif m.tags == 'success' %}circle-check{% elif m.tags == 'warning' %}triangle-alert{% else %}info{% endif %}"
+       class="mt-0.5 h-5 w-5 shrink-0 {% if m.tags == 'error' %}text-red-500{% elif m.tags == 'success' %}text-verde{% elif m.tags == 'warning' %}text-amber-500{% else %}text-azul{% endif %}"></i>
+    <p class="flex-1 text-sm break-words">{{ m }}</p>
+    <button @click="show=false" class="text-slate-400 hover:text-slate-600" aria-label="Fechar"><i data-lucide="x" class="h-4 w-4"></i></button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

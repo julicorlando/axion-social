@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load axion static %}
+{% block title %}Relatórios{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+  <div><h1 class="page-title">Relatórios</h1><p class="muted">{{ start|date:"d/m/Y" }} a {{ end|date:"d/m/Y" }} · somente dados reais da API oficial</p></div>
+  <div class="flex flex-wrap items-end gap-2">{% include "components/period_filter.html" %}
+    <form method="post" action="{% url 'analytics:sync' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn-secondary !py-2"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Sincronizar</button></form></div>
+</div>
+<div class="mb-6 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">{% for slug, label in tabs %}<a href="{% url 'analytics:report_tab' slug %}?{{ request.GET.urlencode }}" class="tab {% if tab == slug %}active{% endif %}">{{ label }}</a>{% endfor %}</div>
+
+{% if tab == "visao-geral" or tab == "crescimento" %}
+<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  {% include "components/stat.html" with label="Crescimento de seguidores" icon="trending-up" value=summary.followers_growth|metric %}
+  {% include "components/stat.html" with label="Alcance" icon="radar" value=summary.reach|metric %}
+  {% include "components/stat.html" with label="Visualizações" icon="eye" value=summary.views|metric %}
+  {% include "components/stat.html" with label="Visitas ao perfil" icon="user-round" value=summary.profile_views|metric %}
+</div>
+<div class="card card-pad mb-6"><h2 class="mb-4 font-bold">Seguidores por dia</h2><div class="h-72"><canvas id="chFollowers"></canvas></div></div>
+{% endif %}
+{% if tab == "visao-geral" or tab == "engajamento" %}
+<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+  {% include "components/stat.html" with label="Interações" icon="activity" value=summary.interactions|metric %}
+  {% include "components/stat.html" with label="Curtidas" icon="heart" value=summary.likes|metric %}
+  {% include "components/stat.html" with label="Comentários" icon="message-circle" value=summary.comments|metric %}
+  {% include "components/stat.html" with label="Compartilhamentos" icon="send" value=summary.shares|metric %}
+  {% include "components/stat.html" with label="Taxa de engajamento" icon="percent" value=summary.engagement_rate|metric:"%" %}
+</div>
+<div class="grid gap-6 lg:grid-cols-2"><div class="card card-pad"><h2 class="mb-4 font-bold">Interações e alcance por dia</h2><div class="h-64"><canvas id="chEngagement"></canvas></div></div>
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Comparativo mensal</h2><div class="h-64"><canvas id="chMonthly"></canvas></div></div></div>
+{% endif %}
+{% if tab == "visao-geral" or tab == "desempenho" %}
+<div class="mt-6 grid gap-6 lg:grid-cols-3">
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Melhores dias</h2><div class="h-56"><canvas id="chDays"></canvas></div></div>
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Melhores horários</h2><div class="h-56"><canvas id="chHours"></canvas></div></div>
+  <div class="card card-pad"><h2 class="mb-4 font-bold">Por formato</h2><div class="h-56"><canvas id="chFormats"></canvas></div></div>
+</div>
+<div class="card mt-6"><h2 class="p-5 font-bold">Publicações com melhor desempenho</h2><div class="overflow-x-auto"><table class="table">
+  <thead><tr><th>Publicação</th><th>Data</th><th>Alcance</th><th>Visualizações</th><th>Curtidas</th><th>Comentários</th><th>Compart.</th><th>Salvos</th></tr></thead><tbody>
+  {% for m in media.top %}<tr><td class="max-w-xs"><a href="{{ m.permalink }}" target="_blank" rel="noopener" class="line-clamp-1 hover:text-axion">{{ m.caption|default:"(sem legenda)"|truncatechars:60 }}</a></td><td class="text-xs">{{ m.posted_at|date:"d/m/Y" }}</td>
+    <td>{{ m.reach|metric }}</td><td>{{ m.views|metric }}</td><td>{{ m.likes|metric }}</td><td>{{ m.comments|metric }}</td><td>{{ m.shares|metric }}</td><td>{{ m.saves|metric }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="muted">Sem publicações com métricas no período.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% if tab == "personalizado" %}
+<div class="card card-pad"><h2 class="font-bold">Relatório personalizado</h2><p class="muted mt-1">Escolha período e conta nos filtros acima e exporte os dados diários em CSV (abre no Excel e no Google Planilhas). Métricas indisponíveis ficam em branco.</p>
+  <a href="?{{ request.GET.urlencode }}&exportar=csv" class="btn-primary mt-4"><i data-lucide="file-down" class="h-4 w-4"></i> Exportar CSV</a></div>
+{% endif %}
+{{ series|json_script:"d-series" }}{{ media.weekdays|json_script:"d-days" }}{{ media.hours|json_script:"d-hours" }}{{ media.formats|json_script:"d-formats" }}{{ monthly|json_script:"d-monthly" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/chart.min.js' %}"></script><script src="{% static 'js/dashboard.js' %}"></script>{% endblock %}

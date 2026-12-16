@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Comentários{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div><h1 class="page-title">Comentários</h1><p class="muted">Recebidos por webhook e sincronização oficial. Responda sem sair da plataforma.</p></div>
+  <div class="flex gap-2"><a href="?pendentes=1" class="btn-secondary">Sem resposta</a>
+    <form method="post" action="{% url 'inbox:sync' %}">{% csrf_token %}<button class="btn-primary"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Sincronizar</button></form></div>
+</div>
+<div class="space-y-3">
+{% for c in page %}
+<div class="card card-pad {% if c.is_hidden %}opacity-60{% endif %}" x-data="{r:false, text:''}">
+  <div class="flex items-start gap-3">
+    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold dark:bg-slate-800">{{ c.username|slice:":2"|upper }}</div>
+    <div class="flex-1"><div class="text-sm"><strong>@{{ c.username|default:"usuário" }}</strong> <span class="muted">· {{ c.commented_at|date:"d/m/Y H:i" }} · em @{{ c.social_account.username }}</span>
+      {% if c.replied %}<span class="badge bg-emerald-50 text-emerald-700">Respondido</span>{% endif %}{% if c.is_hidden %}<span class="badge bg-slate-100 text-slate-600">Oculto</span>{% endif %}</div>
+      <p class="mt-1">{{ c.text }}</p>
+      {% if not c.is_own %}<div class="mt-2 flex gap-2"><button class="btn-ghost btn-sm" @click="r=!r"><i data-lucide="reply" class="h-3.5 w-3.5"></i> Responder</button>
+        <form method="post" action="{% url 'inbox:hide' c.pk %}">{% csrf_token %}<button class="btn-ghost btn-sm">{% if c.is_hidden %}Reexibir{% else %}Ocultar{% endif %}</button></form></div>{% endif %}
+      <form x-show="r" x-cloak method="post" action="{% url 'inbox:reply' c.pk %}" class="mt-3 space-y-2">{% csrf_token %}
+        {% if quick_replies %}<div class="flex flex-wrap gap-1">{% for q in quick_replies %}<button type="button" class="badge bg-axion-50 text-axion-700" data-text="{{ q.text }}" @click="text=$el.dataset.text">{{ q.title }}</button>{% endfor %}</div>{% endif %}
+        <textarea name="text" rows="2" x-model="text" placeholder="Escreva a resposta pública"></textarea><button class="btn-primary btn-sm">Publicar resposta</button></form>
+    </div>
+  </div>
+</div>
+{% empty %}{% include "components/empty.html" with icon="message-circle" title="Nenhum comentário" text="Clique em Sincronizar para buscar os comentários recentes. A conta precisa da permissão de gerenciamento de comentários." %}{% endfor %}
+</div>
+{% include "components/pagination.html" %}
+{% endblock %}

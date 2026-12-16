@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Usuários{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-end justify-between"><h1 class="page-title">Usuários</h1><form><input name="q" value="{{ q }}" placeholder="Buscar" class="!py-2"></form></div>
+<div class="card overflow-x-auto"><table class="table"><thead><tr><th>Usuário</th><th>Empresas</th><th>2FA</th><th>Status</th><th>Último login</th></tr></thead><tbody>
+{% for u in users %}<tr><td><div class="font-medium">{{ u.full_name }}{% if u.is_master %} <span class="badge bg-emerald-50 text-emerald-700">MASTER</span>{% endif %}</div><div class="text-xs text-slate-500">{{ u.email }}</div></td>
+  <td class="text-xs">{% for m in u.memberships.all %}{{ m.company }} ({{ m.get_role_display }}){% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+  <td>{{ u.totp_enabled|yesno:"Sim,Não" }}</td><td>{{ u.is_active|yesno:"Ativo,Inativo" }}</td><td class="text-xs">{{ u.last_login|date:"d/m/Y H:i"|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

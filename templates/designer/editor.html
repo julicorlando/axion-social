@@ -1,0 +1,98 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+{{ canvas_json|json_script:"canvas-data" }}<script id="brand-data" type="application/json">{{ brand_json|safe }}</script>
+<div x-data="designer({{ project.width }}, {{ project.height }}, '{% url 'designer:save' project.pk %}', '{% url 'designer:export' project.pk %}')" class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center gap-2">
+    <a href="{% url 'designer:list' %}" class="btn-ghost btn-sm" aria-label="Voltar"><i data-lucide="arrow-left" class="h-4 w-4"></i></a>
+    <input x-model="name" value="{{ project.name }}" class="!w-64 !py-2 font-semibold" aria-label="Nome do projeto">
+    <span class="muted text-xs">{{ project.get_format_display }} · {{ project.width }}×{{ project.height }}</span>
+    <div class="ml-auto flex flex-wrap gap-2">
+      <button class="btn-ghost btn-sm" @click="undo()" :disabled="!canUndo" title="Desfazer (Ctrl+Z)"><i data-lucide="undo-2" class="h-4 w-4"></i></button>
+      <button class="btn-ghost btn-sm" @click="redo()" :disabled="!canRedo" title="Refazer (Ctrl+Y)"><i data-lucide="redo-2" class="h-4 w-4"></i></button>
+      <label class="flex items-center gap-1 text-xs font-normal"><input type="checkbox" x-model="isTemplate"> Salvar como template</label>
+      <button class="btn-secondary btn-sm" @click="save()"><i data-lucide="save" class="h-4 w-4"></i> <span x-text="saving ? 'Salvando…' : 'Salvar'"></span></button>
+      <button class="btn-secondary btn-sm" @click="download('png')">PNG</button>
+      <button class="btn-secondary btn-sm" @click="download('jpeg')">JPEG</button>
+      <button class="btn-primary btn-sm" @click="exportToLibrary()"><i data-lucide="send" class="h-4 w-4"></i> Usar em publicação</button>
+    </div>
+  </div>
+  <div class="grid gap-4 lg:grid-cols-[260px_1fr_260px]">
+    <aside class="card card-pad space-y-5 text-sm">
+      <div><div class="mb-2 font-semibold">Adicionar</div><div class="grid grid-cols-2 gap-2">
+        <button class="btn-secondary btn-sm" @click="addText('Título', 96, true)"><i data-lucide="heading" class="h-4 w-4"></i> Título</button>
+        <button class="btn-secondary btn-sm" @click="addText('Texto do conteúdo', 44, false)"><i data-lucide="type" class="h-4 w-4"></i> Texto</button>
+        <button class="btn-secondary btn-sm" @click="addShape('rect')"><i data-lucide="square" class="h-4 w-4"></i> Retângulo</button>
+        <button class="btn-secondary btn-sm" @click="addShape('circle')"><i data-lucide="circle" class="h-4 w-4"></i> Círculo</button>
+        <button class="btn-secondary btn-sm" @click="addShape('triangle')"><i data-lucide="triangle" class="h-4 w-4"></i> Triângulo</button>
+        <button class="btn-secondary btn-sm" @click="addShape('line')"><i data-lucide="minus" class="h-4 w-4"></i> Linha</button>
+        <button class="btn-secondary btn-sm" @click="addLogo()" :disabled="!brand.logo"><i data-lucide="badge" class="h-4 w-4"></i> Logotipo</button>
+        <label class="btn-secondary btn-sm cursor-pointer"><i data-lucide="image-plus" class="h-4 w-4"></i> Imagem<input type="file" accept="image/*" class="hidden" @change="addLocalImage($event)"></label>
+        <button class="btn-secondary btn-sm col-span-2" @click="openLibrary()"><i data-lucide="folder-open" class="h-4 w-4"></i> Da biblioteca</button>
+      </div></div>
+      <div><div class="mb-2 font-semibold">Fundo</div><div class="flex flex-wrap gap-2">
+        <template x-for="c in palette()"><button class="h-8 w-8 rounded-lg border border-slate-200" :style="'background:'+c" @click="setBackground(c)" :aria-label="'Fundo '+c"></button></template>
+        <button class="h-8 w-8 rounded-lg" :style="'background:linear-gradient(135deg,'+brand.primary+','+brand.secondary+')'" @click="setGradient()" aria-label="Gradiente da marca"></button>
+        <input type="color" class="!h-8 !w-8 !p-0.5" @input="setBackground($event.target.value)"></div></div>
+      <div><div class="mb-2 font-semibold">Templates originais</div><div class="grid grid-cols-1 gap-1.5">
+        <template x-for="t in templateList"><button class="rounded-lg border border-slate-200 px-3 py-2 text-left hover:border-axion dark:border-slate-700" @click="applyTemplate(t.id)" x-text="t.name"></button></template></div>
+        <p class="mt-2 text-xs text-slate-500">Aplicam automaticamente as cores, fontes e o logotipo da empresa.</p></div>
+    </aside>
+
+    <div class="card flex items-start justify-center overflow-hidden bg-slate-100 p-3 dark:bg-slate-950" x-ref="stage">
+      <div class="shadow-2xl"><canvas x-ref="canvas"></canvas></div>
+    </div>
+
+    <aside class="card card-pad space-y-4 text-sm">
+      <div class="font-semibold">Propriedades</div>
+      <template x-if="!sel"><p class="muted">Selecione um elemento.</p></template>
+      <template x-if="sel">
+        <div class="space-y-4">
+          <template x-if="sel.isText"><div class="space-y-3">
+            <div><label class="mb-1 block text-xs">Fonte</label><select @change="setProp('fontFamily', $event.target.value)" :value="sel.fontFamily">
+              <template x-for="f in fonts()"><option :value="f" x-text="f"></option></template></select></div>
+            <div class="grid grid-cols-2 gap-2"><div><label class="mb-1 block text-xs">Tamanho</label><input type="number" min="8" max="400" :value="sel.fontSize" @input="setProp('fontSize', +$event.target.value)"></div>
+              <div><label class="mb-1 block text-xs">Alinhamento</label><select :value="sel.textAlign" @change="setProp('textAlign', $event.target.value)"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div></div>
+            <div class="flex gap-1"><button class="btn-secondary btn-sm" @click="toggleBold()"><b>N</b></button><button class="btn-secondary btn-sm" @click="toggleItalic()"><i>I</i></button></div>
+          </div></template>
+          <div><label class="mb-1 block text-xs">Cor</label><div class="flex flex-wrap gap-1.5">
+            <template x-for="c in palette()"><button class="h-7 w-7 rounded-md border border-slate-200" :style="'background:'+c" @click="setProp('fill', c)"></button></template>
+            <input type="color" class="!h-7 !w-7 !p-0.5" :value="sel.fill" @input="setProp('fill', $event.target.value)"></div></div>
+          <div><label class="mb-1 block text-xs">Transparência: <span x-text="Math.round(sel.opacity*100)+'%'"></span></label><input type="range" min="0" max="1" step="0.05" :value="sel.opacity" @input="setProp('opacity', +$event.target.value)" class="w-full accent-axion"></div>
+          <div><label class="mb-1 block text-xs">Camadas</label><div class="grid grid-cols-4 gap-1">
+            <button class="btn-secondary btn-sm" title="Trazer para frente" @click="layer('front')"><i data-lucide="bring-to-front" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" title="Avançar" @click="layer('up')"><i data-lucide="arrow-up" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" title="Recuar" @click="layer('down')"><i data-lucide="arrow-down" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" title="Enviar para trás" @click="layer('back')"><i data-lucide="send-to-back" class="h-4 w-4"></i></button></div></div>
+          <div><label class="mb-1 block text-xs">Alinhar na arte</label><div class="grid grid-cols-6 gap-1">
+            <button class="btn-secondary btn-sm" @click="align('left')" title="Esquerda"><i data-lucide="align-start-vertical" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" @click="align('hcenter')" title="Centro horizontal"><i data-lucide="align-center-vertical" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" @click="align('right')" title="Direita"><i data-lucide="align-end-vertical" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" @click="align('top')" title="Topo"><i data-lucide="align-start-horizontal" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" @click="align('vcenter')" title="Centro vertical"><i data-lucide="align-center-horizontal" class="h-4 w-4"></i></button>
+            <button class="btn-secondary btn-sm" @click="align('bottom')" title="Base"><i data-lucide="align-end-horizontal" class="h-4 w-4"></i></button></div></div>
+          <div class="grid grid-cols-2 gap-1">
+            <button class="btn-secondary btn-sm" @click="group()"><i data-lucide="group" class="h-4 w-4"></i> Agrupar</button>
+            <button class="btn-secondary btn-sm" @click="ungroup()"><i data-lucide="ungroup" class="h-4 w-4"></i> Desagrupar</button>
+            <button class="btn-secondary btn-sm" @click="toggleLock()"><i data-lucide="lock" class="h-4 w-4"></i> <span x-text="sel.locked ? 'Desbloquear' : 'Bloquear'"></span></button>
+            <button class="btn-secondary btn-sm" @click="duplicate()"><i data-lucide="copy" class="h-4 w-4"></i> Duplicar</button>
+            <button class="btn-danger btn-sm col-span-2" @click="remove()"><i data-lucide="trash-2" class="h-4 w-4"></i> Remover</button>
+          </div>
+        </div>
+      </template>
+    </aside>
+  </div>
+
+  <div x-cloak x-show="libOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" @keydown.escape.window="libOpen=false">
+    <div class="card flex max-h-[80vh] w-full max-w-2xl flex-col" @click.outside="libOpen=false">
+      <div class="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800"><h3 class="font-bold">Escolha uma imagem</h3><button class="btn-ghost btn-sm" @click="libOpen=false">✕</button></div>
+      <div class="grid grid-cols-3 gap-3 overflow-y-auto p-4 sm:grid-cols-4"><template x-for="a in library"><button class="aspect-square overflow-hidden rounded-xl hover:ring-4 hover:ring-axion" @click="addImage(a.url); libOpen=false"><img :src="a.thumb" class="h-full w-full object-cover" alt=""></button></template></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'vendor/fabric.min.js' %}"></script>
+<script src="{% static 'js/designer.js' %}"></script>
+<script>window.AXION_LIBRARY_URL = '{% url "media_library:list" %}?formato=json&tipo=IMAGEM';</script>
+{% endblock %}

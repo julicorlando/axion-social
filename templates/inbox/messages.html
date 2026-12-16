@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Mensagens{% endblock %}
+{% block content %}
+<h1 class="page-title">Mensagens diretas</h1><p class="muted mb-6">Integração com a API de mensagens do Instagram.</p>
+<div class="card card-pad max-w-3xl">
+  <div class="flex gap-4"><div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><i data-lucide="lock" class="h-6 w-6"></i></div>
+  <div><h2 class="font-bold">Requer permissão adicional da Meta</h2>
+    <p class="mt-1 text-sm">A leitura e resposta de mensagens diretas exige a permissão <code>instagram_business_manage_messages</code>, aprovada pela Meta na revisão do aplicativo, e está sujeita à janela de 24 horas de atendimento definida pela Meta.</p>
+    <p class="mt-2 text-sm">Enquanto a permissão não for concedida, esta área permanece desativada — não usamos métodos não oficiais.</p></div></div>
+  <div class="mt-6 overflow-x-auto"><table class="table"><thead><tr><th>Conta</th><th>Permissão de mensagens</th></tr></thead><tbody>
+    {% for a in accounts %}<tr><td>@{{ a.username }}</td><td>{% if 'instagram_business_manage_messages' in a.granted_scopes or 'instagram_manage_messages' in a.granted_scopes %}<span class="badge bg-emerald-50 text-emerald-700">Concedida</span>{% else %}<span class="badge bg-slate-100 text-slate-600">Não concedida</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="2" class="muted">Nenhuma conta conectada.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

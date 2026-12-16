@@ -1,0 +1,7 @@
+{% extends "accounts/_auth_layout.html" %}
+{% block title %}Convite inválido{% endblock %}
+{% block auth %}
+<h2 class="text-2xl font-bold">Convite inválido ou expirado</h2>
+<p class="muted mt-2">Peça ao administrador da empresa para enviar um novo convite.</p>
+<a href="{% url 'accounts:login' %}" class="btn-secondary mt-8 w-full">Ir para o login</a>
+{% endblock %}
