@@ -238,11 +238,30 @@ def _debug_token(token):
 IG_FIELDS = "id,username,name,profile_picture_url,followers_count,follows_count,media_count"
 
 
+def _assigned_instagram_profiles(client):
+    """O usuário de sistema do login unificado recebe contas, mesmo sem Página."""
+    profiles = {}
+    params = {"fields": "id,username", "limit": 100}
+    seen = set()
+    while True:
+        result = client.get("me/assigned_instagram_accounts", **params)
+        for item in result.get("data") or []:
+            if item.get("id"):
+                profiles[str(item["id"])] = item
+        paging = result.get("paging") or {}
+        after = (paging.get("cursors") or {}).get("after")
+        if not paging.get("next") or not after or after in seen:
+            return profiles
+        seen.add(after)
+        params["after"] = after
+
+
+@transaction.atomic
 def connect_facebook_accounts(company, user, token_data):
     """Descobre as contas profissionais do Instagram autorizadas no login.
 
     Funciona com token de usuário (via páginas) e com token de usuário do sistema
-    gerado pelo login unificado (via granular_scopes do debug_token).
+    gerado pelo login unificado (via assigned_instagram_accounts).
     """
     token = token_data["access_token"]
     client = GraphClient(token, "https://graph.facebook.com")
@@ -254,27 +273,45 @@ def connect_facebook_accounts(company, user, token_data):
     expires_at = info.get("expires_at") or 0
 
     candidates = {}  # ig_id -> page_id
-    for gs in info.get("granular_scopes") or []:
-        if gs.get("scope") in ("instagram_basic", "instagram_content_publish", "instagram_business_basic"):
+    assigned = {}
+    discovery_error = None
+    if settings.FACEBOOK_LOGIN_CONFIG_ID or info.get("type") == "SYSTEM_USER":
+        try:
+            assigned = _assigned_instagram_profiles(client)
+            candidates.update(dict.fromkeys(assigned, ""))
+        except MetaAPIError as exc:
+            discovery_error = exc.code or exc.status or "indisponível"
+            logger.warning("Falha na consulta de contas atribuídas (código %s)", discovery_error)
+
+    for gs in ([] if assigned else info.get("granular_scopes") or []):
+        if gs.get("scope") in ("instagram_basic", "instagram_content_publish", "instagram_business_basic",
+                               "instagram_business_content_publish"):
             for target in gs.get("target_ids") or []:
                 candidates.setdefault(str(target), "")
     try:
-        pages = client.get("me/accounts", fields="id,instagram_business_account{id}", limit=100)
+        pages = {} if assigned else client.get("me/accounts", fields="id,instagram_business_account{id}", limit=100)
         for page in pages.get("data", []):
             ig = page.get("instagram_business_account")
             if ig:
                 candidates[str(ig["id"])] = page["id"]
     except MetaAPIError as exc:
-        logger.info("me/accounts indisponível para este token: %s", exc)
+        logger.info("Consulta de páginas indisponível (código %s)", exc.code)
 
     connected = []
     now = timezone.now()
     for ig_id, page_id in candidates.items():
         try:
             ig = client.get(ig_id, fields=IG_FIELDS)
-        except MetaAPIError as exc:  # o ID pode ser de outro tipo de ativo
-            logger.info("Ativo %s não é uma conta do Instagram acessível: %s", ig_id, exc)
-            continue
+        except MetaAPIError as exc:
+            logger.warning("Perfil completo indisponível (código %s)", exc.code)
+            ig = {}
+        if not ig.get("username"):
+            ig = assigned.get(ig_id, {})
+        if not ig.get("username"):
+            try:
+                ig = client.get(ig_id, fields="id,username")
+            except MetaAPIError:
+                continue
         if not ig.get("username"):
             continue
         _check_plan_limit(company, ig_id)
@@ -294,7 +331,11 @@ def connect_facebook_accounts(company, user, token_data):
         )
         connected.append(acc)
     if not connected:
-        raise OAuthError("Nenhuma conta profissional do Instagram foi autorizada. Refaça a conexão e selecione a conta.")
+        if candidates:
+            raise OAuthError("A Meta retornou ativos, mas não foi possível ler o perfil profissional do Instagram.")
+        if discovery_error:
+            raise OAuthError(f"A consulta de contas atribuídas falhou na Meta (código {discovery_error}).")
+        raise OAuthError("A Meta não retornou contas do Instagram atribuídas ao aplicativo neste portfólio.")
     return connected
 
 
