@@ -50,6 +50,7 @@ class Command(BaseCommand):
         items = [i for i in data["publicacoes"] if not only or i["uuid"] in only]
         if opts["previa"]:
             items = items[: opts["previa"]]
+        self._last_logo = self._find_logo(company, data["publicacoes"])
         done = skipped = 0
         for item in items:
             pub = Publication.objects.filter(company=company, uuid=item["uuid"]).first()
@@ -93,6 +94,23 @@ class Command(BaseCommand):
             return json.loads(Path(opts["arquivo"]).read_text(encoding="utf-8"))
         except (httpx.HTTPError, OSError, ValueError) as exc:
             raise CommandError(f"Não foi possível ler o pacote: {exc}") from exc
+
+    def _find_logo(self, company, items, tries=20):
+        for item in items:
+            for slide in item.get("slides", []):
+                if slide.get("molde", "auto") != "auto" or tries <= 0:
+                    continue
+                tries -= 1
+                src = MediaAsset.objects.filter(company=company, pk=slide.get("origem")).first()
+                if not src:
+                    continue
+                src.file.open("rb")
+                with Image.open(src.file) as im:
+                    _, logo = render.extract_photo(im)
+                src.file.close()
+                if logo is not None:
+                    return logo
+        return None
 
     def _render(self, company, folder, pub, item, marker, preview):
         theme = render.THEMES.get(item.get("nicho", "geral"), render.THEMES["geral"])
