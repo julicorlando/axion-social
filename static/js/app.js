@@ -21,13 +21,68 @@
     return body;
   };
 
-  window.layout = function () {
+  window.layout = function (userId) {
+    const key = "axion-menu-v1:" + userId;
+    const desktop = matchMedia("(min-width: 1024px)");
+    let timer;
+    function read() {
+      try { return JSON.parse(localStorage.getItem(key)) || {}; }
+      catch (_) { return {}; }
+    }
+    const prefs = read();
+    const valid = n => Number.isInteger(n) && n >= 1 && n <= 86400;
     return {
       mobileOpen: false,
-      collapsed: localStorage.getItem("axion-sidebar") === "1",
+      collapsed: desktop.matches && (prefs.collapsed ?? localStorage.getItem("axion-sidebar") === "1"),
+      menuSeconds: valid(prefs.seconds) ? prefs.seconds : 30,
+      autoMenu: prefs.auto === true,
+      init() {
+        this.$watch("mobileOpen", () => this.armMenu());
+        desktop.addEventListener("change", () => {
+          this.mobileOpen = false;
+          this.collapsed = desktop.matches && !!read().collapsed;
+          this.armMenu();
+        });
+        window.addEventListener("storage", event => {
+          if (event.key !== key) return;
+          const updated = read();
+          this.autoMenu = updated.auto === true;
+          this.menuSeconds = valid(updated.seconds) ? updated.seconds : 30;
+          this.armMenu();
+        });
+        this.armMenu();
+      },
+      armMenu() {
+        clearTimeout(timer);
+        if (!this.autoMenu || (desktop.matches ? this.collapsed : !this.mobileOpen)) return;
+        timer = setTimeout(() => {
+          if (desktop.matches) this.collapsed = true;
+          else this.mobileOpen = false;
+        }, this.menuSeconds * 1000);
+      },
       toggleCollapse() {
         this.collapsed = !this.collapsed;
-        localStorage.setItem("axion-sidebar", this.collapsed ? "1" : "0");
+        localStorage.setItem(key, JSON.stringify({...read(), collapsed:this.collapsed}));
+        this.armMenu();
+        this.$nextTick(() => {
+          const id = this.collapsed ? "menu-expand" : "menu-collapse";
+          document.getElementById(id)?.focus({preventScroll:true});
+        });
+      },
+      saveMenu(form) {
+        const auto = form.elements.auto.checked;
+        const seconds = auto ? Number(form.elements.seconds.value) : this.menuSeconds;
+        if (!valid(seconds)) return;
+        try {
+          localStorage.setItem(key, JSON.stringify({...read(), auto, seconds}));
+        } catch (_) {
+          window.axionToast("Não foi possível salvar neste navegador.", "error");
+          return;
+        }
+        this.autoMenu = auto;
+        this.menuSeconds = seconds;
+        this.armMenu();
+        window.axionToast(auto ? "Menu automático ativado." : "Menu em modo manual.");
       },
       themeLabel() {
         return { light: "claro", dark: "escuro", system: "sistema" }[localStorage.getItem("axion-theme") || "system"];
