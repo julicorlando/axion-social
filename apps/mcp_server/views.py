@@ -34,6 +34,7 @@ TOOLS = [
     {"name": "criar_rascunho", "description": "Cria uma publicação em rascunho para revisão humana.",
      "inputSchema": {"type": "object", "required": ["titulo", "legenda"], "properties": {
          "titulo": {"type": "string"}, "legenda": {"type": "string"}, "hashtags": {"type": "string"},
+         "sinalizar_ia": {"type": "boolean", "description": "Exibir o selo de conteúdo gerado por IA no Instagram"},
          "tipo": {"type": "string", "enum": [c[0] for c in PostType.choices]},
          "conta_id": {"type": "integer"}, "midia_ids": {"type": "array", "items": {"type": "integer"}},
          "data_sugerida": {"type": "string", "description": "ISO 8601"}}}, "scope": "write"},
@@ -88,7 +89,8 @@ def call_tool(key, name, args):
         pub = Publication.objects.create(company=company, social_account=acc, title=str(args["titulo"])[:150],
                                          caption=str(args["legenda"])[:2200], hashtags=str(args.get("hashtags", "")),
                                          post_type=tipo, scheduled_at=when, timezone=company.timezone,
-                                         created_by=key.created_by, is_ai_generated=True)
+                                         created_by=key.created_by,
+                                         is_ai_generated=bool(args.get("sinalizar_ia", False)))
         services.set_media(pub, [int(i) for i in args.get("midia_ids", [])][:10])
         services.record(pub, "criada_mcp", key.created_by, message=f"Chave {key.name}")
         return _text({"uuid": str(pub.uuid), "status": pub.status, "mensagem": "Rascunho criado para revisão."})
