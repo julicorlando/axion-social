@@ -4,6 +4,8 @@ from django.utils import timezone
 
 
 def prepare(apps, schema_editor):
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     audits = apps.get_model("growth", "ProfileAudit").objects
     audits.update(queued_at=models.F("created_at"))
     seen = set()
