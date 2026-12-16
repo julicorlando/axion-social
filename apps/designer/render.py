@@ -157,9 +157,12 @@ def extract_photo(img: Image.Image, template: str = "auto"):
     img = ImageOps.exif_transpose(img).convert("RGB")
     if template == "faixa":  # arte com foto em largura total no topo
         bottom = band_bottom(img)
+        left = 0
         if img.height <= 1400:  # feed: a faixa termina antes do cartão flutuante
             bottom = min(bottom, int(img.height * 0.40))
-        photo = img.crop((0, 0, img.width, bottom))
+        else:  # story: o selo antigo fica no meio da lateral esquerda; a foto começa depois dele
+            left = 250
+        photo = img.crop((left, 0, img.width, bottom))
         region = (0, 0, 360, min(bottom, 520))
     else:
         box = detect_photo_box(img)

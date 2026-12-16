@@ -104,6 +104,10 @@ class Command(BaseCommand):
             with Image.open(src.file) as im:
                 photo, logo = render.extract_photo(im, slide.get("molde", "auto"))
             src.file.close()
+            if logo is None:  # reaproveita o logotipo encontrado numa arte anterior
+                logo = getattr(self, "_last_logo", None)
+            else:
+                self._last_logo = logo
             if pub.post_type == "STORY":
                 data = render.render_story(photo, logo, slide, theme)
             else:
