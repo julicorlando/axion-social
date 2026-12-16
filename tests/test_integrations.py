@@ -196,3 +196,45 @@ class HealthTests(TestCase):
         r = self.client.get("/health/")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["status"], "ok")
+
+
+@override_settings(FACEBOOK_APP_ID="999", FACEBOOK_APP_SECRET=SECRET, FACEBOOK_LOGIN_CONFIG_ID="cfg123", INSTAGRAM_APP_ID="",
+                   SITE_URL="https://social.exemplo.com")
+class UnifiedLoginTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.user = make_user("u@e.com", self.company)
+
+    def test_url_usa_config_id(self):
+        url = oauth.facebook_authorize_url("abc")
+        self.assertIn("config_id=cfg123", url)
+        self.assertNotIn("scope=", url)
+
+    def test_conectar_instagram_redireciona_para_login_unificado(self):
+        self.client.post(reverse("accounts:login"), {"email": "u@e.com", "password": PASSWORD})
+        r = self.client.get(reverse("instagram:connect"))
+        self.assertRedirects(r, reverse("instagram:facebook_connect"), fetch_redirect_response=False)
+
+    def test_callback_com_token_de_usuario_do_sistema(self):
+        self.client.post(reverse("accounts:login"), {"email": "u@e.com", "password": PASSWORD})
+        state = oauth.create_state(self.user, self.company, "facebook")
+
+        def fake(method, url, params=None, data=None, **kw):
+            if url.endswith("/oauth/access_token"):
+                return {"access_token": "SUAT", "token_type": "bearer"}
+            if url.endswith("/debug_token"):
+                return {"data": {"scopes": ["instagram_basic", "instagram_content_publish"], "expires_at": 0,
+                                 "granular_scopes": [{"scope": "instagram_basic", "target_ids": ["1784"]}]}}
+            if url.endswith("/me/accounts"):
+                return {"data": []}
+            if url.endswith("/1784"):
+                return {"id": "1784", "username": "applannerbr", "followers_count": 10}
+            return {}
+
+        with mock.patch("apps.instagram.oauth.request", fake), mock.patch("apps.instagram.client.request", fake):
+            r = self.client.get(reverse("instagram:facebook_callback"), {"code": "c1", "state": state})
+        self.assertEqual(r.status_code, 302)
+        acc = self.company.social_accounts.get()
+        self.assertEqual((acc.username, acc.provider, acc.access_token), ("applannerbr", "FACEBOOK_LOGIN", "SUAT"))
+        self.assertIsNone(acc.token_expires_at)
+        self.assertEqual(acc.graph_host, "https://graph.facebook.com")

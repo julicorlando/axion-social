@@ -12,8 +12,9 @@
 {% if not instagram_configured %}
 <div class="card card-pad mb-6 border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20">
   <h2 class="flex items-center gap-2 font-bold"><i data-lucide="triangle-alert" class="h-5 w-5 text-amber-500"></i> Aplicativo da Meta não configurado</h2>
-  <p class="mt-2 text-sm">Defina <code>INSTAGRAM_APP_ID</code> e <code>INSTAGRAM_APP_SECRET</code> nas variáveis de ambiente. No painel da Meta, cadastre a URL de redirecionamento:</p>
-  <code class="mt-2 block rounded-lg bg-white p-2 text-xs dark:bg-slate-900">{{ ig_redirect }}</code>
+  <p class="mt-2 text-sm">Defina <code>FACEBOOK_APP_ID</code>, <code>FACEBOOK_APP_SECRET</code> e <code>FACEBOOK_LOGIN_CONFIG_ID</code> (API do Instagram com login unificado) ou <code>INSTAGRAM_APP_ID</code>/<code>INSTAGRAM_APP_SECRET</code>. URLs de redirecionamento para cadastrar na Meta:</p>
+  <code class="mt-2 block rounded-lg bg-white p-2 text-xs dark:bg-slate-900">{{ fb_redirect }}</code>
+  <code class="mt-1 block rounded-lg bg-white p-2 text-xs dark:bg-slate-900">{{ ig_redirect }}</code>
 </div>
 {% endif %}
 

@@ -29,6 +29,9 @@ logger = logging.getLogger(__name__)
 
 @company_required("social.connect")
 def connect(request):
+    if not settings.INSTAGRAM_APP_ID and settings.FACEBOOK_APP_ID:
+        # Apps novos da Meta usam a API do Instagram com login unificado (Facebook Login para Empresas)
+        return redirect("instagram:facebook_connect")
     try:
         state = oauth.create_state(request.user, request.company, "instagram")
         return redirect(oauth.instagram_authorize_url(state))

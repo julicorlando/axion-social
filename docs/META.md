@@ -7,6 +7,15 @@ A versão da Graph API é configurável em `META_GRAPH_API_VERSION` (padrão `v2
 - Conta **profissional** do Instagram (@applannerbr) — Empresa ou Criador de conteúdo.
 - Conta de desenvolvedor Meta e um **Portfólio Empresarial** (Business Manager) da Axion Web Digital.
 
+## Atenção: apps novos usam o login unificado
+Desde 2026 a Meta não oferece mais a “Configuração da API com login do Instagram” para apps novos. O Axion Social usa então a **API do Instagram com login unificado** (Login do Facebook para Empresas):
+- `FACEBOOK_APP_ID` = ID do app · `FACEBOOK_APP_SECRET` = chave secreta (Configurações do app › Básico)
+- `FACEBOOK_LOGIN_CONFIG_ID` = Identificação da configuração criada em Casos de uso › API do Instagram › Configuração da API com login unificado
+- URL de redirecionamento: `https://social.applanner.com.br/integracoes/facebook/callback/`
+- O token gerado é de usuário do sistema e não expira.
+
+As seções abaixo descrevem o fluxo antigo (Instagram Login), mantido para apps que ainda o possuem.
+
 ## 1. Criar o app
 1. developers.facebook.com › **Meus apps › Criar app** › caso de uso **“Gerenciar mensagens e conteúdo no Instagram”** (tipo Empresa).
 2. Em **Instagram › Configuração da API com login do Instagram**, copie o **ID do app do Instagram** e a **Chave secreta** → `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET`.

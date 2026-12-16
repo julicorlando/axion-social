@@ -2,6 +2,7 @@
 
 import logging
 from datetime import timedelta
+from datetime import timezone as dt_timezone
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -193,6 +194,8 @@ def refresh_instagram_token(account):
 # Facebook Login (para recursos que exigem esse fluxo) -------------------------
 
 def facebook_authorize_url(state):
+    """Facebook Login para Empresas. Com FACEBOOK_LOGIN_CONFIG_ID usa a configuração
+    criada no painel da Meta (API do Instagram com login unificado)."""
     if not settings.FACEBOOK_APP_ID:
         raise OAuthError("O Facebook Login não está configurado (FACEBOOK_APP_ID).")
     params = {
@@ -200,58 +203,98 @@ def facebook_authorize_url(state):
         "redirect_uri": facebook_redirect_uri(),
         "state": state,
         "response_type": "code",
-        "scope": ",".join(settings.FACEBOOK_SCOPES),
     }
+    if settings.FACEBOOK_LOGIN_CONFIG_ID:
+        params.update(config_id=settings.FACEBOOK_LOGIN_CONFIG_ID, override_default_response_type="true")
+    else:
+        params["scope"] = ",".join(settings.FACEBOOK_SCOPES)
     return FB_DIALOG_URL.format(version=settings.META_GRAPH_API_VERSION) + "?" + urlencode(params)
 
 
 def exchange_facebook_code(code):
     guard_code_reuse(code)
     url = FB_TOKEN_URL.format(version=settings.META_GRAPH_API_VERSION)
-    short = request("GET", url, params={"client_id": settings.FACEBOOK_APP_ID,
-                                        "client_secret": settings.FACEBOOK_APP_SECRET,
-                                        "redirect_uri": facebook_redirect_uri(), "code": code})
-    long = request("GET", url, params={"grant_type": "fb_exchange_token",
-                                       "client_id": settings.FACEBOOK_APP_ID,
+    data = request("GET", url, params={"client_id": settings.FACEBOOK_APP_ID,
                                        "client_secret": settings.FACEBOOK_APP_SECRET,
-                                       "fb_exchange_token": short["access_token"]})
-    return long
+                                       "redirect_uri": facebook_redirect_uri(), "code": code})
+    if not data.get("expires_in"):
+        return data  # token de usuário do sistema (não expira)
+    try:  # token de usuário comum: troca por um de longa duração
+        return request("GET", url, params={"grant_type": "fb_exchange_token",
+                                           "client_id": settings.FACEBOOK_APP_ID,
+                                           "client_secret": settings.FACEBOOK_APP_SECRET,
+                                           "fb_exchange_token": data["access_token"]})
+    except MetaAPIError:
+        return data
+
+
+def _debug_token(token):
+    app_token = f"{settings.FACEBOOK_APP_ID}|{settings.FACEBOOK_APP_SECRET}"
+    data = request("GET", f"https://graph.facebook.com/{settings.META_GRAPH_API_VERSION}/debug_token",
+                   params={"input_token": token, "access_token": app_token})
+    return data.get("data", {})
+
+
+IG_FIELDS = "id,username,name,profile_picture_url,followers_count,follows_count,media_count"
 
 
 def connect_facebook_accounts(company, user, token_data):
-    """Descobre as contas do Instagram vinculadas às páginas do usuário."""
-    client = GraphClient(token_data["access_token"], "https://graph.facebook.com")
-    perms = client.get("me/permissions").get("data", [])
-    granted = {p["permission"] for p in perms if p.get("status") == "granted"}
-    if not REQUIRED_SCOPES_FB.issubset(granted):
-        missing = ", ".join(sorted(REQUIRED_SCOPES_FB - granted))
-        raise OAuthError(f"Permissões obrigatórias não concedidas: {missing}.")
-    pages = client.get("me/accounts", fields="id,name,access_token,instagram_business_account"
-                       "{id,username,name,profile_picture_url,followers_count,follows_count,media_count}")
+    """Descobre as contas profissionais do Instagram autorizadas no login.
+
+    Funciona com token de usuário (via páginas) e com token de usuário do sistema
+    gerado pelo login unificado (via granular_scopes do debug_token).
+    """
+    token = token_data["access_token"]
+    client = GraphClient(token, "https://graph.facebook.com")
+    info = _debug_token(token)
+    granted = set(info.get("scopes") or [])
+    if not granted.intersection({"instagram_basic", "instagram_business_basic"}) or not granted.intersection(
+            {"instagram_content_publish", "instagram_business_content_publish"}):
+        raise OAuthError("Permissões obrigatórias não concedidas (instagram_basic e instagram_content_publish).")
+    expires_at = info.get("expires_at") or 0
+
+    candidates = {}  # ig_id -> page_id
+    for gs in info.get("granular_scopes") or []:
+        if gs.get("scope") in ("instagram_basic", "instagram_content_publish", "instagram_business_basic"):
+            for target in gs.get("target_ids") or []:
+                candidates.setdefault(str(target), "")
+    try:
+        pages = client.get("me/accounts", fields="id,instagram_business_account{id}", limit=100)
+        for page in pages.get("data", []):
+            ig = page.get("instagram_business_account")
+            if ig:
+                candidates[str(ig["id"])] = page["id"]
+    except MetaAPIError as exc:
+        logger.info("me/accounts indisponível para este token: %s", exc)
+
     connected = []
     now = timezone.now()
-    for page in pages.get("data", []):
-        ig = page.get("instagram_business_account")
-        if not ig:
+    for ig_id, page_id in candidates.items():
+        try:
+            ig = client.get(ig_id, fields=IG_FIELDS)
+        except MetaAPIError as exc:  # o ID pode ser de outro tipo de ativo
+            logger.info("Ativo %s não é uma conta do Instagram acessível: %s", ig_id, exc)
             continue
-        _check_plan_limit(company, ig["id"])
+        if not ig.get("username"):
+            continue
+        _check_plan_limit(company, ig_id)
         acc, _ = SocialAccount.objects.update_or_create(
-            company=company, network=SocialAccount.NETWORK_INSTAGRAM, external_id=str(ig["id"]),
+            company=company, network=SocialAccount.NETWORK_INSTAGRAM, external_id=ig_id,
             defaults={
-                "provider": SocialAccount.PROVIDER_FACEBOOK_LOGIN, "page_id": page["id"],
+                "provider": SocialAccount.PROVIDER_FACEBOOK_LOGIN, "page_id": page_id,
                 "username": ig.get("username", ""), "name": ig.get("name", ""), "account_type": "BUSINESS",
                 "profile_picture_url": ig.get("profile_picture_url", ""),
                 "followers_count": ig.get("followers_count"), "follows_count": ig.get("follows_count"),
-                "media_count": ig.get("media_count"),
-                "access_token": page["access_token"],  # token de página (não expira com long-lived user token)
-                "token_obtained_at": now, "token_expires_at": None, "granted_scopes": sorted(granted),
-                "status": SocialAccount.STATUS_CONNECTED, "last_sync_at": now, "last_error": "",
-                "connected_by": user,
+                "media_count": ig.get("media_count"), "access_token": token,
+                "token_obtained_at": now,
+                "token_expires_at": timezone.datetime.fromtimestamp(expires_at, tz=dt_timezone.utc) if expires_at else None,
+                "granted_scopes": sorted(granted), "status": SocialAccount.STATUS_CONNECTED, "last_sync_at": now,
+                "last_error": "", "connected_by": user,
             },
         )
         connected.append(acc)
     if not connected:
-        raise OAuthError("Nenhuma conta profissional do Instagram vinculada às páginas autorizadas.")
+        raise OAuthError("Nenhuma conta profissional do Instagram foi autorizada. Refaça a conexão e selecione a conta.")
     return connected
 
 

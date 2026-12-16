@@ -12,7 +12,8 @@ def account_list(request):
     accounts = SocialAccount.objects.filter(company=request.company)
     return render(request, "social_accounts/list.html", {
         "accounts": accounts,
-        "instagram_configured": bool(settings.INSTAGRAM_APP_ID and settings.INSTAGRAM_APP_SECRET),
-        "facebook_configured": bool(settings.FACEBOOK_APP_ID and settings.FACEBOOK_APP_SECRET),
+        "instagram_configured": bool((settings.INSTAGRAM_APP_ID and settings.INSTAGRAM_APP_SECRET)
+                                     or (settings.FACEBOOK_APP_ID and settings.FACEBOOK_APP_SECRET)),
+        "facebook_configured": bool(settings.INSTAGRAM_APP_ID and settings.FACEBOOK_APP_ID and settings.FACEBOOK_APP_SECRET),
         "ig_redirect": instagram_redirect_uri(), "fb_redirect": facebook_redirect_uri(),
     })
