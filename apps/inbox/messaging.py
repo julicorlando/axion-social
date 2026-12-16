@@ -1,19 +1,23 @@
 """Mensagens diretas e automações pela API oficial de mensagens do Instagram.
 
 Conta via Login do Instagram: endpoints em ``graph.instagram.com/{ig-user-id}``.
-Conta via Login do Facebook: endpoints na Página vinculada (``graph.facebook.com/{page-id}``),
-usando o token da Página.
+Conta via Login Unificado: endpoints em ``graph.facebook.com/{ig-user-id}``,
+usando o token de usuário de sistema da integração comercial.
+Conta via Login do Facebook legado: endpoints na Página vinculada com o token da Página.
 """
+import hashlib
 import logging
 from datetime import datetime
 from datetime import timezone as dt_tz
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.instagram.client import GraphClient, MetaAPIError, MetaTimeoutError
+from apps.instagram.oauth import _debug_token
 
 from .models import AutoReplyLog, AutoReplyRule, Conversation, DirectMessage
 
@@ -35,13 +39,35 @@ def _dt(value):
     return parse_datetime((value or "").replace("+0000", "+00:00")) if value else None
 
 
+def _is_unified_login(account):
+    """Identifica o token do login unificado, inclusive em conexões já existentes.
+
+    Não usa a validade do token como critério: a configuração pode criar tokens
+    de sistema com ou sem expiração. O cache é vinculado à credencial atual.
+    """
+    if not settings.FACEBOOK_LOGIN_CONFIG_ID:
+        return False
+    fingerprint = hashlib.sha256(account.access_token.encode("utf-8")).hexdigest()
+    key = f"axion:ig-token-kind:{account.pk}:{fingerprint}"
+    token_type = cache.get(key)
+    if token_type is None:
+        info = _debug_token(account.access_token)
+        token_type = info.get("type") or ""
+        if not token_type:
+            raise MessagingError("Não foi possível identificar o tipo de token Meta. Reconecte a conta.")
+        cache.set(key, token_type, 3000)
+    return token_type == "SYSTEM_USER"
+
+
 def _page_context(account):
-    """(cliente, nó) para conversas e envio. Para login do Facebook usa a Página e o token dela."""
-    if account.provider != account.PROVIDER_FACEBOOK_LOGIN:
-        return GraphClient.for_account(account), account.external_id
-    key = f"axion:pagetoken:{account.pk}"
-    cached = cache.get(key)
+    """Retorna o cliente e o nó correto para mensagens, conforme o modo de login."""
     client = GraphClient.for_account(account)
+    if account.provider != account.PROVIDER_FACEBOOK_LOGIN or _is_unified_login(account):
+        return client, account.external_id
+    # Facebook Login legado, com token da Página.
+    fingerprint = hashlib.sha256(account.access_token.encode("utf-8")).hexdigest()
+    key = f"axion:pagetoken:{account.pk}:{fingerprint}"
+    cached = cache.get(key)
     page_id = account.page_id
     if not page_id:
         pages = client.get("me/accounts", fields="id,access_token,instagram_business_account", limit=100)
