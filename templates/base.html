@@ -3,6 +3,10 @@
 <head>
   {% include "base_head.html" %}
   <title>{% block title %}Axion Social{% endblock %} · Axion Social</title>
+  <style>
+    #sidebar > nav { scrollbar-width: none; }
+    #sidebar > nav::-webkit-scrollbar { display: none; }
+  </style>
   {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen" x-data="layout('{{ request.user.pk|escapejs }}')" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -28,7 +32,7 @@
         <i data-lucide="panel-left" class="h-5 w-5"></i>
       </button>
     </div>
-    <nav class="flex-1 space-y-5 overflow-y-auto px-3 py-4 [scrollbar-width:thin]">
+    <nav tabindex="0" aria-label="Menu principal" class="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {% for section in menu %}
         <div>
           <div x-show="!collapsed" class="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.14em] text-slate-500">{{ section.title }}</div>
