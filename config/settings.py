@@ -273,6 +273,11 @@ CELERY_TASK_SOFT_TIME_LIMIT = 14 * 60
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
+    "recuperar-analises-de-perfil": {
+        "task": "apps.growth.tasks.recover_profile_audits",
+        "schedule": 60.0,
+        "options": {"expires": 55},
+    },
     "despachar-publicacoes-vencidas": {
         "task": "apps.scheduler.tasks.dispatch_due_publications",
         "schedule": 60.0,

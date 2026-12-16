@@ -161,6 +161,8 @@ class ProfileAudit(models.Model):
     niche = models.CharField("segmento do cliente", max_length=120, blank=True)
     goal = models.CharField("o que você quer vender", max_length=300, blank=True)
     status = models.CharField(max_length=12, default=STATUS_PENDING)
+    audit_attempts = models.PositiveSmallIntegerField(default=0)
+    audit_started = models.DateTimeField(null=True, blank=True)
     profile = models.JSONField(default=dict, blank=True)
     metrics = models.JSONField(default=dict, blank=True)
     findings = models.JSONField(default=list, blank=True)

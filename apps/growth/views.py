@@ -324,9 +324,10 @@ def audit_detail(request, pk):
     if request.method == "POST" and request.POST.get("rerun_ai"):
         from .tasks import profile_audit_task
 
-        audit.status = ProfileAudit.STATUS_PENDING
-        audit.save(update_fields=["status"])
-        profile_audit_task.delay(audit.pk)
+        if ProfileAudit.objects.filter(pk=audit.pk).exclude(status=ProfileAudit.STATUS_PENDING).update(
+                status=ProfileAudit.STATUS_PENDING, audit_started=None, audit_attempts=0,
+                finished_at=None, error="", ai_error=""):
+            profile_audit_task.delay(audit.pk)
         return redirect("growth:audit_detail", pk=audit.pk)
     if fmt := request.GET.get("pdf"):
         from .audit_pdf import build

@@ -41,7 +41,9 @@ def fetch_profile(company, username):
         raise AuditError("Conecte uma conta do Instagram em Redes sociais para usar a análise.")
     try:
         data = GraphClient.for_account(acc).get(acc.external_id, fields=FIELDS.format(u=username))
-    except (MetaAPIError, MetaTimeoutError) as exc:
+    except MetaTimeoutError:
+        raise
+    except MetaAPIError as exc:
         raise AuditError("Não foi possível ler o perfil. Ele precisa existir e ser uma conta comercial ou de "
                          "criador de conteúdo (contas pessoais não são acessíveis pela API oficial).") from exc
     bd = data.get("business_discovery")
@@ -234,19 +236,22 @@ Use somente os números fornecidos; não invente métricas, preços ou resultado
 
 
 def run_audit(audit: ProfileAudit):
-    try:
-        bd = fetch_profile(audit.company, audit.username)
-    except AuditError as exc:
-        audit.status, audit.error = ProfileAudit.STATUS_ERROR, str(exc)[:500]
-        audit.finished_at = timezone.now()
-        audit.save()
-        return audit
-    metrics = compute(bd)
-    findings, score = diagnose(metrics)
-    audit.profile = {k: bd.get(k) for k in ("username", "name", "biography", "website", "profile_picture_url",
-                                            "followers_count", "follows_count", "media_count")}
-    audit.metrics, audit.findings, audit.score = metrics, findings, score
-    audit.save()
+    if audit.profile and audit.metrics and audit.score is not None:
+        bd, metrics, findings = audit.profile, audit.metrics, audit.findings
+    else:
+        try:
+            bd = fetch_profile(audit.company, audit.username)
+        except AuditError as exc:
+            audit.status, audit.error = ProfileAudit.STATUS_ERROR, str(exc)[:500]
+            audit.finished_at = timezone.now()
+            audit.save(force_update=True)
+            return audit
+        metrics = compute(bd)
+        findings, score = diagnose(metrics)
+        audit.profile = {k: bd.get(k) for k in ("username", "name", "biography", "website", "profile_picture_url",
+                                                "followers_count", "follows_count", "media_count")}
+        audit.metrics, audit.findings, audit.score = metrics, findings, score
+        audit.save(force_update=True)
     compact = {k: v for k, v in metrics.items() if k not in ("top_posts", "worst_posts")}
     compact["melhores_posts"] = [{k: p[k] for k in ("type", "likes", "comments", "caption")}
                                  for p in metrics["top_posts"][:3]]
@@ -262,7 +267,10 @@ def run_audit(audit: ProfileAudit):
         audit.ai_error = ""
     except ai.AIUnavailable as exc:
         audit.ai_error = str(exc)[:500]
+        if audit.audit_attempts < 3 and any(x in str(exc).lower() for x in ("timeout", "timed out", "tempo limite", "resposta vazia", "503", "502")):
+            raise
+        audit.ai_text = ""
     audit.status = ProfileAudit.STATUS_DONE
     audit.finished_at = timezone.now()
-    audit.save()
+    audit.save(force_update=True)
     return audit

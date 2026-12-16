@@ -18,9 +18,9 @@
 </div>
 
 {% if processing %}
-<div class="card card-pad flex items-center gap-3"><span class="h-5 w-5 animate-spin rounded-full border-2 border-axion border-t-transparent"></span><div><div class="font-semibold">Analisando @{{ a.username }}…</div><div class="text-sm text-slate-500">Lendo publicações e escrevendo o diagnóstico com IA. Esta página atualiza sozinha.</div></div></div>
+<div class="card card-pad flex items-center gap-3"><span class="h-5 w-5 animate-spin rounded-full border-2 border-axion border-t-transparent"></span><div><div class="font-semibold">Analisando @{{ a.username }}…</div><div class="text-sm text-slate-500">{% if a.audit_attempts %}Tentativa {{ a.audit_attempts }} de 3. {% if p %}Preparando o diagnóstico com IA.{% else %}Consultando o Instagram.{% endif %}{% else %}Aguardando processamento.{% endif %} Esta página atualiza sozinha.</div></div></div>
 {% elif a.status == 'ERRO' %}
-<div class="card card-pad border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{{ a.error }}</div>
+<div class="card card-pad border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{{ a.error }}<form method="post">{% csrf_token %}<button class="btn-secondary mt-3" name="rerun_ai" value="1">Tentar novamente</button></form></div>
 {% else %}
 <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
   <div class="card card-pad lg:col-span-1 text-center"><div class="text-xs text-slate-500">Nota do perfil</div><div class="text-4xl font-extrabold {% if a.score >= 70 %}text-emerald-600{% elif a.score >= 45 %}text-amber-600{% else %}text-red-600{% endif %}">{{ a.score }}</div><div class="text-xs text-slate-500">de 100 · {{ high }} prioridade{{ high|pluralize }} alta{{ high|pluralize }}</div></div>
