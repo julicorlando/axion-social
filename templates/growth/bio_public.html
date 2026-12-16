@@ -1,0 +1,19 @@
+{% extends "base_public.html" %}
+{% block title %}{{ page.title }}{% endblock %}
+{% block content %}
+<div class="min-h-screen {% if page.background == 'escuro' %}bg-slate-950 text-white{% else %}bg-slate-50 text-slate-900{% endif %}">
+  <div class="mx-auto flex max-w-md flex-col items-center px-5 py-12">
+    {% if company.logo %}<img src="{{ company.logo.url }}" alt="{{ page.title }}" class="h-24 w-24 rounded-full bg-white object-contain p-2 shadow-lg">
+    {% elif account.profile_picture_url %}<img src="{{ account.profile_picture_url }}" alt="{{ page.title }}" class="h-24 w-24 rounded-full object-cover shadow-lg">
+    {% else %}<div class="flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold text-white shadow-lg" style="background: {{ page.button_color }}">{{ page.title|slice:":1" }}</div>{% endif %}
+    <h1 class="mt-4 text-center text-2xl font-bold">{{ page.title }}</h1>
+    {% if page.subtitle %}<p class="mt-1 text-center text-sm opacity-75">{{ page.subtitle }}</p>{% endif %}
+    {% if account %}<a href="https://instagram.com/{{ account.username }}" target="_blank" rel="noopener" class="mt-2 text-sm opacity-75 hover:opacity-100">@{{ account.username }}</a>{% endif %}
+    <div class="mt-8 w-full space-y-3">{% for l in links %}
+      <a href="{% url 'bio_click' page.slug l.pk %}" rel="noopener" class="flex w-full items-center gap-3 rounded-2xl px-5 py-4 font-semibold shadow-sm transition hover:scale-[1.02] {% if l.highlight %}text-white{% elif page.background == 'escuro' %}bg-white/10 hover:bg-white/15{% else %}bg-white hover:bg-slate-100{% endif %}" {% if l.highlight %}style="background: {{ page.button_color }}"{% endif %}>
+        <i data-lucide="{{ l.icon|default:'link' }}" class="h-5 w-5 shrink-0" {% if not l.highlight %}style="color: {{ page.button_color }}"{% endif %}></i><span class="flex-1 text-center">{{ l.label }}</span><span class="w-5"></span></a>
+    {% endfor %}</div>
+    <p class="mt-12 text-xs opacity-40">Feito com Axion Social</p>
+  </div>
+</div>
+{% endblock %}

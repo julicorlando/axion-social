@@ -12,11 +12,13 @@
     {% if can_edit and pub.status in 'RASCUNHO,FALHOU,CANCELADO' %}<form method="post" action="{% url 'publications:action' pub.uuid 'enviar-aprovacao' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="send" class="h-4 w-4"></i> Enviar para aprovação</button></form>{% endif %}
     {% if can_schedule and pub.status == 'FALHOU' %}<form method="post" action="{% url 'publications:action' pub.uuid 'tentar-novamente' %}">{% csrf_token %}<button class="btn-primary"><i data-lucide="rotate-ccw" class="h-4 w-4"></i> Tentar novamente</button></form>{% endif %}
     {% if can_schedule and pub.status in 'AGENDADO,APROVADO,AGUARDANDO_APROVACAO' %}<form method="post" action="{% url 'publications:action' pub.uuid 'cancelar' %}" data-confirm="Cancelar o agendamento desta publicação?">{% csrf_token %}<button class="btn-secondary text-red-600"><i data-lucide="calendar-x" class="h-4 w-4"></i> Cancelar agendamento</button></form>{% endif %}
+    {% if can_edit and pub.status in 'RASCUNHO,AGUARDANDO_APROVACAO,FALHOU,CANCELADO,APROVADO' %}<form method="post" action="{% url 'growth:approval_link' pub.uuid %}">{% csrf_token %}<button class="btn-secondary" title="Link para o cliente aprovar sem login"><i data-lucide="link" class="h-4 w-4"></i> Link de aprovação</button></form>{% endif %}
     <form method="post" action="{% url 'publications:action' pub.uuid 'duplicar' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="copy" class="h-4 w-4"></i> Duplicar</button></form>
     {% if pub.permalink %}<a href="{{ pub.permalink }}" target="_blank" rel="noopener" class="btn-primary"><i data-lucide="external-link" class="h-4 w-4"></i> Ver no Instagram</a>{% endif %}
   </div>
 </div>
 
+{% if approval_link %}<div class="card card-pad mb-6 flex flex-wrap items-center gap-2" x-data="{ok:false}"><i data-lucide="link" class="h-5 w-5 text-axion"></i><span class="text-sm font-semibold">Envie ao cliente (válido por 7 dias, sem login):</span><input readonly value="{{ approval_link }}" class="!py-1.5 flex-1 text-sm"><button type="button" class="btn-secondary btn-sm" @click="navigator.clipboard.writeText('{{ approval_link }}');ok=true"><span x-text="ok?'Copiado':'Copiar'"></span></button><a class="btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text={{ approval_link|urlencode }}">WhatsApp</a></div>{% endif %}
 {% if pub.status == 'AGUARDANDO_APROVACAO' and can_approve %}
 <form method="post" class="card card-pad mb-6 border-amber-200 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/20" x-data>
   {% csrf_token %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Melhor horário{% endblock %}
+{% block content %}
+<h1 class="page-title">Melhor horário para postar</h1>
+<p class="muted mb-6">Calculado com os dados reais da sua conta: desempenho das suas publicações por dia/horário e, quando a Meta libera, os horários em que seus seguidores estão online.</p>
+
+<div class="grid gap-4 md:grid-cols-3 mb-6">
+  <div class="card card-pad md:col-span-2">
+    <h2 class="font-bold mb-1">Recomendação</h2>
+    {% if d.enough and d.top %}
+      <p class="text-sm text-slate-500 mb-3">Baseada em {{ d.posts }} publicações analisadas.</p>
+      <div class="flex flex-wrap gap-2">{% for t in d.top %}<span class="badge bg-axion text-white text-sm px-3 py-1.5">{{ t.day }} · {{ t.hour }}h <span class="opacity-75">({{ t.score }} interações em média)</span></span>{% endfor %}</div>
+    {% elif d.best_hours %}
+      <p class="text-sm text-slate-500 mb-3">Seus seguidores ficam mais online nestes horários:</p>
+      <div class="flex flex-wrap gap-2">{% for h in d.best_hours %}<span class="badge bg-axion text-white text-sm px-3 py-1.5">{{ h }}h</span>{% endfor %}</div>
+    {% else %}
+      <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
+        Ainda há poucos dados da conta ({{ d.posts }} de {{ 8 }} publicações necessárias). Enquanto isso, usamos uma <b>referência geral de mercado</b> (não é métrica da sua conta):
+        <div class="mt-2 flex flex-wrap gap-2">{% for r in d.reference %}<span class="badge bg-white text-amber-800 dark:bg-slate-900">{{ r.day }} · {{ r.hour }}h</span>{% endfor %}</div>
+      </div>
+    {% endif %}
+  </div>
+  <div class="card card-pad">
+    <h2 class="font-bold mb-1">Como usar</h2>
+    <p class="text-sm text-slate-500">Os horários aparecem como atalhos ao criar uma publicação, e o planejamento mensal com IA já agenda nesses horários.</p>
+  </div>
+</div>
+
+{% if d.online %}
+<div class="card card-pad mb-6">
+  <h2 class="font-bold mb-3">Seguidores online por hora (média recente, Meta)</h2>
+  <div class="flex h-40 items-end gap-1">{% for v in d.online %}<div class="flex-1 rounded-t bg-axion/80" style="height: {% widthratio v d.online_max 100 %}%" title="{{ forloop.counter0 }}h: {{ v }}"></div>{% endfor %}</div>
+  <div class="mt-1 flex justify-between text-[10px] text-slate-400"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+</div>
+{% endif %}
+
+<div class="card card-pad overflow-x-auto">
+  <h2 class="font-bold mb-3">Mapa de calor · interações médias por publicação</h2>
+  {% if d.posts %}
+  <table class="text-xs"><thead><tr><th class="pr-2"></th>{% for h in hours %}<th class="w-7 text-center font-normal text-slate-400">{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for day, row in rows %}<tr><td class="pr-2 font-semibold">{{ day }}</td>{% for cell in row %}
+      <td class="p-0.5"><div class="h-7 w-7 rounded {% if cell is None %}bg-slate-100 dark:bg-slate-800{% endif %}" {% if cell is not None %}style="background: color-mix(in srgb, #7C3AED {% widthratio cell d.max 85 %}%, #EDE9FE)" title="{{ day }} {{ forloop.counter0 }}h: {{ cell }}"{% endif %}></div></td>{% endfor %}</tr>{% endfor %}</tbody></table>
+  {% else %}{% include "components/empty.html" with icon="clock-3" title="Sem publicações analisadas ainda" text="Conecte a conta e aguarde a sincronização." %}{% endif %}
+</div>
+{% endblock %}

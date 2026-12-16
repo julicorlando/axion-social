@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Editor de Reels{% endblock %}
+{% block content %}
+<h1 class="page-title">Editor de Reels</h1>
+<p class="muted mb-6">Corte o vídeo, deixe em 9:16 com fundo desfocado, adicione título e legendas na tela e gere a capa. O resultado vai para a biblioteca, pronto para publicar.</p>
+<div class="grid gap-6 lg:grid-cols-[1fr_420px]">
+  <div class="card card-pad">
+    <h2 class="mb-3 font-bold">1. Escolha o vídeo</h2>
+    {% if videos %}<div class="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">{% for v in videos %}
+      <a href="?video={{ v.pk }}" class="relative overflow-hidden rounded-xl border-2 {% if selected and selected.pk == v.pk %}border-axion{% else %}border-transparent{% endif %}">
+        {% if v.thumbnail %}<img src="{{ v.thumbnail.url }}" class="aspect-[9/16] w-full object-cover" alt="">{% else %}<div class="flex aspect-[9/16] items-center justify-center bg-slate-100 dark:bg-slate-800"><i data-lucide="film" class="h-6 w-6 text-slate-400"></i></div>{% endif %}
+        <span class="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[10px] text-white">{{ v.duration_seconds|floatformat:0 }}s</span></a>{% endfor %}</div>
+    {% else %}{% include "components/empty.html" with icon="film" title="Nenhum vídeo na biblioteca" text="Envie um vídeo pela Biblioteca de mídias." %}{% endif %}
+    {% if selected %}<video src="{{ selected.file.url }}" controls playsinline class="mt-4 max-h-[60vh] w-full rounded-xl bg-black" id="preview"></video>
+      <p class="mt-1 text-xs text-slate-500">Dica: pause no ponto desejado e use os botões para marcar início, fim e capa.</p>{% endif %}
+  </div>
+  <form method="post" class="card card-pad self-start" x-data>{% csrf_token %}
+    <h2 class="mb-4 font-bold">2. Ajustes</h2>
+    {% if selected %}
+      <input type="hidden" name="asset" value="{{ selected.pk }}">
+      <div class="mb-3 flex flex-wrap gap-2">
+        <button type="button" class="btn-secondary btn-sm" @click="document.getElementById('id_start').value=document.getElementById('preview').currentTime.toFixed(1)">Marcar início</button>
+        <button type="button" class="btn-secondary btn-sm" @click="document.getElementById('id_end').value=document.getElementById('preview').currentTime.toFixed(1)">Marcar fim</button>
+        <button type="button" class="btn-secondary btn-sm" @click="document.getElementById('id_cover_at').value=Math.max(0,(document.getElementById('preview').currentTime-(+document.getElementById('id_start').value||0))).toFixed(1)">Usar como capa</button>
+      </div>
+      {% include "components/fields.html" %}
+      <button class="btn-primary mt-4 w-full"><i data-lucide="clapperboard" class="h-4 w-4"></i> Gerar Reels</button>
+      <p class="mt-2 text-xs text-slate-500">Saída 1080×1920, H.264. Você recebe uma notificação com o atalho para publicar.</p>
+    {% else %}<p class="text-sm text-slate-500">Selecione um vídeo ao lado.</p>{% endif %}
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Relatório mensal{% endblock %}
+{% block content %}
+<h1 class="page-title">Relatório mensal em PDF</h1>
+<p class="muted mb-6">Relatório com dados reais da conta, pronto para enviar ao cliente. Pode ser enviado automaticamente todo dia 1º (referente ao mês anterior).</p>
+<div class="grid gap-6 lg:grid-cols-2">
+  <div class="card card-pad">
+    <h2 class="mb-4 font-bold">Gerar agora</h2>
+    <form method="get" class="flex flex-wrap items-end gap-2">
+      <div class="flex-1"><label class="mb-1.5 block">Mês</label><select name="mes">{% for m in months %}<option value="{{ m }}" {% if m == current %}selected{% endif %}>{{ m|slice:"5:" }}/{{ m|slice:":4" }}</option>{% endfor %}</select></div>
+      <button name="baixar" value="1" class="btn-primary"><i data-lucide="file-down" class="h-4 w-4"></i> Baixar PDF</button>
+    </form>
+    <form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="form" value="send"><input type="hidden" name="mes" value="{{ current }}">
+      <button class="btn-secondary w-full" {% if not cfg.emails %}disabled title="Cadastre os destinatários ao lado"{% endif %}><i data-lucide="send" class="h-4 w-4"></i> Enviar {{ current|slice:"5:" }}/{{ current|slice:":4" }} por e-mail agora</button></form>
+    {% if cfg.last_sent_at %}<p class="mt-3 text-xs text-slate-500">Último envio: {{ cfg.last_sent_at|date:"d/m/Y H:i" }}</p>{% endif %}
+    {% if cfg.last_error %}<p class="mt-1 text-xs text-red-600">Último erro: {{ cfg.last_error }}</p>{% endif %}
+  </div>
+  <form method="post" class="card card-pad">{% csrf_token %}<input type="hidden" name="form" value="cfg"><h2 class="mb-4 font-bold">Envio automático</h2>{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Salvar</button></form>
+</div>
+{% endblock %}

@@ -51,6 +51,8 @@ class Publication(TimeStampedModel):
     hashtags = models.TextField("hashtags", blank=True)
     first_comment = models.TextField("primeiro comentário", blank=True, max_length=2200)
     alt_text = models.CharField("texto alternativo", max_length=1000, blank=True)
+    cover_asset = models.ForeignKey("media_library.MediaAsset", null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+", verbose_name="capa do Reels")
     post_type = models.CharField("tipo", max_length=12, choices=PostType.choices, default=PostType.IMAGE)
     scheduled_at = models.DateTimeField("data/hora agendada (UTC)", null=True, blank=True, db_index=True)
     timezone = models.CharField("fuso horário", max_length=64, default="America/Recife")

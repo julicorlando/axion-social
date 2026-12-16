@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Integração ApPlanner{% endblock %}
+{% block content %}
+<h1 class="page-title">Integração com o ApPlanner</h1>
+<p class="muted mb-6">Quando a agenda tiver horários livres ou um serviço novo, o ApPlanner avisa o Axion e o Axion cria o story/post com arte e envia para aprovação. A integração é só de entrada: nada é alterado no ApPlanner.</p>
+<div class="grid gap-6 lg:grid-cols-[400px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}<h2 class="mb-4 font-bold">Preferências</h2>{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Salvar</button></form>
+  <div class="min-w-0 space-y-4">
+    <div class="card card-pad">
+      <h2 class="font-bold mb-2">Como conectar</h2>
+      <ol class="list-decimal space-y-1 pl-5 text-sm">
+        <li>Crie uma chave em <a class="text-axion underline" href="{% url 'system_settings:api_keys' %}">Configurações › API</a> com permissão de <b>escrita</b>.</li>
+        <li>No ApPlanner (ou numa automação), envie um <code>POST</code> para:</li>
+      </ol>
+      <pre class="mt-2 overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs text-slate-100">{{ endpoint }}
+Authorization: Bearer axs_...
+Content-Type: application/json
+
+{"tipo": "horarios_livres", "dados": {"data": "2026-12-16", "horarios": ["14:00", "15:30"], "servico": "Corte"}}
+{"tipo": "servico_novo", "dados": {"nome": "Corte + barba", "descricao": "...", "preco": "R$ 60", "duracao": "45 min"}}
+{"tipo": "promocao", "dados": {"titulo": "20% na terça", "descricao": "...", "validade": "Só esta semana"}}</pre>
+      <p class="mt-2 text-xs text-slate-500">Documentação completa em <a class="underline" href="/api/docs/">/api/docs/</a> (seção Integrações).</p>
+    </div>
+    <div class="card card-pad">
+      <h2 class="font-bold mb-3">Eventos recebidos</h2>
+      {% if events %}<table class="table"><thead><tr><th>Quando</th><th>Tipo</th><th>Resultado</th></tr></thead><tbody>
+        {% for e in events %}<tr><td>{{ e.created_at|date:"d/m H:i" }}</td><td>{{ e.kind }}</td><td>{% if e.publication %}<a class="text-axion underline" href="{% url 'publications:detail' e.publication.uuid %}">{{ e.publication.title }}</a>{% else %}<span class="text-red-600">{{ e.error }}</span>{% endif %}</td></tr>{% endfor %}
+      </tbody></table>{% else %}{% include "components/empty.html" with icon="calendar-sync" title="Nenhum evento recebido ainda" %}{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

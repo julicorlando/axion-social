@@ -1,14 +1,50 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load axion %}
 {% block title %}Mensagens{% endblock %}
 {% block content %}
-<h1 class="page-title">Mensagens diretas</h1><p class="muted mb-6">Integração com a API de mensagens do Instagram.</p>
-<div class="card card-pad max-w-3xl">
-  <div class="flex gap-4"><div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><i data-lucide="lock" class="h-6 w-6"></i></div>
-  <div><h2 class="font-bold">Requer permissão adicional da Meta</h2>
-    <p class="mt-1 text-sm">A leitura e resposta de mensagens diretas exige a permissão <code>instagram_business_manage_messages</code>, aprovada pela Meta na revisão do aplicativo, e está sujeita à janela de 24 horas de atendimento definida pela Meta.</p>
-    <p class="mt-2 text-sm">Enquanto a permissão não for concedida, esta área permanece desativada — não usamos métodos não oficiais.</p></div></div>
-  <div class="mt-6 overflow-x-auto"><table class="table"><thead><tr><th>Conta</th><th>Permissão de mensagens</th></tr></thead><tbody>
-    {% for a in accounts %}<tr><td>@{{ a.username }}</td><td>{% if 'instagram_business_manage_messages' in a.granted_scopes or 'instagram_manage_messages' in a.granted_scopes %}<span class="badge bg-emerald-50 text-emerald-700">Concedida</span>{% else %}<span class="badge bg-slate-100 text-slate-600">Não concedida</span>{% endif %}</td></tr>
-    {% empty %}<tr><td colspan="2" class="muted">Nenhuma conta conectada.</td></tr>{% endfor %}</tbody></table></div>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <div><h1 class="page-title">Mensagens diretas</h1><p class="muted flex flex-wrap items-center gap-2">Directs do Instagram pela API oficial. {% live_badge %}</p></div>
+  <div class="flex gap-2">
+    <a href="{% url 'inbox:automations' %}" class="btn-secondary btn-sm"><i data-lucide="bot" class="h-4 w-4"></i> Automações</a>
+    <form method="post" action="{% url 'inbox:messages_sync' %}">{% csrf_token %}<button class="btn-primary btn-sm"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Sincronizar</button></form>
+  </div>
 </div>
+{% if not allowed %}
+<div class="card card-pad max-w-3xl"><div class="flex gap-4"><div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><i data-lucide="lock" class="h-6 w-6"></i></div>
+  <div><h2 class="font-bold">Permissão de mensagens não concedida</h2><p class="mt-1 text-sm">Reconecte a conta em <a class="text-axion underline" href="{% url 'social_accounts:list' %}">Redes sociais</a> aceitando a permissão de mensagens.</p></div></div></div>
+{% else %}
+<div class="grid gap-4 lg:grid-cols-[340px_1fr]" id="live-dm" hx-get="{{ request.get_full_path }}" hx-trigger="every 20s [!document.querySelector('#dm-text') || !document.querySelector('#dm-text').value]" hx-select="#live-dm" hx-swap="outerHTML">
+  <aside class="card overflow-hidden">
+    <form class="border-b border-slate-100 p-3 dark:border-slate-800"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Buscar contato" class="!py-2 text-sm"></form>
+    <div class="max-h-[65vh] overflow-y-auto">
+      {% for c in conversations %}
+      <a href="{% url 'inbox:conversation' c.pk %}" class="flex items-start gap-3 border-b border-slate-100 p-3 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50 {% if current and current.pk == c.pk %}bg-axion-50 dark:bg-axion-500/10{% endif %}">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-axion to-azul text-sm font-bold text-white">{{ c.participant_username|default:"?"|slice:":1"|upper }}</div>
+        <div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><span class="truncate font-semibold">@{{ c.participant_username|default:c.participant_id }}</span><span class="shrink-0 text-xs text-slate-400">{{ c.last_message_at|date:"d/m H:i" }}</span></div>
+          <div class="flex items-center gap-2"><p class="truncate text-sm text-slate-500">{{ c.snippet }}</p>{% if c.unread %}<span class="badge bg-axion text-white">{{ c.unread }}</span>{% endif %}</div></div>
+      </a>
+      {% empty %}<div class="p-6">{% include "components/empty.html" with icon="mail" title="Nenhuma conversa ainda" text="Clique em Sincronizar ou aguarde novas mensagens." %}</div>{% endfor %}
+    </div>
+  </aside>
+  <section class="card flex min-h-[60vh] flex-col">
+    {% if current %}
+    <div class="flex items-center justify-between border-b border-slate-100 p-4 dark:border-slate-800">
+      <div><div class="font-bold">@{{ current.participant_username|default:current.participant_id }}</div><div class="text-xs text-slate-500">via @{{ current.social_account.username }}</div></div>
+      {% if current.window_open %}<span class="badge bg-emerald-50 text-emerald-700">Janela de resposta aberta</span>{% else %}<span class="badge bg-slate-100 text-slate-600" title="A Meta só permite responder até 24 h após a última mensagem do contato">Janela de 24 h fechada</span>{% endif %}
+    </div>
+    <div class="flex-1 space-y-2 overflow-y-auto p-4" style="max-height:55vh">
+      {% for m in thread %}
+      <div class="flex {% if m.from_me %}justify-end{% endif %}"><div class="max-w-[75%] rounded-2xl px-4 py-2 text-sm {% if m.from_me %}bg-axion text-white{% else %}bg-slate-100 dark:bg-slate-800{% endif %}">
+        {% if m.attachment_url %}<a href="{{ m.attachment_url }}" target="_blank" rel="noopener" class="underline">📎 anexo</a><br>{% endif %}{{ m.text|linebreaksbr }}
+        <div class="mt-1 text-[10px] opacity-70">{{ m.sent_at|date:"d/m H:i" }}{% if m.automated %} · automática{% endif %}</div></div></div>
+      {% endfor %}
+    </div>
+    <form method="post" action="{% url 'inbox:message_reply' current.pk %}" class="border-t border-slate-100 p-3 dark:border-slate-800" x-data="{t:''}">{% csrf_token %}
+      {% if quick %}<div class="mb-2 flex flex-wrap gap-1">{% for q in quick %}<button type="button" class="badge cursor-pointer bg-slate-100 hover:bg-axion-50 dark:bg-slate-800" @click="t = $el.dataset.text" data-text="{{ q.text }}">{{ q.title }}</button>{% endfor %}</div>{% endif %}
+      <div class="flex gap-2"><textarea id="dm-text" name="text" x-model="t" rows="2" class="flex-1" placeholder="{% if current.window_open %}Escreva sua resposta…{% else %}Aguarde uma nova mensagem do contato para responder{% endif %}" {% if not current.window_open %}disabled{% endif %}></textarea>
+        <button class="btn-primary self-end" {% if not current.window_open %}disabled{% endif %}><i data-lucide="send" class="h-4 w-4"></i></button></div>
+    </form>
+    {% else %}<div class="flex flex-1 items-center justify-center p-8">{% include "components/empty.html" with icon="messages-square" title="Selecione uma conversa" %}</div>{% endif %}
+  </section>
+</div>
+{% endif %}
 {% endblock %}

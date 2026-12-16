@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "apps.dashboard",
     "apps.api",
     "apps.mcp_server",
+    "apps.growth",
 ]
 
 MIDDLEWARE = [
@@ -303,6 +304,14 @@ CELERY_BEAT_SCHEDULE = {
     "garantir-modelo-ollama": {
         "task": "apps.artificial_intelligence.tasks.ensure_ollama_model",
         "schedule": crontab(minute=7, hour="*/6"),
+    },
+    "atualizar-concorrentes": {
+        "task": "apps.growth.tasks.refresh_competitors_task",
+        "schedule": crontab(minute=23, hour=7),
+    },
+    "enviar-relatorios-mensais": {
+        "task": "apps.growth.tasks.send_monthly_reports",
+        "schedule": crontab(minute=12, hour=8, day_of_month=1),
     },
     "processar-webhooks-pendentes": {
         "task": "apps.instagram.tasks.process_pending_webhooks",

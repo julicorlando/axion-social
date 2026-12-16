@@ -79,6 +79,13 @@ def quick_sync(account, media_limit=25):
             if (changed and (mi.comments or 0) > 0 and mi.posted_at and mi.posted_at >= recent_limit
                     and account.has_scope(*COMMENT_SCOPES)):
                 summary["comentarios"] += sync_comments_for_media(account, client, item["id"])
+        try:
+            from apps.inbox.messaging import can_message, sync_conversations
+
+            if can_message(account):
+                summary["conversas"] = sync_conversations(account, limit=10)
+        except Exception as exc:  # noqa: BLE001 — mensagens não podem travar o restante da sincronização
+            logger.info("Sincronização de mensagens indisponível para %s: %s", account, exc)
         cache.set(f"axion:last-sync:{account.company_id}", timezone.now(), None)
         return summary
     except MetaAPIError as exc:
@@ -101,13 +108,18 @@ def sync_comments_for_media(account, client, media_id):
     for c in data.get("data", []):
         rows = [(c, "")] + [(r, c["id"]) for r in (c.get("replies") or {}).get("data", [])]
         for row, parent in rows:
-            _, created = InstagramComment.objects.update_or_create(
+            obj, created = InstagramComment.objects.update_or_create(
                 social_account=account, comment_id=row["id"],
                 defaults={"company": account.company, "media_id": media_id, "parent_id": parent,
                           "username": row.get("username", ""), "text": row.get("text", ""),
                           "is_hidden": bool(row.get("hidden")), "commented_at": _dt(row.get("timestamp")),
                           "is_own": (row.get("from") or {}).get("id") == account.external_id})
             n += int(created)
+            if created and not obj.is_own and obj.commented_at and \
+                    timezone.now() - obj.commented_at < timedelta(hours=2):
+                from apps.inbox.messaging import handle_comment
+
+                handle_comment(account, obj)
     return n
 
 

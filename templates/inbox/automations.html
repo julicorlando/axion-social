@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Automações{% endblock %}
+{% block content %}
+<h1 class="page-title">Automações de atendimento</h1>
+<p class="muted mb-6">Responda directs por palavra-chave e envie mensagens privadas para quem comenta (ex.: comente “QUERO” e receba o link). Tudo pela API oficial da Meta: respostas no direct só dentro da janela de 24 h e resposta privada a comentários em até 7 dias.</p>
+<div class="grid gap-6 lg:grid-cols-[420px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}
+    <h2 class="mb-4 font-bold">{% if rule %}Editar automação{% else %}Nova automação{% endif %}</h2>
+    {% include "components/fields.html" %}
+    <div class="mt-4 flex gap-2"><button class="btn-primary flex-1">Salvar</button>{% if rule %}<a href="{% url 'inbox:automations' %}" class="btn-secondary">Cancelar</a>{% endif %}</div>
+    {% if rule %}<button name="delete" value="1" class="btn-ghost btn-sm mt-3 w-full text-red-600" data-confirm="Excluir esta automação?"><i data-lucide="trash-2" class="h-4 w-4"></i> Excluir</button>{% endif %}
+  </form>
+  <div class="space-y-4">
+    {% for r in rules %}
+    <a href="{% url 'inbox:automation_edit' r.pk %}" class="card card-pad block hover:ring-2 hover:ring-axion/30">
+      <div class="flex flex-wrap items-center gap-2"><span class="font-bold">{{ r.name }}</span>
+        <span class="badge {% if r.trigger == 'DM' %}bg-sky-50 text-sky-700{% else %}bg-fuchsia-50 text-fuchsia-700{% endif %}">{{ r.get_trigger_display }}</span>
+        {% if r.active %}<span class="badge bg-emerald-50 text-emerald-700">Ativa</span>{% else %}<span class="badge bg-slate-100 text-slate-600">Pausada</span>{% endif %}
+        <span class="ml-auto text-xs text-slate-500">{{ r.uses }} disparo(s)</span></div>
+      <p class="mt-2 text-sm text-slate-500">{{ r.get_match_display }}{% if r.keywords %}: <b>{{ r.keywords }}</b>{% endif %}</p>
+      <p class="mt-1 line-clamp-2 text-sm">{{ r.dm_text }}</p>
+    </a>
+    {% empty %}{% include "components/empty.html" with icon="bot" title="Nenhuma automação" text="Crie a primeira: por exemplo, quem escrever “barbearia” recebe o link da demonstração." %}{% endfor %}
+    {% if logs %}<div class="card card-pad"><h2 class="mb-3 font-bold">Últimos disparos</h2><table class="table"><thead><tr><th>Quando</th><th>Automação</th><th>Contato</th><th>Resultado</th></tr></thead><tbody>
+      {% for l in logs %}<tr><td>{{ l.created_at|date:"d/m H:i" }}</td><td>{{ l.rule.name }}</td><td>{{ l.recipient }}</td><td>{% if l.ok %}<span class="badge bg-emerald-50 text-emerald-700">Enviado</span>{% else %}<span class="badge bg-red-50 text-red-700" title="{{ l.error }}">Falhou</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

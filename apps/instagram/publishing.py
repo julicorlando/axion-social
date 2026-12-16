@@ -100,6 +100,8 @@ def create_containers(client, pub, account):
             params["alt_text"] = pub.alt_text[:1000]
         if pub.post_type == PostType.REELS:
             params["share_to_feed"] = "true"
+            if pub.cover_asset_id and pub.cover_asset.is_image:
+                params["cover_url"] = signed_media_url(pub.cover_asset, "publish")
     if pub.is_ai_generated:
         params["is_ai_generated"] = "true"
     res = client.post(f"{account.external_id}/media", **params)

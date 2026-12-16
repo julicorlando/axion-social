@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.growth import views as growth_views
+
 urlpatterns = [
     path("", include("apps.core.urls")),
     path("", include("apps.accounts.urls")),
@@ -22,7 +24,12 @@ urlpatterns = [
     path("planos/", include("apps.subscriptions.urls")),
     path("configuracoes/", include("apps.system_settings.urls")),
     path("auditoria/", include("apps.audit.urls")),
+    path("api/v1/integracoes/", include("apps.growth.api")),
     path("api/v1/", include("apps.api.urls")),
+    path("crescimento/", include("apps.growth.urls")),
+    path("bio/<slug:slug>/", growth_views.bio_public, name="bio_public"),
+    path("bio/<slug:slug>/l/<int:pk>/", growth_views.bio_click, name="bio_click"),
+    path("aprovar/<str:token>/", growth_views.approval_public, name="approval_public"),
     path("api/schema/", SpectacularAPIView.as_view(), name="api-schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="api-schema"), name="api-docs"),
     path("mcp/", include("apps.mcp_server.urls")),

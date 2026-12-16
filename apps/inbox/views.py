@@ -9,7 +9,9 @@ from apps.companies.mixins import company_required
 from apps.instagram.client import GraphClient, MetaAPIError, MetaTimeoutError
 from apps.social_accounts.models import SocialAccount
 
-from .models import InstagramComment, QuickReply
+from . import messaging
+from .forms import AutoReplyRuleForm
+from .models import AutoReplyLog, AutoReplyRule, Conversation, InstagramComment, QuickReply
 
 
 @company_required("inbox.view")
@@ -85,9 +87,72 @@ def hide(request, pk):
 
 
 @company_required("inbox.view")
-def direct_messages(request):
+def direct_messages(request, pk=None):
     accounts = SocialAccount.objects.filter(company=request.company)
-    return render(request, "inbox/messages.html", {"accounts": accounts})
+    allowed = [a for a in accounts if messaging.can_message(a)]
+    convs = Conversation.objects.filter(company=request.company).select_related("social_account")
+    if q := request.GET.get("q", "").strip():
+        convs = convs.filter(participant_username__icontains=q)
+    current = get_object_or_404(Conversation, pk=pk, company=request.company) if pk else convs.first()
+    if current and current.unread:
+        current.unread = 0
+        current.save(update_fields=["unread"])
+    return render(request, "inbox/messages.html", {
+        "accounts": accounts, "allowed": allowed, "conversations": convs[:100], "current": current,
+        "thread": current.messages.all() if current else [],
+        "quick": QuickReply.objects.filter(company=request.company),
+    })
+
+
+@company_required("inbox.reply")
+@require_POST
+def message_reply(request, pk):
+    conv = get_object_or_404(Conversation, pk=pk, company=request.company)
+    text = request.POST.get("text", "").strip()
+    if text:
+        try:
+            messaging.reply_in_conversation(conv, text, request.user)
+            log_action("inbox.dm_reply", request=request, obj=conv)
+        except (messaging.MessagingError, MetaAPIError, MetaTimeoutError) as exc:
+            messages.error(request, str(exc))
+    return redirect("inbox:conversation", pk=conv.pk)
+
+
+@company_required("inbox.view")
+@require_POST
+def messages_sync(request):
+    n = 0
+    for acc in SocialAccount.objects.filter(company=request.company, status=SocialAccount.STATUS_CONNECTED):
+        if not messaging.can_message(acc):
+            continue
+        try:
+            n += messaging.sync_conversations(acc)
+        except (messaging.MessagingError, MetaAPIError, MetaTimeoutError) as exc:
+            messages.error(request, f"@{acc.username}: {exc}")
+    messages.success(request, f"{n} conversa(s) sincronizada(s).")
+    return redirect("inbox:messages")
+
+
+@company_required("inbox.reply")
+def automations(request, pk=None):
+    rule = get_object_or_404(AutoReplyRule, pk=pk, company=request.company) if pk else None
+    form = AutoReplyRuleForm(request.POST or None, instance=rule)
+    if request.method == "POST":
+        if request.POST.get("delete") and rule:
+            rule.delete()
+            messages.success(request, "Automação excluída.")
+            return redirect("inbox:automations")
+        if form.is_valid():
+            obj = form.save(commit=False)
+            obj.company = request.company
+            obj.save()
+            log_action("inbox.automation_saved", request=request, obj=obj)
+            messages.success(request, "Automação salva.")
+            return redirect("inbox:automations")
+    return render(request, "inbox/automations.html", {
+        "form": form, "rule": rule, "rules": AutoReplyRule.objects.filter(company=request.company),
+        "logs": AutoReplyLog.objects.filter(rule__company=request.company).select_related("rule")[:30],
+    })
 
 
 @company_required("inbox.reply")

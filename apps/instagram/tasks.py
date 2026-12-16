@@ -60,7 +60,7 @@ def process_pending_webhooks():
                     commented_at = datetime.fromtimestamp(ts, tz=dt_timezone.utc)
                 elif isinstance(ts, str):
                     commented_at = parse_datetime(ts)
-                InstagramComment.objects.update_or_create(
+                comment, created = InstagramComment.objects.update_or_create(
                     social_account=ev.social_account, comment_id=str(value.get("id", "")),
                     defaults={
                         "company": ev.social_account.company,
@@ -72,6 +72,19 @@ def process_pending_webhooks():
                         "is_own": (value.get("from") or {}).get("id") == ev.social_account.external_id,
                     },
                 )
+                if created:
+                    from apps.inbox.messaging import handle_comment
+
+                    handle_comment(ev.social_account, comment)
+                ev.status = "PROCESSADO"
+            elif ev.field == "messaging" and ev.social_account:
+                from apps.inbox.messaging import handle_incoming_message
+
+                msg = value.get("message") or {}
+                sender = (value.get("sender") or {}).get("id")
+                if msg and not msg.get("is_echo") and sender and sender != ev.social_account.external_id:
+                    handle_incoming_message(ev.social_account, sender, msg.get("text", ""), msg.get("mid", ""),
+                                            value.get("timestamp"))
                 ev.status = "PROCESSADO"
             else:
                 ev.status = "IGNORADO"

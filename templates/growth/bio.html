@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Link na bio{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <div><h1 class="page-title">Link na bio</h1><p class="muted">Sua página de links própria, com contagem de cliques. Coloque o endereço na bio do Instagram.</p></div>
+  <div class="flex items-center gap-2" x-data="{ok:false}"><input readonly value="{{ public_url }}" class="!py-2 text-sm w-72"><button type="button" class="btn-secondary btn-sm" @click="navigator.clipboard.writeText('{{ public_url }}');ok=true;setTimeout(()=>ok=false,1500)"><i data-lucide="copy" class="h-4 w-4"></i> <span x-text="ok?'Copiado':'Copiar'"></span></button><a href="{{ public_url }}" target="_blank" rel="noopener" class="btn-primary btn-sm"><i data-lucide="external-link" class="h-4 w-4"></i> Abrir</a></div>
+</div>
+<div class="grid gap-4 sm:grid-cols-3 mb-6">
+  <div class="card card-pad"><div class="text-xs text-slate-500">Visitas à página</div><div class="text-2xl font-bold">{{ page.views }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Cliques (30 dias)</div><div class="text-2xl font-bold">{{ clicks_30 }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Taxa de clique</div><div class="text-2xl font-bold">{% if page.views %}{% widthratio clicks_30 page.views 100 %}%{% else %}—{% endif %}</div></div>
+</div>
+<div class="grid gap-6 lg:grid-cols-[380px_1fr]">
+  <div class="space-y-6">
+    <form method="post" class="card card-pad">{% csrf_token %}<input type="hidden" name="form" value="link"><h2 class="mb-4 font-bold">Adicionar link</h2>{% include "components/fields.html" with form=link_form %}<button class="btn-primary mt-4 w-full">Adicionar</button></form>
+    <form method="post" class="card card-pad">{% csrf_token %}<input type="hidden" name="form" value="page"><h2 class="mb-4 font-bold">Aparência</h2>{% include "components/fields.html" with form=page_form %}<button class="btn-secondary mt-4 w-full">Salvar página</button></form>
+  </div>
+  <div class="card card-pad">
+    <h2 class="mb-3 font-bold">Links</h2>
+    <div class="space-y-2">{% for l in links %}
+      <div class="flex items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800 {% if not l.active %}opacity-50{% endif %}">
+        <i data-lucide="{{ l.icon|default:'link' }}" class="h-5 w-5 text-axion"></i>
+        <div class="min-w-0 flex-1"><div class="font-semibold">{{ l.label }}{% if l.highlight %} <span class="badge bg-amber-50 text-amber-700">destaque</span>{% endif %}</div><div class="truncate text-xs text-slate-500">{{ l.url }}</div></div>
+        <span class="text-sm font-bold">{{ l.clicks }} <span class="font-normal text-slate-500">cliques</span></span>
+        <form method="post" class="flex gap-1">{% csrf_token %}<input type="hidden" name="move" value="{{ l.pk }}">
+          <button name="dir" value="up" class="btn-ghost btn-sm" aria-label="Subir"><i data-lucide="arrow-up" class="h-4 w-4"></i></button>
+          <button name="dir" value="down" class="btn-ghost btn-sm" aria-label="Descer"><i data-lucide="arrow-down" class="h-4 w-4"></i></button></form>
+        <form method="post">{% csrf_token %}<button name="toggle" value="{{ l.pk }}" class="btn-ghost btn-sm" aria-label="Ativar/pausar"><i data-lucide="{% if l.active %}eye{% else %}eye-off{% endif %}" class="h-4 w-4"></i></button></form>
+        <form method="post" data-confirm="Excluir este link?">{% csrf_token %}<button name="delete" value="{{ l.pk }}" class="btn-ghost btn-sm text-red-600" aria-label="Excluir"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form>
+      </div>{% empty %}{% include "components/empty.html" with icon="link-2" title="Nenhum link ainda" text="Adicione o link de agendamento, WhatsApp e site." %}{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

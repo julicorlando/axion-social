@@ -1,0 +1,278 @@
+from django.contrib import messages
+from django.db.models import F
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.text import slugify
+from django.views.decorators.http import require_POST
+
+from apps.audit.services import log_action
+from apps.companies.mixins import company_required
+from apps.media_library.models import MediaAsset
+from apps.publications import services as pub_services
+from apps.publications.models import Publication, PublicationStatus
+
+from . import besttime, competitors, report
+from .forms import BioLinkForm, BioPageForm, IntegrationSettingsForm, PlanForm, ReelForm, ReportSettingsForm
+from .models import ApprovalLink, BioClick, BioLink, BioPage, Competitor, IntegrationEvent, IntegrationSettings, ReportSettings
+
+
+# ------------------------------------------------------------- melhor horário
+@company_required("analytics.view")
+def best_time(request):
+    data = besttime.analyze(request.company)
+    return render(request, "growth/best_time.html", {"d": data, "hours": range(24),
+                                                     "rows": list(zip(data["weekdays"], data["grid"],
+                                                                      strict=False))})
+
+
+# ------------------------------------------------------------- planejamento
+@company_required("ai.use")
+def plan(request):
+    from .tasks import monthly_plan_task
+
+    form = PlanForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        monthly_plan_task.delay(request.company.pk, request.user.pk, form.cleaned_data["goal"],
+                                form.cleaned_data["per_week"], form.cleaned_data["niche"])
+        log_action("ai.monthly_plan_posts", request=request)
+        messages.success(request, "Planejamento em produção. Você será notificado quando as publicações com arte "
+                                  "estiverem na fila de aprovação (pode levar alguns minutos).")
+        return redirect("growth:plan")
+    recent = Publication.objects.filter(company=request.company, title__startswith="[Plano]").order_by(
+        "scheduled_at")[:40]
+    return render(request, "growth/plan.html", {"form": form, "recent": recent})
+
+
+# ------------------------------------------------------------- ApPlanner
+@company_required("api.manage")
+def integration(request):
+    cfg, _ = IntegrationSettings.objects.get_or_create(company=request.company)
+    form = IntegrationSettingsForm(request.POST or None, instance=cfg)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Integração salva.")
+        return redirect("growth:integration")
+    return render(request, "growth/integration.html", {
+        "form": form, "events": IntegrationEvent.objects.filter(company=request.company).select_related(
+            "publication")[:30],
+        "endpoint": request.build_absolute_uri(reverse("growth-api:applanner_event")),
+    })
+
+
+# ------------------------------------------------------------- link na bio
+@company_required("publication.create")
+def bio(request):
+    company = request.company
+    page = BioPage.objects.filter(company=company).first()
+    if page is None:
+        base = slugify(company.trade_name)[:40] or "minha-marca"
+        slug, i = base, 2
+        while BioPage.objects.filter(slug=slug).exists():
+            slug, i = f"{base}-{i}", i + 1
+        page = BioPage.objects.create(company=company, slug=slug, title=company.trade_name,
+                                      button_color=company.primary_color or "#7C3AED")
+    page_form = BioPageForm(request.POST if request.POST.get("form") == "page" else None, instance=page)
+    link_form = BioLinkForm(request.POST if request.POST.get("form") == "link" else None)
+    if request.method == "POST":
+        if request.POST.get("form") == "page" and page_form.is_valid():
+            page_form.save()
+            messages.success(request, "Página atualizada.")
+            return redirect("growth:bio")
+        if request.POST.get("form") == "link" and link_form.is_valid():
+            link = link_form.save(commit=False)
+            link.page = page
+            link.position = page.links.count()
+            link.save()
+            messages.success(request, "Link adicionado.")
+            return redirect("growth:bio")
+        if pk := request.POST.get("delete"):
+            BioLink.objects.filter(page=page, pk=pk).delete()
+            return redirect("growth:bio")
+        if pk := request.POST.get("toggle"):
+            link = get_object_or_404(BioLink, page=page, pk=pk)
+            link.active = not link.active
+            link.save(update_fields=["active"])
+            return redirect("growth:bio")
+        if (pk := request.POST.get("move")) and (direction := request.POST.get("dir")):
+            links = list(page.links.all())
+            idx = next((i for i, x in enumerate(links) if str(x.pk) == pk), None)
+            j = idx + (-1 if direction == "up" else 1) if idx is not None else None
+            if j is not None and 0 <= j < len(links):
+                links[idx], links[j] = links[j], links[idx]
+                for pos, x in enumerate(links):
+                    BioLink.objects.filter(pk=x.pk).update(position=pos)
+            return redirect("growth:bio")
+    since = timezone.now() - timezone.timedelta(days=30)
+    clicks_30 = BioClick.objects.filter(link__page=page, created_at__gte=since).count()
+    return render(request, "growth/bio.html", {
+        "page": page, "page_form": page_form, "link_form": link_form, "links": page.links.all(),
+        "clicks_30": clicks_30, "public_url": request.build_absolute_uri(reverse("bio_public", args=[page.slug])),
+    })
+
+
+def bio_public(request, slug):
+    page = get_object_or_404(BioPage, slug=slug, active=True)
+    BioPage.objects.filter(pk=page.pk).update(views=F("views") + 1)
+    return render(request, "growth/bio_public.html", {
+        "page": page, "company": page.company, "links": page.links.filter(active=True),
+        "account": page.company.social_accounts.filter(status="CONECTADA").first()})
+
+
+def bio_click(request, slug, pk):
+    link = get_object_or_404(BioLink, pk=pk, page__slug=slug, page__active=True, active=True)
+    BioLink.objects.filter(pk=link.pk).update(clicks=F("clicks") + 1)
+    ref = (request.META.get("HTTP_REFERER") or "")[:60]
+    BioClick.objects.create(link=link, referrer=ref)
+    return redirect(link.url)
+
+
+# ------------------------------------------------------------- aprovação por link
+DECISION_LABELS = {"APROVADO": "aprovada", "ALTERACAO": "alterações pedidas", "REPROVADO": "reprovada"}
+
+@company_required("publication.create")
+@require_POST
+def approval_link_create(request, uuid):
+    pub = get_object_or_404(Publication, uuid=uuid, company=request.company)
+    if pub.status != PublicationStatus.AGUARDANDO_APROVACAO:
+        try:
+            pub_services.submit_for_approval(pub, request.user)
+        except pub_services.PublicationError as exc:
+            messages.error(request, str(exc))
+            return redirect("publications:detail", uuid=pub.uuid)
+    link = ApprovalLink.objects.create(publication=pub, created_by=request.user, expires_at=None)
+    url = request.build_absolute_uri(reverse("approval_public", args=[link.token]))
+    pub_services.record(pub, "link_aprovacao", request.user, message="Link de aprovação gerado")
+    messages.success(request, "Link de aprovação gerado. Copie e envie ao cliente.")
+    request.session["approval_link"] = url
+    return redirect("publications:detail", uuid=pub.uuid)
+
+
+def approval_public(request, token):
+    link = ApprovalLink.objects.select_related("publication__company").filter(token=token).first()
+    if link is None:
+        raise Http404
+    pub = link.publication
+    done = None
+    if request.method == "POST" and link.is_valid and pub.status == PublicationStatus.AGUARDANDO_APROVACAO:
+        decision = request.POST.get("decision")
+        name = request.POST.get("name", "").strip()[:100] or "Cliente"
+        comment = request.POST.get("comment", "").strip()[:1000]
+        if decision in ("APROVADO", "ALTERACAO", "REPROVADO"):
+            if decision != "APROVADO" and not comment:
+                messages.error(request, "Descreva o que precisa mudar.")
+            else:
+                pub_services.decide(pub, None, decision, f"{name} (link): {comment}".strip(": "))
+                link.used_at = timezone.now()
+                link.decision = decision
+                link.reviewer_name = name
+                link.save(update_fields=["used_at", "decision", "reviewer_name"])
+                from apps.notifications.services import notify_company
+
+                notify_company(pub.company, f"{name} respondeu a aprovação",
+                               f"“{pub.title}”: {DECISION_LABELS[decision]}.",
+                               level="success" if decision == "APROVADO" else "warning",
+                               link=reverse("publications:detail", args=[pub.uuid]))
+                done = decision
+    return render(request, "growth/approval_public.html", {
+        "link": link, "pub": pub, "company": pub.company, "media": pub.ordered_media(), "done": done,
+        "can_decide": link.is_valid and pub.status == PublicationStatus.AGUARDANDO_APROVACAO and not done,
+    })
+
+
+# ------------------------------------------------------------- relatório PDF
+@company_required("analytics.view")
+def monthly_report(request):
+    cfg, _ = ReportSettings.objects.get_or_create(company=request.company)
+    form = ReportSettingsForm(request.POST if request.POST.get("form") == "cfg" else None, instance=cfg)
+    start, end = report.previous_month()
+    if (m := request.GET.get("mes") or request.POST.get("mes")) and len(m) == 7:
+        from calendar import monthrange
+        from datetime import date
+
+        try:
+            y, mo = int(m[:4]), int(m[5:])
+            start, end = date(y, mo, 1), date(y, mo, monthrange(y, mo)[1])
+        except ValueError:
+            pass
+    if request.method == "POST":
+        if request.POST.get("form") == "cfg" and form.is_valid():
+            form.save()
+            messages.success(request, "Configuração do relatório salva.")
+            return redirect("growth:report")
+        if request.POST.get("form") == "send":
+            try:
+                n = report.send_report(request.company, start, end)
+                messages.success(request, f"Relatório enviado para {n} destinatário(s).")
+            except Exception as exc:  # noqa: BLE001 — erro de SMTP/configuração vai para a tela
+                messages.error(request, f"Não foi possível enviar: {exc}")
+            return redirect("growth:report")
+    if request.GET.get("baixar"):
+        pdf = report.build_pdf(request.company, start, end)
+        resp = HttpResponse(pdf, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="relatorio-{request.company.slug}-{start:%Y-%m}.pdf"'
+        return resp
+    today = timezone.localdate()
+    months = []
+    y, mo = today.year, today.month
+    for _ in range(12):
+        months.append(f"{y}-{mo:02d}")
+        y, mo = (y, mo - 1) if mo > 1 else (y - 1, 12)
+    return render(request, "growth/report.html", {"form": form, "cfg": cfg, "start": start, "end": end,
+                                                  "months": months, "current": f"{start:%Y-%m}"})
+
+
+# ------------------------------------------------------------- concorrentes
+@company_required("analytics.view")
+def competitor_list(request):
+    company = request.company
+    if request.method == "POST":
+        if pk := request.POST.get("delete"):
+            Competitor.objects.filter(company=company, pk=pk).delete()
+            return redirect("growth:competitors")
+        if request.POST.get("refresh"):
+            n = competitors.refresh_all(company)
+            messages.success(request, f"{n} perfil(is) atualizado(s).")
+            return redirect("growth:competitors")
+        username = request.POST.get("username", "").strip().lstrip("@").lower()
+        if username:
+            if Competitor.objects.filter(company=company).count() >= 10:
+                messages.error(request, "Limite de 10 concorrentes.")
+            else:
+                comp, _ = Competitor.objects.get_or_create(company=company, username=username)
+                try:
+                    competitors.fetch(comp)
+                    messages.success(request, f"@{username} adicionado.")
+                except competitors.CompetitorError as exc:
+                    messages.error(request, f"@{username}: {exc}")
+        return redirect("growth:competitors")
+    items = list(Competitor.objects.filter(company=company).prefetch_related("snapshots"))
+    try:
+        own = competitors.own_snapshot(company)
+    except competitors.CompetitorError:
+        own = None
+    rows = [(c, c.latest) for c in items]
+    return render(request, "growth/competitors.html", {"rows": rows, "own": own,
+                                                       "own_username": own.competitor.username if own else ""})
+
+
+# ------------------------------------------------------------- Reels
+@company_required("media.manage")
+def reels_tool(request):
+    from .tasks import make_reel_task
+
+    videos = MediaAsset.objects.filter(company=request.company, kind=MediaAsset.KIND_VIDEO,
+                                       deleted_at=None).order_by("-pk")
+    form = ReelForm(request.POST or None, initial={"asset": request.GET.get("video")})
+    selected = videos.filter(pk=request.GET.get("video") or request.POST.get("asset") or 0).first()
+    if request.method == "POST" and form.is_valid():
+        asset = get_object_or_404(videos, pk=form.cleaned_data["asset"])
+        opts = {k: form.cleaned_data[k] for k in ("start", "end", "title", "cover_at")}
+        opts["subtitles"] = form.cleaned_data["subtitles"]
+        make_reel_task.delay(asset.pk, request.user.pk, opts)
+        messages.success(request, "Editando o Reels… você será notificado quando o vídeo e a capa estiverem prontos.")
+        return redirect("growth:reels")
+    return render(request, "growth/reels.html", {"form": form, "videos": videos[:60], "selected": selected})
+
+

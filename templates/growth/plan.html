@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Planejamento mensal{% endblock %}
+{% block content %}
+<h1 class="page-title">Planejamento mensal com IA</h1>
+<p class="muted mb-6">A IA cria o mês inteiro: tema, arte pronta, legenda e hashtags — tudo agendado nos melhores horários da conta e enviado para a fila de aprovação. Nada é publicado sem aprovação.</p>
+<div class="grid gap-6 lg:grid-cols-[420px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}
+    {% include "components/fields.html" %}
+    <button class="btn-primary mt-4 w-full"><i data-lucide="sparkles" class="h-4 w-4"></i> Criar publicações do mês</button>
+    <p class="mt-2 text-xs text-slate-500">Leva alguns minutos; você recebe uma notificação ao terminar.</p>
+  </form>
+  <div class="card card-pad">
+    <h2 class="mb-3 font-bold">Criadas pelo planejamento</h2>
+    {% if recent %}<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{% for p in recent %}
+      <a href="{% url 'publications:detail' p.uuid %}" class="rounded-xl border border-slate-100 p-3 hover:border-axion dark:border-slate-800">
+        {% with m=p.ordered_media.0 %}{% if m %}<img src="{{ m.thumbnail.url|default:m.file.url }}" class="mb-2 aspect-[4/5] w-full rounded-lg object-cover" alt="">{% endif %}{% endwith %}
+        <div class="text-sm font-semibold line-clamp-2">{{ p.title|cut:"[Plano] " }}</div>
+        <div class="mt-1 flex items-center justify-between text-xs text-slate-500"><span>{{ p.get_post_type_display }}</span><span>{{ p.scheduled_at|date:"d/m H\hi" }}</span></div>
+        <span class="badge mt-2 bg-slate-100 dark:bg-slate-800">{{ p.get_status_display }}</span>
+      </a>{% endfor %}</div>
+    {% else %}{% include "components/empty.html" with icon="calendar-range" title="Nenhum plano criado ainda" %}{% endif %}
+  </div>
+</div>
+{% endblock %}

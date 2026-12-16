@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -77,6 +78,8 @@ def _handle_form(request, pub=None):
             initial["campaign"] = Campaign.objects.filter(company=company, pk=cid).first()
         if mid := request.GET.get("midia"):
             initial["media_ids"] = mid
+        if (capa := request.GET.get("capa", "")).isdigit():
+            initial["cover_id"] = capa
         if (tipo := request.GET.get("tipo")) in PostType.values:
             initial["post_type"] = tipo
     form = PublicationForm(request.POST or None, instance=pub, company=company, initial=initial)
@@ -93,6 +96,11 @@ def _handle_form(request, pub=None):
             when = form.scheduled_datetime()
             if obj.status != PublicationStatus.AGENDADO:
                 obj.scheduled_at = when
+            cover_id = form.cleaned_data.get("cover_id") or ""
+            if cover_id.isdigit():
+                from apps.media_library.models import MediaAsset
+
+                obj.cover_asset = MediaAsset.objects.filter(company=company, pk=int(cover_id)).first()
             obj.save()
             services.set_media(obj, form.cleaned_data["media_ids"])
             services.record(obj, "criada" if creating else "editada", request.user)
@@ -121,8 +129,19 @@ def _handle_form(request, pub=None):
 
         ids = [int(x) for x in str(initial["media_ids"]).split(",") if x.isdigit()]
         media = list(MediaAsset.objects.filter(company=company, pk__in=ids))
+    from apps.growth.besttime import analyze, next_slots
+
+    tz = ZoneInfo(company.timezone or "America/Recife")
+    best_slots = [{"date": w.astimezone(tz).strftime("%Y-%m-%d"), "time": w.astimezone(tz).strftime("%H:%M"),
+                   "label": w.astimezone(tz).strftime("%d/%m %Hh")} for w in next_slots(company, 4)]
+    cover = pub.cover_asset if pub else None
+    if not cover and str(initial.get("cover_id", "")).isdigit():
+        from apps.media_library.models import MediaAsset
+
+        cover = MediaAsset.objects.filter(company=company, pk=int(initial["cover_id"])).first()
     return render(request, "publications/form.html", {
-        "form": form, "pub": pub, "media": media,
+        "form": form, "pub": pub, "media": media, "best_slots": best_slots, "cover": cover,
+        "best_from_data": analyze(company)["enough"],
         "can_schedule": user_can(request, "publication.schedule"),
         "require_approval": company.require_approval,
     })
@@ -141,7 +160,7 @@ def publication_edit(request, uuid):
 @company_required("publication.view")
 def publication_detail(request, uuid):
     pub = get_object_or_404(_company_pubs(request), uuid=uuid)
-    return render(request, "publications/detail.html", {
+    return render(request, "publications/detail.html", {"approval_link": request.session.pop("approval_link", ""),
         "pub": pub, "media": pub.ordered_media(), "events": pub.events.select_related("user")[:50],
         "approvals": pub.approval_comments.select_related("user"),
         "errors": validate_publication(pub, for_publish=True) if pub.is_editable else [],

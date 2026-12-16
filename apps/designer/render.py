@@ -10,7 +10,7 @@ import io
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
@@ -211,7 +211,31 @@ def corner_tabs(canvas, card, logo, counter, theme):
         draw.text((x1 - 135 + 8, y0 + 62), counter, font=font("Inter-Bold.otf", 36), fill="#FFFFFF", anchor="mm")
 
 
+def brand_visual(size, theme: Theme, word=""):
+    """Imagem de marca (gradiente + formas) usada quando a arte não tem foto."""
+    w, h = size
+    img = Image.new("RGBA", size, hex_rgb(theme.bg2, 255))
+    lin = Image.linear_gradient("L")
+    grad = ImageChops.add(lin.resize(size), lin.rotate(90).transpose(Image.FLIP_LEFT_RIGHT).resize(size), scale=2)
+    img.paste(Image.new("RGBA", size, hex_rgb(theme.accent, 255)), (0, 0), grad.point(lambda v: int(v * 0.6)))
+    deco = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(deco)
+    for cx, cy, r in [(0.92, 0.1, 0.3), (0.05, 0.95, 0.36)]:
+        d.ellipse((w * cx - w * r, h * cy - w * r, w * cx + w * r, h * cy + w * r), outline=hex_rgb(theme.text, 45),
+                  width=5)
+    img.alpha_composite(deco)
+    d = ImageDraw.Draw(img)
+    if word:
+        fnt = font("Poppins-Bold.ttf", 200)
+        while d.textlength(word, font=fnt) > w * 0.85 and fnt.size > 60:
+            fnt = font("Poppins-Bold.ttf", fnt.size - 10)
+        d.text((w / 2, h / 2), word, font=fnt, fill=hex_rgb(theme.text, 235), anchor="mm")
+    return img.convert("RGB")
+
+
 def cover(photo: Image.Image, size, anchor=(0.0, 0.0)):
+    if photo is None:
+        return brand_visual(size, THEMES["geral"])
     """Redimensiona para cobrir `size`, mantendo o canto indicado por `anchor` (0..1)."""
     tw, th = size
     scale = max(tw / photo.width, th / photo.height)
@@ -341,7 +365,9 @@ def render_story(photo, logo, spec, theme: Theme) -> bytes:
     canvas = background(STORY, theme)
     draw = ImageDraw.Draw(canvas)
     card = (60, 240, 1020, 860)
-    paste_card(canvas, cover(photo, (card[2] - card[0], card[3] - card[1])), card, 40, theme)
+    size = (card[2] - card[0], card[3] - card[1])
+    paste_card(canvas, cover(photo, size) if photo is not None else brand_visual(size, theme, spec.get("visual", "")),
+               card, 40, theme)
     corner_tabs(canvas, card, logo, None, theme)
     y = tag(draw, (60, 920), spec.get("tag") or theme.tag, theme)
     hfnt, hlines = fit_text(draw, spec["titulo"], "Poppins-Bold.ttf", 92, 66, 950, 3, spec.get("destaque", ""))
@@ -371,7 +397,9 @@ def render_feed(photo, logo, spec, theme: Theme, index=1, total=1) -> bytes:
     draw = ImageDraw.Draw(canvas)
     is_tip = index > 1
     card = (60, 60, 1020, 470 if is_tip else 600)
-    paste_card(canvas, cover(photo, (card[2] - card[0], card[3] - card[1])), card, 40, theme)
+    size = (card[2] - card[0], card[3] - card[1])
+    paste_card(canvas, cover(photo, size) if photo is not None else brand_visual(size, theme, spec.get("visual", "")),
+               card, 40, theme)
     corner_tabs(canvas, card, logo, f"{index:02d} / {total:02d}" if total > 1 else None, theme)
     y = card[3] + 48
     num = spec.get("numero", f"{index - 1:02d}")

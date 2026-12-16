@@ -14,6 +14,7 @@ class PublicationForm(forms.ModelForm):
     date = forms.DateField(label="Data", required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     time = forms.TimeField(label="Hora", required=False, widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"))
     media_ids = forms.CharField(required=False, widget=forms.HiddenInput)
+    cover_id = forms.CharField(required=False, widget=forms.HiddenInput)
 
     class Meta:
         model = Publication

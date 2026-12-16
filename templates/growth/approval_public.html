@@ -1,0 +1,33 @@
+{% extends "base_public.html" %}
+{% block title %}Aprovar publicação{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950">
+  <div class="mx-auto max-w-xl px-4 py-8">
+    <div class="mb-4 text-center"><div class="text-sm text-slate-500">{{ company.trade_name }}</div><h1 class="text-xl font-bold">Aprovação de publicação</h1></div>
+    <div class="card overflow-hidden">
+      <div class="p-3 text-sm font-semibold">{{ pub.title }} <span class="badge ml-1 bg-slate-100 dark:bg-slate-800">{{ pub.get_post_type_display }}</span></div>
+      <div class="flex snap-x snap-mandatory overflow-x-auto bg-slate-900">{% for m in media %}
+        {% if m.is_video %}<video src="{{ m.file.url }}" controls playsinline class="w-full shrink-0 snap-center"></video>
+        {% else %}<img src="{{ m.file.url }}" class="w-full shrink-0 snap-center object-contain" alt="{{ m.title }}">{% endif %}{% endfor %}</div>
+      {% if media|length > 1 %}<p class="p-2 text-center text-xs text-slate-500">Deslize para ver os {{ media|length }} itens</p>{% endif %}
+      {% if pub.full_caption %}<div class="whitespace-pre-line p-4 text-sm">{{ pub.full_caption }}</div>{% endif %}
+      {% if pub.scheduled_at %}<div class="border-t border-slate-100 p-3 text-sm text-slate-500 dark:border-slate-800">Data prevista: {{ pub.scheduled_at|date:"d/m/Y H:i" }}</div>{% endif %}
+    </div>
+    {% if done %}
+      <div class="card card-pad mt-4 text-center"><i data-lucide="circle-check" class="mx-auto h-10 w-10 text-emerald-500"></i><p class="mt-2 font-semibold">Resposta registrada. Obrigado!</p></div>
+    {% elif can_decide %}
+      <form method="post" class="card card-pad mt-4 space-y-3" x-data="{d:''}">{% csrf_token %}
+        <div><label class="mb-1.5 block">Seu nome</label><input name="name" maxlength="100" required></div>
+        <div><label class="mb-1.5 block">Comentário <span class="text-xs text-slate-500">(obrigatório para pedir alteração)</span></label><textarea name="comment" rows="3"></textarea></div>
+        <div class="grid gap-2 sm:grid-cols-3">
+          <button name="decision" value="APROVADO" class="btn-primary"><i data-lucide="check" class="h-4 w-4"></i> Aprovar</button>
+          <button name="decision" value="ALTERACAO" class="btn-secondary">Pedir alteração</button>
+          <button name="decision" value="REPROVADO" class="btn-ghost text-red-600">Reprovar</button>
+        </div>
+      </form>
+    {% else %}
+      <div class="card card-pad mt-4 text-center text-sm text-slate-500">{% if link.used_at %}Esta publicação já foi respondida por {{ link.reviewer_name }}.{% else %}Este link expirou ou a publicação não está mais aguardando aprovação.{% endif %}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
