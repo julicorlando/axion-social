@@ -44,3 +44,11 @@ def recent_insights_all():
     from .realtime import recent_insights
 
     return sum(recent_insights(acc) for acc in _connected())
+
+
+@shared_task
+def backfill_account_task(account_id, days=30):
+    from .services import backfill_account
+
+    acc = SocialAccount.objects.filter(pk=account_id).first()
+    return backfill_account(acc, days) if acc else 0

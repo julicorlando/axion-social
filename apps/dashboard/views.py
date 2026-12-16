@@ -48,6 +48,8 @@ def home(request):
         "distribution": list(pubs.values("post_type").annotate(n=Count("id")).order_by("-n")),
         "ai_used": ai_used, "ai_limit": company.plan.ai_monthly_credits if company.plan else None,
         "has_accounts": accounts.exists(),
+        "no_insights": [a for a in accounts.filter(status=SocialAccount.STATUS_CONNECTED)
+                        if not a.has_scope("instagram_business_manage_insights", "instagram_manage_insights")],
     }
     return render(request, "dashboard/home.html", ctx)
 

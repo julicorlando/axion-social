@@ -113,7 +113,9 @@ def sync_comments_for_media(account, client, media_id):
 
 def recent_insights(account, days=7):
     """Insights das mídias publicadas nos últimos `days` dias."""
-    if not account.is_usable or not _lock(f"insights:{account.pk}"):
+    from .services import has_insights
+
+    if not account.is_usable or not has_insights(account) or not _lock(f"insights:{account.pk}"):
         return 0
     try:
         client = GraphClient.for_account(account)

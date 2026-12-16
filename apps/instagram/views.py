@@ -73,6 +73,7 @@ def callback(request):
         return _callback_error(request, f"A Meta retornou um erro: {exc}")
     log_action("social.connected", request=request, company=company, obj=account,
                data={"username": account.username, "provider": account.provider})
+    _import_history([account])
     messages.success(request, f"Instagram @{account.username} conectado com sucesso.")
     return redirect("social_accounts:list")
 
@@ -92,6 +93,7 @@ def facebook_callback(request):
     for acc in accounts:
         log_action("social.connected", request=request, company=company, obj=acc,
                    data={"username": acc.username, "provider": acc.provider})
+    _import_history(accounts)
     messages.success(request, "Conectado: " + ", ".join(f"@{a.username}" for a in accounts))
     return redirect("social_accounts:list")
 
@@ -248,3 +250,15 @@ def deauthorize_callback(request):
 def deletion_status(request, code):
     req = get_object_or_404(DataDeletionRequest, confirmation_code=code)
     return render(request, "public/deletion_status.html", {"req": req})
+
+
+def _import_history(accounts):
+    """Importa as publicações existentes e o histórico de métricas em segundo plano."""
+    from apps.analytics.tasks import backfill_account_task, quick_sync_company
+
+    for acc in accounts:
+        try:
+            backfill_account_task.delay(acc.pk)
+            quick_sync_company.delay(acc.company_id)
+        except Exception:  # noqa: BLE001 — o agendador cobre depois
+            logger.warning("Fila indisponível para importar o histórico de @%s", acc.username)

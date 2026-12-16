@@ -22,8 +22,8 @@
   {% with g=summary.followers_growth %}{% include "components/stat.html" with label="Crescimento" icon="trending-up" value=g|metric tone="bg-emerald-50 text-verde dark:bg-emerald-500/15" hint="No período" %}{% endwith %}
   {% include "components/stat.html" with label="Alcance" icon="radar" value=summary.reach|metric tone="bg-blue-50 text-azul dark:bg-blue-500/15" %}
   {% include "components/stat.html" with label="Visualizações" icon="eye" value=summary.views|metric tone="bg-sky-50 text-sky-600 dark:bg-sky-500/15" %}
-  {% include "components/stat.html" with label="Curtidas" icon="heart" value=summary.likes|metric tone="bg-pink-50 text-pink-600 dark:bg-pink-500/15" %}
-  {% include "components/stat.html" with label="Comentários" icon="message-circle" value=summary.comments|metric %}
+  {% include "components/stat.html" with label="Curtidas" icon="heart" value=summary.likes|metric tone="bg-pink-50 text-pink-600 dark:bg-pink-500/15" hint=summary.from_posts|yesno:"Das publicações do período," %}
+  {% include "components/stat.html" with label="Comentários" icon="message-circle" value=summary.comments|metric hint=summary.from_posts|yesno:"Das publicações do período," %}
   {% include "components/stat.html" with label="Compartilhamentos" icon="send" value=summary.shares|metric tone="bg-blue-50 text-azul dark:bg-blue-500/15" %}
   {% include "components/stat.html" with label="Salvamentos" icon="bookmark" value=summary.saves|metric tone="bg-amber-50 text-amber-600 dark:bg-amber-500/15" %}
 </div>
@@ -35,7 +35,14 @@
   {% include "components/stat.html" with label="Com falha" icon="circle-x" value=counts.failed tone="bg-red-50 text-red-600 dark:bg-red-500/15" %}
 </div>
 
-{% if not summary.has_data and has_accounts %}
+{% if no_insights %}
+<div class="mt-4 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+  <i data-lucide="shield-alert" class="h-5 w-5 shrink-0"></i>
+  <div class="flex-1"><b>Alcance, visualizações, compartilhamentos e salvamentos precisam de permissão.</b>
+    {% for a in no_insights %}@{{ a.username }}{% if not forloop.last %}, {% endif %}{% endfor %} foi conectada sem a permissão de métricas (<code>instagram_manage_insights</code>). Reconecte a conta e aceite todas as permissões; o histórico dos últimos 30 dias é importado automaticamente. Curtidas e comentários abaixo vêm das próprias publicações.</div>
+  <a href="{% url 'social_accounts:list' %}" class="btn-primary btn-sm shrink-0">Reconectar</a>
+</div>
+{% elif not summary.has_data and has_accounts %}
 <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
   Ainda não há métricas sincronizadas para este período. Elas são coletadas automaticamente a cada 6 horas.
   <form method="post" action="{% url 'analytics:sync' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="font-semibold underline">Sincronizar agora</button></form>

@@ -49,7 +49,7 @@ def _fetch_metrics(client, path, metrics, **params):
     return values, unavailable
 
 
-def sync_account(account, day=None):
+def sync_account(account, day=None, with_media=True):
     if not account.is_usable:
         return None
     try:
@@ -58,8 +58,11 @@ def sync_account(account, day=None):
         day = day or (timezone.now().astimezone(dt_tz.utc).date() - timedelta(days=1))
         since = int(datetime.combine(day, time.min, tzinfo=dt_tz.utc).timestamp())
         until = since + 86400
-        values, unavailable = _fetch_metrics(client, f"{account.external_id}/insights", ACCOUNT_METRICS,
-                                             period="day", metric_type="total_value", since=since, until=until)
+        if has_insights(account):
+            values, unavailable = _fetch_metrics(client, f"{account.external_id}/insights", ACCOUNT_METRICS,
+                                                 period="day", metric_type="total_value", since=since, until=until)
+        else:
+            values, unavailable = {}, list(ACCOUNT_METRICS)
         snap, _ = AccountInsightSnapshot.objects.update_or_create(
             social_account=account, date=day,
             defaults={"company": account.company, "followers_count": account.followers_count,
@@ -73,7 +76,8 @@ def sync_account(account, day=None):
             defaults={"company": account.company, "followers_count": account.followers_count,
                       "follows_count": account.follows_count, "media_count": account.media_count},
         )
-        sync_media(account, client)
+        if with_media:
+            sync_media(account, client)
         return snap
     except MetaAPIError as exc:
         handle_api_error_on_account(account, exc)
@@ -83,27 +87,57 @@ def sync_account(account, day=None):
         return None
 
 
-def sync_media(account, client=None, limit=30):
+INSIGHT_SCOPES = ("instagram_business_manage_insights", "instagram_manage_insights")
+
+
+def has_insights(account):
+    return account.has_scope(*INSIGHT_SCOPES)
+
+
+def sync_media(account, client=None, limit=30, max_items=500, insights_days=30):
+    """Todas as publicações da conta (paginando), com métricas das mais recentes quando houver permissão."""
     client = client or GraphClient.for_account(account)
-    data = client.get(f"{account.external_id}/media",
-                      fields="id,caption,media_type,media_product_type,permalink,timestamp,thumbnail_url,media_url,"
-                             "like_count,comments_count", limit=limit)
-    for item in data.get("data", []):
-        values, _ = _fetch_metrics(client, f"{item['id']}/insights", MEDIA_METRICS)
-        pub = Publication.objects.filter(social_account=account, external_id=item["id"]).first()
+    fields = ("id,caption,media_type,media_product_type,permalink,timestamp,thumbnail_url,media_url,"
+              "like_count,comments_count")
+    data = client.get(f"{account.external_id}/media", fields=fields, limit=min(limit, 100))
+    items, after = list(data.get("data", [])), (data.get("paging") or {}).get("cursors", {}).get("after")
+    while after and (data.get("paging") or {}).get("next") and len(items) < max_items:
+        data = client.get(f"{account.external_id}/media", fields=fields, limit=100, after=after)
+        items.extend(data.get("data", []))
+        after = (data.get("paging") or {}).get("cursors", {}).get("after")
+    insights_ok = has_insights(account)
+    recent = timezone.now() - timedelta(days=insights_days)
+    for item in items:
         posted = parse_datetime((item.get("timestamp") or "").replace("+0000", "+00:00"))
-        MediaInsight.objects.update_or_create(
-            social_account=account, media_id=item["id"],
-            defaults={
-                "company": account.company, "publication": pub, "media_type": item.get("media_type", ""),
-                "media_product_type": item.get("media_product_type", ""), "caption": item.get("caption", "") or "",
-                "permalink": item.get("permalink", ""),
-                "thumbnail_url": item.get("thumbnail_url")
-                or (item.get("media_url") if item.get("media_type") == "IMAGE" else "") or "",
-                "posted_at": posted, "reach": values.get("reach"), "views": values.get("views"),
-                "likes": values.get("likes", item.get("like_count")),
-                "comments": values.get("comments", item.get("comments_count")),
-                "shares": values.get("shares"), "saves": values.get("saved"),
-                "total_interactions": values.get("total_interactions"), "synced_at": timezone.now(),
-            },
-        )
+        values = {}
+        if insights_ok and posted and posted >= recent:
+            values, _ = _fetch_metrics(client, f"{item['id']}/insights", MEDIA_METRICS)
+        pub = Publication.objects.filter(social_account=account, external_id=item["id"]).first()
+        defaults = {
+            "company": account.company, "publication": pub, "media_type": item.get("media_type", ""),
+            "media_product_type": item.get("media_product_type", ""), "caption": item.get("caption", "") or "",
+            "permalink": item.get("permalink", ""),
+            "thumbnail_url": item.get("thumbnail_url")
+            or (item.get("media_url") if item.get("media_type") == "IMAGE" else "") or "",
+            "posted_at": posted, "likes": values.get("likes", item.get("like_count")),
+            "comments": values.get("comments", item.get("comments_count")), "synced_at": timezone.now(),
+        }
+        for field, key in (("reach", "reach"), ("views", "views"), ("shares", "shares"), ("saves", "saved"),
+                           ("total_interactions", "total_interactions")):
+            if values.get(key) is not None:
+                defaults[field] = values[key]
+        MediaInsight.objects.update_or_create(social_account=account, media_id=item["id"], defaults=defaults)
+    return len(items)
+
+
+def backfill_account(account, days=30):
+    """Histórico diário de métricas da conta (até 30 dias), quando a permissão de insights existe."""
+    if not account.is_usable or not has_insights(account):
+        return 0
+    today = timezone.now().astimezone(dt_tz.utc).date()
+    n = 0
+    for i in range(days, 0, -1):
+        if sync_account(account, day=today - timedelta(days=i), with_media=False):
+            n += 1
+    sync_media(account)
+    return n

@@ -48,6 +48,19 @@ def account_summary(company, start, end, account=None):
                        profile_views=Sum("profile_views"), first_followers=Min("followers_count"),
                        last_followers=Max("followers_count"))
     agg["has_data"] = qs.exists()
+    # Sem permissão de insights a Meta não informa curtidas/comentários da conta; usamos os contadores
+    # públicos de cada publicação feita no período (dados reais, vindos da API).
+    if agg["likes"] is None or agg["comments"] is None:
+        mq = MediaInsight.objects.filter(company=company, posted_at__date__gte=start, posted_at__date__lte=end)
+        if account:
+            mq = mq.filter(social_account=account)
+        if mq.exists():
+            media_agg = mq.aggregate(likes=Sum("likes"), comments=Sum("comments"))
+            if agg["likes"] is None:
+                agg["likes"] = media_agg["likes"]
+            if agg["comments"] is None:
+                agg["comments"] = media_agg["comments"]
+            agg["from_posts"] = True
     if agg["first_followers"] is not None and agg["last_followers"] is not None:
         first = qs.exclude(followers_count=None).order_by("date").first()
         last = qs.exclude(followers_count=None).order_by("-date").first()
