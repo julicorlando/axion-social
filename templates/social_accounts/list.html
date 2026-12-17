@@ -5,6 +5,7 @@
   <div><h1 class="page-title">Redes sociais</h1><p class="muted">Conexões oficiais via APIs da Meta. Nunca pedimos sua senha do Instagram.</p></div>
   <div class="flex flex-wrap gap-2">
     {% if instagram_configured %}<a href="{% url 'instagram:connect' %}" class="btn-primary"><i data-lucide="instagram" class="h-4 w-4"></i> Conectar Instagram</a>{% endif %}
+    {% if page_login_configured %}<a href="{% url 'instagram:facebook_page_connect' %}" class="btn-secondary" title="Para contas que você administra: usa a Página do Facebook vinculada ao Instagram (inclui mensagens do Direct)"><i data-lucide="facebook" class="h-4 w-4"></i> Conectar via Página</a>{% endif %}
     {% if facebook_configured %}<a href="{% url 'instagram:facebook_connect' %}" class="btn-secondary"><i data-lucide="facebook" class="h-4 w-4"></i> Conectar via Facebook</a>{% endif %}
   </div>
 </div>

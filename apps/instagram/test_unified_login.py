@@ -17,7 +17,7 @@ class UnifiedLoginTests(TestCase):
         client.get.assert_called_with("me/assigned_instagram_accounts", fields="id,username", limit=100, after="a")
 
     def connect(self, replies):
-        info = {"scopes": ["instagram_basic", "instagram_content_publish"]}
+        info = {"type": "SYSTEM_USER", "scopes": ["instagram_basic", "instagram_content_publish"]}
         with patch.object(oauth, "_debug_token", return_value=info), patch.object(
             oauth, "GraphClient"
         ) as graph, patch.object(oauth, "SocialAccount") as account:

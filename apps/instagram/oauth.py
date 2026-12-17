@@ -196,9 +196,10 @@ def refresh_instagram_token(account):
 
 # Facebook Login (para recursos que exigem esse fluxo) -------------------------
 
-def facebook_authorize_url(state):
+def facebook_authorize_url(state, via_page=False):
     """Facebook Login para Empresas. Com FACEBOOK_LOGIN_CONFIG_ID usa a configuração
-    criada no painel da Meta (API do Instagram com login unificado)."""
+    criada no painel da Meta (API do Instagram com login unificado). Com ``via_page``
+    usa FACEBOOK_LOGIN_PAGE_CONFIG_ID (token de usuário; mensagens pela Página)."""
     if not settings.FACEBOOK_APP_ID:
         raise OAuthError("O Facebook Login não está configurado (FACEBOOK_APP_ID).")
     params = {
@@ -207,8 +208,11 @@ def facebook_authorize_url(state):
         "state": state,
         "response_type": "code",
     }
-    if settings.FACEBOOK_LOGIN_CONFIG_ID:
-        params.update(config_id=settings.FACEBOOK_LOGIN_CONFIG_ID, override_default_response_type="true")
+    config_id = settings.FACEBOOK_LOGIN_PAGE_CONFIG_ID if via_page else settings.FACEBOOK_LOGIN_CONFIG_ID
+    if via_page and not config_id:
+        raise OAuthError("A conexão via Página não está configurada (FACEBOOK_LOGIN_PAGE_CONFIG_ID).")
+    if config_id:
+        params.update(config_id=config_id, override_default_response_type="true")
     else:
         params["scope"] = ",".join(settings.FACEBOOK_SCOPES)
     return FB_DIALOG_URL.format(version=settings.META_GRAPH_API_VERSION) + "?" + urlencode(params)
@@ -278,7 +282,8 @@ def connect_facebook_accounts(company, user, token_data):
     candidates = {}  # ig_id -> page_id
     assigned = {}
     discovery_error = None
-    if settings.FACEBOOK_LOGIN_CONFIG_ID or info.get("type") == "SYSTEM_USER":
+    if info.get("type") == "SYSTEM_USER":
+        # Token de usuário (conexão via Página) segue pelas Páginas, para gravar page_id.
         try:
             assigned = _assigned_instagram_profiles(client)
             candidates.update(dict.fromkeys(assigned, ""))
