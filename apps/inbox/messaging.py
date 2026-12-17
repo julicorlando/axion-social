@@ -1,23 +1,20 @@
 """Mensagens diretas e automações pela API oficial de mensagens do Instagram.
 
 Conta via Login do Instagram: endpoints em ``graph.instagram.com/{ig-user-id}``.
-Conta via Login Unificado: endpoints em ``graph.facebook.com/{ig-user-id}``,
-usando o token de usuário de sistema da integração comercial.
-Conta via Login do Facebook legado: endpoints na Página vinculada com o token da Página.
+Conta via Login do Facebook (legado ou unificado): endpoints na Página vinculada
+(``graph.facebook.com/{page-id}``) com o token da Página.
 """
 import hashlib
 import logging
 from datetime import datetime
 from datetime import timezone as dt_tz
 
-from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.instagram.client import GraphClient, MetaAPIError, MetaTimeoutError
-from apps.instagram.oauth import _debug_token
 
 from .models import AutoReplyLog, AutoReplyRule, Conversation, DirectMessage
 
@@ -39,32 +36,17 @@ def _dt(value):
     return parse_datetime((value or "").replace("+0000", "+00:00")) if value else None
 
 
-def _is_unified_login(account):
-    """Identifica o token do login unificado, inclusive em conexões já existentes.
-
-    Não usa a validade do token como critério: a configuração pode criar tokens
-    de sistema com ou sem expiração. O cache é vinculado à credencial atual.
-    """
-    if not settings.FACEBOOK_LOGIN_CONFIG_ID:
-        return False
-    fingerprint = hashlib.sha256(account.access_token.encode("utf-8")).hexdigest()
-    key = f"axion:ig-token-kind:{account.pk}:{fingerprint}"
-    token_type = cache.get(key)
-    if token_type is None:
-        info = _debug_token(account.access_token)
-        token_type = info.get("type") or ""
-        if not token_type:
-            raise MessagingError("Não foi possível identificar o tipo de token Meta. Reconecte a conta.")
-        cache.set(key, token_type, 3000)
-    return token_type == "SYSTEM_USER"
-
-
 def _page_context(account):
-    """Retorna o cliente e o nó correto para mensagens, conforme o modo de login."""
+    """Retorna o cliente e o nó correto para mensagens, conforme o modo de login.
+
+    Instagram Login: ``graph.instagram.com/{ig-user-id}``.
+    Facebook Login (legado ou unificado/usuário do sistema): a Meta só expõe Directs
+    na Página vinculada, ``graph.facebook.com/{page-id}``, com o token da Página.
+    Consultar ``{ig-user-id}/conversations`` em graph.facebook.com retorna lista vazia.
+    """
     client = GraphClient.for_account(account)
-    if account.provider != account.PROVIDER_FACEBOOK_LOGIN or _is_unified_login(account):
+    if account.provider != account.PROVIDER_FACEBOOK_LOGIN:
         return client, account.external_id
-    # Facebook Login legado, com token da Página.
     fingerprint = hashlib.sha256(account.access_token.encode("utf-8")).hexdigest()
     key = f"axion:pagetoken:{account.pk}:{fingerprint}"
     cached = cache.get(key)
@@ -79,13 +61,31 @@ def _page_context(account):
                 account.save(update_fields=["page_id"])
                 break
     if not page_id:
-        raise MessagingError("A conta não está vinculada a uma Página do Facebook.")
+        raise MessagingError("A conta não está vinculada a uma Página do Facebook acessível. Vincule a Página ao "
+                             "Instagram e inclua-a (com a tarefa de mensagens) ao reconectar pelo Facebook Login.")
     if not cached:
         cached = client.get(page_id, fields="access_token").get("access_token")
         if not cached:
             raise MessagingError("Não foi possível obter o token da Página (verifique pages_show_list).")
     cache.set(key, cached, 3000)
-    return GraphClient(cached, "https://graph.facebook.com"), page_id
+    page_client = GraphClient(cached, "https://graph.facebook.com")
+    _ensure_page_subscription(account, page_client, page_id, fingerprint)
+    return page_client, page_id
+
+
+PAGE_WEBHOOK_FIELDS = "messages,messaging_postbacks,message_reactions,messaging_seen"
+
+
+def _ensure_page_subscription(account, page_client, page_id, fingerprint):
+    """Inscreve a Página no app: sem isso a Meta não entrega webhooks de Direct do Instagram."""
+    key = f"axion:pagesub:{account.pk}:{page_id}:{fingerprint}"
+    if cache.get(key):
+        return
+    try:
+        page_client.post(f"{page_id}/subscribed_apps", subscribed_fields=PAGE_WEBHOOK_FIELDS)
+        cache.set(key, True, 86400)
+    except (MetaAPIError, MetaTimeoutError) as exc:
+        logger.warning("Não foi possível inscrever a Página %s nos webhooks: %s", page_id, exc)
 
 
 def sync_conversations(account, limit=25, max_pages=20):
