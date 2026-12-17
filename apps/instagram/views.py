@@ -50,6 +50,16 @@ def connect_facebook(request):
         return redirect("social_accounts:list")
 
 
+@company_required("social.connect")
+def connect_facebook_page(request):
+    try:
+        state = oauth.create_state(request.user, request.company, "facebook")
+        return redirect(oauth.facebook_authorize_url(state, via_page=True))
+    except oauth.OAuthError as exc:
+        messages.error(request, str(exc))
+        return redirect("social_accounts:list")
+
+
 def _callback_error(request, msg):
     messages.error(request, msg)
     return redirect("social_accounts:list")

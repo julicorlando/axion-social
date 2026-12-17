@@ -234,6 +234,9 @@ FACEBOOK_APP_ID = env("FACEBOOK_APP_ID", default="")
 FACEBOOK_APP_SECRET = env("FACEBOOK_APP_SECRET", default="")
 # Identificação da configuração do "Login do Facebook para Empresas" (API do Instagram com login unificado)
 FACEBOOK_LOGIN_CONFIG_ID = env("FACEBOOK_LOGIN_CONFIG_ID", default="")
+# Configuração com token de usuário (Facebook Login clássico, via Página). Com acesso padrão,
+# atende contas que a própria empresa administra, inclusive mensagens do Direct.
+FACEBOOK_LOGIN_PAGE_CONFIG_ID = env("FACEBOOK_LOGIN_PAGE_CONFIG_ID", default="")
 FACEBOOK_SCOPES = env.list(
     "FACEBOOK_SCOPES",
     default=[

@@ -244,3 +244,36 @@ class UnifiedLoginTests(TestCase):
         self.assertEqual((acc.username, acc.provider, acc.access_token), ("applannerbr", "FACEBOOK_LOGIN", "SUAT"))
         self.assertIsNone(acc.token_expires_at)
         self.assertEqual(acc.graph_host, "https://graph.facebook.com")
+
+    @override_settings(FACEBOOK_LOGIN_PAGE_CONFIG_ID="cfgpage")
+    def test_url_via_pagina_usa_config_de_token_de_usuario(self):
+        url = oauth.facebook_authorize_url("abc", via_page=True)
+        self.assertIn("config_id=cfgpage", url)
+
+    def test_url_via_pagina_sem_config_falha(self):
+        with self.assertRaises(oauth.OAuthError):
+            oauth.facebook_authorize_url("abc", via_page=True)
+
+    def test_callback_com_token_de_usuario_grava_pagina(self):
+        self.client.post(reverse("accounts:login"), {"email": "u@e.com", "password": PASSWORD})
+        state = oauth.create_state(self.user, self.company, "facebook")
+
+        def fake(method, url, params=None, data=None, **kw):
+            if url.endswith("/oauth/access_token"):
+                return {"access_token": "USERTOKEN", "token_type": "bearer"}
+            if url.endswith("/debug_token"):
+                return {"data": {"type": "USER", "scopes": ["instagram_basic", "instagram_content_publish"],
+                                 "expires_at": 0}}
+            if url.endswith("/me/assigned_instagram_accounts"):
+                raise AssertionError("token de usuário não deve usar contas atribuídas")
+            if url.endswith("/me/accounts"):
+                return {"data": [{"id": "page1", "instagram_business_account": {"id": "1784"}}]}
+            if url.endswith("/1784"):
+                return {"id": "1784", "username": "applannerbr"}
+            return {}
+
+        with mock.patch("apps.instagram.oauth.request", fake), mock.patch("apps.instagram.client.request", fake):
+            r = self.client.get(reverse("instagram:facebook_callback"), {"code": "c2", "state": state})
+        self.assertEqual(r.status_code, 302)
+        acc = self.company.social_accounts.get()
+        self.assertEqual((acc.username, acc.page_id, acc.access_token), ("applannerbr", "page1", "USERTOKEN"))

@@ -11,6 +11,7 @@ A versão da Graph API é configurável em `META_GRAPH_API_VERSION` (padrão `v2
 Desde 2026 a Meta não oferece mais a “Configuração da API com login do Instagram” para apps novos. O Axion Social usa então a **API do Instagram com login unificado** (Login do Facebook para Empresas):
 - `FACEBOOK_APP_ID` = ID do app · `FACEBOOK_APP_SECRET` = chave secreta (Configurações do app › Básico)
 - `FACEBOOK_LOGIN_CONFIG_ID` = Identificação da configuração criada em Casos de uso › API do Instagram › Configuração da API com login unificado
+- `FACEBOOK_LOGIN_PAGE_CONFIG_ID` = Identificação da configuração "Instagram via Pagina" (token de acesso do usuário). Habilita o botão **Conectar via Página**, usado para contas que a própria empresa administra: mensagens do Direct funcionam com acesso padrão pela Página vinculada.
 - URL de redirecionamento: `https://social.applanner.com.br/integracoes/facebook/callback/`
 - O token gerado é de usuário do sistema e não expira.
 

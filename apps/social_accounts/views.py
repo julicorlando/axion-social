@@ -15,5 +15,6 @@ def account_list(request):
         "instagram_configured": bool((settings.INSTAGRAM_APP_ID and settings.INSTAGRAM_APP_SECRET)
                                      or (settings.FACEBOOK_APP_ID and settings.FACEBOOK_APP_SECRET)),
         "facebook_configured": bool(settings.INSTAGRAM_APP_ID and settings.FACEBOOK_APP_ID and settings.FACEBOOK_APP_SECRET),
+        "page_login_configured": bool(settings.FACEBOOK_APP_ID and settings.FACEBOOK_LOGIN_PAGE_CONFIG_ID),
         "ig_redirect": instagram_redirect_uri(), "fb_redirect": facebook_redirect_uri(),
     })
