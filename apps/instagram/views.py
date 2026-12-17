@@ -222,11 +222,12 @@ def _erase_external_user(external_user_id):
     accounts = list(accounts.distinct())
     for acc in accounts:
         from apps.analytics.models import AccountInsightSnapshot, MediaInsight
-        from apps.inbox.models import InstagramComment
+        from apps.inbox.models import Conversation, InstagramComment
 
         AccountInsightSnapshot.objects.filter(social_account=acc).delete()
         MediaInsight.objects.filter(social_account=acc).delete()
         InstagramComment.objects.filter(social_account=acc).delete()
+        Conversation.objects.filter(social_account=acc).delete()  # mensagens do Direct (cascata)
         WebhookEvent.objects.filter(social_account=acc).delete()
         acc.mark_disconnected("Dados excluídos a pedido do usuário via Meta")
         acc.profile_picture_url = ""
