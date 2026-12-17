@@ -170,7 +170,10 @@ def _subscribe_webhooks(account):
     if account.provider != SocialAccount.PROVIDER_INSTAGRAM_LOGIN:
         return
     try:
-        GraphClient.for_account(account).post("me/subscribed_apps", subscribed_fields="comments,mentions")
+        fields = "comments,mentions"
+        if account.has_scope("instagram_business_manage_messages", "instagram_manage_messages"):
+            fields += ",messages"
+        GraphClient.for_account(account).post("me/subscribed_apps", subscribed_fields=fields)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Não foi possível inscrever webhooks para %s: %s", account, exc)
 

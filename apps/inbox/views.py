@@ -88,15 +88,15 @@ def hide(request, pk):
 
 @company_required("inbox.view")
 def direct_messages(request, pk=None):
-    accounts = SocialAccount.objects.filter(company=request.company)
-    allowed = [a for a in accounts if messaging.can_message(a)]
+    accounts = SocialAccount.objects.filter(company=request.company, status=SocialAccount.STATUS_CONNECTED)
+    allowed = [a for a in accounts if a.is_usable and messaging.can_message(a)]
     convs = Conversation.objects.filter(company=request.company).select_related("social_account")
     if q := request.GET.get("q", "").strip():
         convs = convs.filter(participant_username__icontains=q)
     current = get_object_or_404(Conversation, pk=pk, company=request.company) if pk else convs.first()
-    if current and current.unread:
+    if pk and current and current.unread:
+        Conversation.objects.filter(pk=current.pk).update(unread=0)
         current.unread = 0
-        current.save(update_fields=["unread"])
     return render(request, "inbox/messages.html", {
         "accounts": accounts, "allowed": allowed, "conversations": convs[:100], "current": current,
         "thread": current.messages.all() if current else [],
@@ -122,14 +122,24 @@ def message_reply(request, pk):
 @require_POST
 def messages_sync(request):
     n = 0
+    attempted = False
     for acc in SocialAccount.objects.filter(company=request.company, status=SocialAccount.STATUS_CONNECTED):
         if not messaging.can_message(acc):
+            messages.warning(request, f"@{acc.username}: permissão de mensagens não concedida.")
             continue
+        attempted = True
         try:
-            n += messaging.sync_conversations(acc)
+            found = messaging.sync_conversations(acc)
+            n += found
+            if not found:
+                messages.warning(request, f"@{acc.username}: a Meta não disponibilizou nenhuma conversa. "
+                                 "Verifique a autorização de mensagens e o acesso de ferramentas conectadas no Instagram.")
         except (messaging.MessagingError, MetaAPIError, MetaTimeoutError) as exc:
             messages.error(request, f"@{acc.username}: {exc}")
-    messages.success(request, f"{n} conversa(s) sincronizada(s).")
+    if n:
+        messages.success(request, f"{n} conversa(s) sincronizada(s).")
+    elif not attempted:
+        messages.warning(request, "Nenhuma conta conectada com permissão de mensagens.")
     return redirect("inbox:messages")
 
 

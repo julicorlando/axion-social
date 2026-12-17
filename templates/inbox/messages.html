@@ -22,7 +22,7 @@
         <div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><span class="truncate font-semibold">@{{ c.participant_username|default:c.participant_id }}</span><span class="shrink-0 text-xs text-slate-400">{{ c.last_message_at|date:"d/m H:i" }}</span></div>
           <div class="flex items-center gap-2"><p class="truncate text-sm text-slate-500">{{ c.snippet }}</p>{% if c.unread %}<span class="badge bg-axion text-white">{{ c.unread }}</span>{% endif %}</div></div>
       </a>
-      {% empty %}<div class="p-6">{% include "components/empty.html" with icon="mail" title="Nenhuma conversa ainda" text="Clique em Sincronizar ou aguarde novas mensagens." %}</div>{% endfor %}
+      {% empty %}<div class="p-6">{% include "components/empty.html" with icon="mail" title="Nenhuma conversa ainda" text="Clique em Sincronizar para consultar a Meta. A disponibilidade do histórico depende das permissões e dos limites da API." %}</div>{% endfor %}
     </div>
   </aside>
   <section class="card flex min-h-[60vh] flex-col">

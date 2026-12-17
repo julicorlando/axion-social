@@ -88,10 +88,24 @@ def process_pending_webhooks():
 
                 msg = value.get("message") or {}
                 sender = (value.get("sender") or {}).get("id")
-                if msg and not msg.get("is_echo") and sender and sender != ev.social_account.external_id:
-                    handle_incoming_message(ev.social_account, sender, msg.get("text", ""), msg.get("mid", ""),
-                                            value.get("timestamp"))
-                ev.status = "PROCESSADO"
+                recipient = (value.get("recipient") or {}).get("id")
+                own = {ev.social_account.external_id, ev.social_account.app_scoped_id,
+                       ev.social_account.page_id} - {""}
+                echo = bool(msg.get("is_echo")) or sender in own
+                contact = recipient if echo else sender
+                if msg.get("mid") and contact and contact not in own:
+                    attachments = [{"file_url": (item.get("payload") or {}).get("url")}
+                                   for item in msg.get("attachments", [])]
+                    kwargs = {}
+                    if attachments:
+                        kwargs["attachments"] = attachments
+                    if echo:
+                        kwargs["echo"] = True
+                    handle_incoming_message(ev.social_account, contact, msg.get("text", ""), msg["mid"],
+                                            value.get("timestamp"), **kwargs)
+                    ev.status = "PROCESSADO"
+                else:
+                    ev.status = "IGNORADO"
             else:
                 ev.status = "IGNORADO"
         except Exception as exc:  # noqa: BLE001
@@ -101,3 +115,24 @@ def process_pending_webhooks():
         ev.save(update_fields=["status", "error", "processed_at", "payload"])
         count += 1
     return count
+
+
+@shared_task
+def sync_recent_directs():
+    """Reconcilia a primeira página da caixa de entrada além dos webhooks."""
+    from django.core.cache import cache
+    from apps.inbox.messaging import can_message, sync_conversations, MessagingError
+
+    done = 0
+    for acc in SocialAccount.objects.filter(status=SocialAccount.STATUS_CONNECTED).select_related("company"):
+        if not acc.is_usable or not acc.company.is_operational or not can_message(acc):
+            continue
+        key = f"axion:recent-directs:{acc.pk}"
+        if not cache.add(key, True, 170):
+            continue
+        try:
+            done += sync_conversations(acc, max_pages=1)
+        except (MetaAPIError, MetaTimeoutError, MessagingError) as exc:
+            logger.warning("Sincronização de Direct indisponível para conta %s: %s (código %s)",
+                           acc.pk, type(exc).__name__, getattr(exc, "code", None))
+    return done

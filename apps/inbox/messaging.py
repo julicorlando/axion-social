@@ -88,40 +88,70 @@ def _page_context(account):
     return GraphClient(cached, "https://graph.facebook.com"), page_id
 
 
-def sync_conversations(account, limit=25):
-    """Importa as conversas recentes e suas últimas mensagens."""
+def sync_conversations(account, limit=25, max_pages=20):
+    """Importa conversas acessíveis pela Meta, sem disparar automações de histórico."""
     if not can_message(account):
-        return 0
+        raise MessagingError("Permissão de mensagens não concedida.")
+    if not account.is_usable or not account.company.is_operational:
+        raise MessagingError("Conta indisponível ou desconectada.")
+    if account.token_expires_at and account.token_expires_at <= timezone.now():
+        raise MessagingError("Token expirado. Reconecte a conta.")
+    # Não importe o mesmo inbox privado para empresas distintas.
+    if account.__class__.objects.filter(network=account.network, external_id=account.external_id,
+                                         status=account.STATUS_CONNECTED).exclude(pk=account.pk).exists():
+        raise MessagingError("Conta vinculada a mais de uma empresa. Resolva a conexão duplicada.")
     client, node = _page_context(account)
-    data = client.get(f"{node}/conversations", platform="instagram", limit=limit,
-                      fields="id,updated_time,participants,messages.limit(20){id,message,from,created_time,"
-                             "attachments}")
+    params = {"platform": "instagram", "limit": limit,
+              "fields": "id,updated_time,participants,messages.limit(20){id,message,from,created_time,attachments}"}
+    own = {account.external_id, account.app_scoped_id, account.page_id, node} - {""}
+    seen = set()
+    cursors = set()
     n = 0
-    for conv in data.get("data", []):
-        other = next((p for p in (conv.get("participants") or {}).get("data", [])
-                      if p.get("id") != account.external_id), None)
-        if not other:
-            continue
-        c, _ = Conversation.objects.get_or_create(
-            social_account=account, participant_id=other["id"],
-            defaults={"company": account.company, "participant_username": other.get("username", "")})
-        c.thread_id = conv.get("id", "")
-        c.participant_username = other.get("username", c.participant_username)
-        for m in reversed((conv.get("messages") or {}).get("data", [])):
-            _store_message(c, account, m)
-        c.save()
-        n += 1
+    for _ in range(max_pages):
+        data = client.get(f"{node}/conversations", **params)
+        for conv in data.get("data", []):
+            thread_id = conv.get("id")
+            if not thread_id or thread_id in seen:
+                continue
+            seen.add(thread_id)
+            participants = (conv.get("participants") or {}).get("data", [])
+            others = [p for p in participants if p.get("id") and p["id"] not in own]
+            if len(others) != 1:
+                continue
+            other = others[0]
+            with transaction.atomic():
+                c, _ = Conversation.objects.get_or_create(
+                    social_account=account, participant_id=other["id"],
+                    defaults={"company": account.company, "participant_username": other.get("username", "")})
+                c = Conversation.objects.select_for_update().get(pk=c.pk)
+                c.thread_id = thread_id
+                c.participant_username = other.get("username") or c.participant_username
+                for m in reversed((conv.get("messages") or {}).get("data", [])):
+                    _store_message(c, account, m, from_me=(m.get("from") or {}).get("id") in own)
+                c.save()
+            n += 1
+        paging = data.get("paging") or {}
+        after = (paging.get("cursors") or {}).get("after")
+        if not paging.get("next") or not after or after in cursors:
+            break
+        cursors.add(after)
+        params["after"] = after
     return n
 
 
-def _store_message(conv, account, m, automated=False):
-    from_me = (m.get("from") or {}).get("id") == account.external_id
+def _store_message(conv, account, m, automated=False, from_me=None):
+    if not m.get("id"):
+        return False
+    if from_me is None:
+        from_me = (m.get("from") or {}).get("id") == account.external_id
     sent = _dt(m.get("created_time")) or timezone.now()
     att = ""
     for a in (m.get("attachments") or {}).get("data", []):
-        att = (a.get("image_data") or {}).get("url") or (a.get("video_data") or {}).get("url") or att
+        att = (a.get("image_data") or {}).get("url") or (a.get("video_data") or {}).get("url") or (a.get("file_url") or "") or att
+    if not att.startswith(("https://", "http://")) or len(att) > 1000:
+        att = ""
     _, created = DirectMessage.objects.get_or_create(
-        conversation=conv, message_id=m.get("id", ""),
+        conversation=conv, message_id=m["id"],
         defaults={"from_me": from_me, "text": m.get("message", "") or "", "attachment_url": att or "",
                   "sent_at": sent, "automated": automated})
     if created:
@@ -157,15 +187,22 @@ def reply_in_conversation(conv, text, user=None, automated=False):
 
 # ------------------------------------------------------------------ automações
 
-def handle_incoming_message(account, sender_id, text, mid, ts=None, username=""):
-    """Chamado pelo webhook de mensagens: registra e aplica regras de resposta automática."""
-    conv, _ = Conversation.objects.get_or_create(
-        social_account=account, participant_id=sender_id,
-        defaults={"company": account.company, "participant_username": username})
-    created = _store_message(conv, account, {"id": mid, "message": text, "from": {"id": sender_id},
-                                             "created_time": ts})
-    conv.save()
-    if not created:
+def handle_incoming_message(account, sender_id, text, mid, ts=None, username="", attachments=None, echo=False):
+    """Registra Direct de entrada ou eco de saída, sem responder aos ecos."""
+    if not mid or not sender_id:
+        return None
+    with transaction.atomic():
+        conv, _ = Conversation.objects.get_or_create(
+            social_account=account, participant_id=sender_id,
+            defaults={"company": account.company, "participant_username": username})
+        conv = Conversation.objects.select_for_update().get(pk=conv.pk)
+        if username:
+            conv.participant_username = username
+        created = _store_message(conv, account, {"id": mid, "message": text,
+                                                 "created_time": ts, "attachments": {"data": attachments or []}},
+                                 from_me=echo)
+        conv.save()
+    if not created or echo:
         return None
     for rule in AutoReplyRule.objects.filter(company=account.company, active=True, trigger=AutoReplyRule.TRIGGER_DM):
         if rule.matches(text):
