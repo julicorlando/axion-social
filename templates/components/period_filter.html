@@ -5,7 +5,7 @@
     <div><label class="mb-1 block text-xs">De</label><input type="date" name="inicio" value="{{ start|date:'Y-m-d' }}" class="!py-2"></div>
     <div><label class="mb-1 block text-xs">Até</label><input type="date" name="fim" value="{{ end|date:'Y-m-d' }}" class="!py-2"></div></div></template>
   {% if accounts %}<div><label class="mb-1 block text-xs">Rede social</label>
-    <select name="conta" class="!py-2"><option value="">Todas</option>{% for a in accounts %}<option value="{{ a.pk }}" {% if account and account.pk == a.pk %}selected{% endif %}>@{{ a.username }}</option>{% endfor %}</select></div>{% endif %}
+    <select name="conta" class="!py-2">{% if not dashboard_profile_only %}<option value="">Todas</option>{% endif %}{% for a in accounts %}<option value="{{ a.pk }}" {% if account and account.pk == a.pk %}selected{% endif %}>@{{ a.username }}</option>{% endfor %}</select></div>{% endif %}
   {% if campaigns %}<div><label class="mb-1 block text-xs">Campanha</label>
     <select name="campanha" class="!py-2"><option value="">Todas</option>{% for c in campaigns %}<option value="{{ c.pk }}" {% if request.GET.campanha == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>{% endif %}
   <button class="btn-secondary !py-2"><i data-lucide="filter" class="h-4 w-4"></i> Aplicar</button>
