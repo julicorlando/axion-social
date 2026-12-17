@@ -44,7 +44,6 @@ class PublicationMediaPermissionTests(TestCase):
         self.assertIn("private", response["Cache-Control"])
         self.assertIn("no-store", response["Cache-Control"])
         self.assertEqual(b"".join(response.streaming_content), expected)
-        response.close()
 
     def test_aprovador_visualiza_todas_as_variantes_da_publicacao(self):
         self.client.force_login(self.approver)
@@ -96,4 +95,3 @@ class PublicationMediaPermissionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "video/mp4")
         self.assertEqual(b"".join(response.streaming_content), b"video")
-        response.close()
