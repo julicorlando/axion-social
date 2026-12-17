@@ -263,6 +263,28 @@ def _assigned_instagram_profiles(client):
         params["after"] = after
 
 
+PAGE_SCOPES = ("pages_show_list", "pages_messaging", "pages_read_engagement", "pages_manage_metadata")
+
+
+def pages_from_granular_scopes(client, info):
+    """Mapeia {ig_id: page_id} pelas Páginas listadas nos escopos granulares do token."""
+    page_ids = []
+    for gs in info.get("granular_scopes") or []:
+        if gs.get("scope") in PAGE_SCOPES:
+            page_ids += [str(t) for t in gs.get("target_ids") or [] if str(t) not in page_ids]
+    found = {}
+    for pid in page_ids:
+        try:
+            page = client.get(pid, fields="id,instagram_business_account{id}")
+        except MetaAPIError as exc:
+            logger.info("Página %s indisponível (código %s)", pid, exc.code)
+            continue
+        ig = (page.get("instagram_business_account") or {}).get("id")
+        if ig:
+            found[str(ig)] = str(page.get("id") or pid)
+    return found
+
+
 @transaction.atomic
 def connect_facebook_accounts(company, user, token_data):
     """Descobre as contas profissionais do Instagram autorizadas no login.
@@ -304,6 +326,11 @@ def connect_facebook_accounts(company, user, token_data):
                 candidates[str(ig["id"])] = page["id"]
     except MetaAPIError as exc:
         logger.info("Consulta de páginas indisponível (código %s)", exc.code)
+    if not assigned:
+        # Páginas concedidas via portfólio empresarial não aparecem em me/accounts.
+        for ig_id, page_id in pages_from_granular_scopes(client, info).items():
+            if not candidates.get(ig_id):
+                candidates[ig_id] = page_id
 
     connected = []
     now = timezone.now()

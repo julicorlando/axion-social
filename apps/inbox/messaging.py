@@ -83,6 +83,14 @@ def _page_context(account):
                 account.save(update_fields=["page_id"])
                 break
     if not page_id:
+        # Página concedida via portfólio: não aparece em me/accounts.
+        from apps.instagram.oauth import pages_from_granular_scopes
+
+        page_id = pages_from_granular_scopes(client, _debug_token(account.access_token)).get(account.external_id, "")
+        if page_id:
+            account.page_id = page_id
+            account.save(update_fields=["page_id"])
+    if not page_id:
         raise MessagingError("A conta não está vinculada a uma Página do Facebook.")
     if not cached:
         cached = client.get(page_id, fields="access_token").get("access_token")
