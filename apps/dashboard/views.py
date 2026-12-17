@@ -19,7 +19,7 @@ def home(request):
     account = accounts.filter(pk=acc_id).first() if acc_id and acc_id.isdigit() else None
     if account is None:
         account = accounts.filter(pk=request.session.get(f"dashboard_account_{company.pk}")).first() or accounts.first()
-    if account:
+    if account and request.session.get(f"dashboard_account_{company.pk}") != account.pk:
         request.session[f"dashboard_account_{company.pk}"] = account.pk
     camp_id = request.GET.get("campanha")
     pubs = Publication.objects.filter(company=company)
@@ -40,7 +40,7 @@ def home(request):
     ai_used = AIUsage.objects.filter(company=company, created_at__gte=month_start, success=True).count()
     ctx = {
         "period_key": key, "periods": selectors.PERIODS, "start": start, "end": end, "accounts": accounts,
-        "account": account, "campaigns": campaigns,
+        "account": account, "campaigns": campaigns, "dashboard_profile_only": True,
         "counts": counts, "followers": followers,
         "summary": selectors.account_summary(company, start, end, account),
         "series": selectors.daily_series(company, start, end, account),
