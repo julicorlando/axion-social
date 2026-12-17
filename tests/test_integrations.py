@@ -113,6 +113,10 @@ class WebhookAndDeletionTests(TestCase):
         self.assertEqual((c.company, c.username, c.text), (self.company, "cliente", "Amei!"))
 
     def test_callback_exclusao_de_dados(self):
+        from apps.inbox.models import Conversation, DirectMessage
+
+        conv = Conversation.objects.create(company=self.company, social_account=self.account, participant_id="99")
+        DirectMessage.objects.create(conversation=conv, message_id="m1", text="oi")
         r = self.client.post(reverse("meta_data_deletion"), {"signed_request": _signed_request({"user_id": "1784"})})
         self.assertEqual(r.status_code, 200)
         data = r.json()
@@ -120,6 +124,8 @@ class WebhookAndDeletionTests(TestCase):
         self.assertTrue(data["url"].startswith("https://social.exemplo.com/exclusao-de-dados/status/"))
         self.account.refresh_from_db()
         self.assertEqual(self.account.access_token, "")
+        self.assertFalse(Conversation.objects.exists())
+        self.assertFalse(DirectMessage.objects.exists())
         r = self.client.post(reverse("meta_data_deletion"), {"signed_request": _signed_request({"user_id": "1"}, "x")})
         self.assertEqual(r.status_code, 400)
 
