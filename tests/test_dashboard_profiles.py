@@ -27,12 +27,12 @@ class DashboardProfileTests(TestCase):
         now = timezone.now()
         for account, reach in ((self.a, 10), (self.b, 20), (self.foreign, 90)):
             AccountInsightSnapshot.objects.create(
-                company=account.company, social_account=account, date=now.date(),
+                company=account.company, social_account=account, date=(now - timedelta(days=1)).date(),
                 followers_count=account.followers_count, reach=reach, total_interactions=reach,
             )
             MediaInsight.objects.create(
                 company=account.company, social_account=account, media_id=account.external_id,
-                caption=account.username, posted_at=now - timedelta(hours=1), likes=reach,
+                caption=account.username, posted_at=now - timedelta(days=1), likes=reach,
             )
             campaign = Campaign.objects.create(company=account.company, name=account.username, status="ATIVA")
             make_publication(

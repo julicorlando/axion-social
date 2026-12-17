@@ -16,7 +16,8 @@ def home(request):
     key, start, end = selectors.resolve_period(request, company.timezone)
     acc_id = request.GET.get("conta")
     accounts = SocialAccount.objects.filter(company=company)
-    account = accounts.filter(pk=acc_id).first() if acc_id and acc_id.isascii() and acc_id.isdigit() and len(acc_id) <= 18 else None
+    valid_id = acc_id and acc_id.isascii() and acc_id.isdigit() and len(acc_id) <= 18
+    account = accounts.filter(pk=acc_id).first() if valid_id else None
     if account is None:
         account = accounts.filter(pk=request.session.get(f"dashboard_account_{company.pk}")).first() or accounts.first()
     # A atualização periódica não deve alterar a seleção de outra aba.
