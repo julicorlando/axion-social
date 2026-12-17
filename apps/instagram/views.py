@@ -136,6 +136,27 @@ def _valid_signature(request):
     return False
 
 
+def _webhook_account(entry_id):
+    """Nunca entregue eventos a uma empresa desconectada ou ambígua."""
+    if not entry_id:
+        return None
+    candidates = SocialAccount.objects.filter(
+        external_id=entry_id, network=SocialAccount.NETWORK_INSTAGRAM,
+        status=SocialAccount.STATUS_CONNECTED,
+    ).select_related("company")
+    now = timezone.now()
+    eligible = [
+        acc for acc in candidates
+        if acc.is_usable and acc.company.is_operational
+        and (not acc.token_expires_at or acc.token_expires_at > now)
+    ]
+    if len(eligible) != 1:
+        if len(eligible) > 1:
+            logger.warning("Webhook ignorado: mais de uma empresa vinculada a uma conta ativa.")
+        return None
+    return eligible[0]
+
+
 @csrf_exempt
 @require_http_methods(["GET", "POST"])
 def webhook(request):
@@ -156,14 +177,15 @@ def webhook(request):
     stored = 0
     for entry in payload.get("entry", []):
         entry_id = str(entry.get("id", ""))
-        account = SocialAccount.objects.filter(external_id=entry_id).select_related("company").first()
+        account = _webhook_account(entry_id)
         changes = entry.get("changes") or [{"field": "messaging", "value": m} for m in entry.get("messaging", [])]
         for change in changes:
             body = {"entry_id": entry_id, "time": entry.get("time"), "change": change}
             key = sha256(json.dumps(body, sort_keys=True))
             _, created = WebhookEvent.objects.get_or_create(dedup_key=key, defaults={
                 "object_type": obj, "field": change.get("field", ""), "entry_id": entry_id,
-                "company": account.company if account else None, "social_account": account, "payload": body,
+                "company": account.company if account else None, "social_account": account,
+                "payload": body if account else {"entry_id": entry_id, "field": change.get("field", "")},
                 "status": "PENDENTE" if account else "IGNORADO",
             })
             stored += int(created)
