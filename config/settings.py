@@ -318,6 +318,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.growth.tasks.send_monthly_reports",
         "schedule": crontab(minute=12, hour=8, day_of_month=1),
     },
+    "reconciliar-mensagens-recentes": {
+        "task": "apps.instagram.tasks.sync_recent_directs",
+        "schedule": 180.0,
+        "options": {"expires": 170},
+    },
     "processar-webhooks-pendentes": {
         "task": "apps.instagram.tasks.process_pending_webhooks",
         "schedule": 120.0,
