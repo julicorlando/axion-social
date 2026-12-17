@@ -152,15 +152,21 @@ def folder_create(request):
     return redirect("media_library:list")
 
 
-@company_required("media.view")
-@cache_control(private=True, max_age=3600)
+@company_required()
+@cache_control(private=True, no_store=True)
 def serve_file(request, uuid, variant):
-    """Entrega arquivos apenas para membros da empresa dona da mídia."""
+    """Entrega mídias da empresa ou prévias de publicações que o usuário pode ver."""
     from apps.companies.roles import user_can
+    from apps.publications.selectors import visible_publications
 
     asset = get_object_or_404(MediaAsset, uuid=uuid, company=request.company)
-    if not (user_can(request, "media.view") or user_can(request, "publication.view")):
-        raise Http404
+    if not user_can(request, "media.view"):
+        # Aprovadores e clientes podem revisar a mídia de uma publicação visível,
+        # mas não podem acessar outros arquivos da biblioteca pelo UUID.
+        if not user_can(request, "publication.view") or not visible_publications(request).filter(
+            Q(media_items__asset=asset) | Q(cover_asset=asset)
+        ).exists():
+            raise Http404
     field = {"original": asset.file, "thumb": asset.thumbnail or asset.file,
              "publish": asset.publish_file or asset.file}.get(variant)
     if not field:
