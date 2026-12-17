@@ -100,4 +100,8 @@ def live_badge(context):
     from apps.analytics.realtime import last_sync
 
     company = getattr(context.get("request"), "company", None)
+    if context.get("dashboard_profile_only"):
+        account = context.get("account")
+        return {"last": last_sync(company, account) if company and account else None,
+                "profile_only": True}
     return {"last": last_sync(company) if company else None}
