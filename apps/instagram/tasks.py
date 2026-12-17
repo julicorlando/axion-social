@@ -121,7 +121,8 @@ def process_pending_webhooks():
 def sync_recent_directs():
     """Reconcilia a primeira página da caixa de entrada além dos webhooks."""
     from django.core.cache import cache
-    from apps.inbox.messaging import can_message, sync_conversations, MessagingError
+
+    from apps.inbox.messaging import MessagingError, can_message, sync_conversations
 
     done = 0
     for acc in SocialAccount.objects.filter(status=SocialAccount.STATUS_CONNECTED).select_related("company"):

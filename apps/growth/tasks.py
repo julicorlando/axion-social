@@ -81,6 +81,7 @@ def wake_audits():
 @shared_task
 def recover_profile_audits():
     from django.utils import timezone
+
     from .models import AuditSlot, ProfileAudit
     if AuditSlot.objects.filter(expires__gt=timezone.now()).exists():
         return
@@ -108,9 +109,11 @@ def profile_audit_task(audit_id=None):
     # Mensagens antigas também apenas acordam a fila. A ordem vem do banco.
     from datetime import timedelta
     from uuid import uuid4
+
     from django.db import transaction
     from django.utils import timezone
-    from .audit import run_audit, AuditStopped
+
+    from .audit import AuditStopped, run_audit
     from .models import AuditSlot, ProfileAudit
 
     token = uuid4().hex
