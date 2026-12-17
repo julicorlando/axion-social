@@ -86,7 +86,9 @@ def quick_sync(account, media_limit=25):
                 summary["conversas"] = sync_conversations(account, limit=10)
         except Exception as exc:  # noqa: BLE001 — mensagens não podem travar o restante da sincronização
             logger.info("Sincronização de mensagens indisponível para %s: %s", account, exc)
-        cache.set(f"axion:last-sync:{account.company_id}", timezone.now(), None)
+        synced_at = timezone.now()
+        cache.set(f"axion:last-sync:{account.company_id}", synced_at, None)
+        cache.set(f"axion:last-sync-account:{account.company_id}:{account.pk}", synced_at, None)
         return summary
     except MetaAPIError as exc:
         handle_api_error_on_account(account, exc)
@@ -152,5 +154,9 @@ def recent_insights(account, days=7):
         _unlock(f"insights:{account.pk}")
 
 
-def last_sync(company):
+def last_sync(company, account=None):
+    if account is not None:
+        if account.company_id != company.pk:
+            return None
+        return cache.get(f"axion:last-sync-account:{company.pk}:{account.pk}")
     return cache.get(f"axion:last-sync:{company.pk}")

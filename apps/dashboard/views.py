@@ -16,16 +16,23 @@ def home(request):
     key, start, end = selectors.resolve_period(request, company.timezone)
     acc_id = request.GET.get("conta")
     accounts = SocialAccount.objects.filter(company=company)
-    account = accounts.filter(pk=acc_id).first() if acc_id and acc_id.isdigit() else None
+    account = accounts.filter(pk=acc_id).first() if acc_id and acc_id.isascii() and acc_id.isdigit() and len(acc_id) <= 18 else None
     if account is None:
         account = accounts.filter(pk=request.session.get(f"dashboard_account_{company.pk}")).first() or accounts.first()
-    if account and request.session.get(f"dashboard_account_{company.pk}") != account.pk:
-        request.session[f"dashboard_account_{company.pk}"] = account.pk
+    # A atualização periódica não deve alterar a seleção de outra aba.
+    if account and not request.headers.get("HX-Request"):
+        session_key = f"dashboard_account_{company.pk}"
+        if request.session.get(session_key) != account.pk:
+            request.session[session_key] = account.pk
+    query = request.GET.copy()
+    if account:
+        query["conta"] = str(account.pk)
+    refresh_url = f"{request.path}?{query.urlencode()}"
     camp_id = request.GET.get("campanha")
     pubs = Publication.objects.filter(company=company)
     pubs = pubs.filter(social_account=account) if account else pubs.none()
     campaigns = Campaign.objects.filter(company=company, pk__in=pubs.values("campaign_id"))
-    if camp_id and camp_id.isdigit() and campaigns.filter(pk=camp_id).exists():
+    if camp_id and camp_id.isascii() and camp_id.isdigit() and len(camp_id) <= 18 and campaigns.filter(pk=camp_id).exists():
         pubs = pubs.filter(campaign_id=camp_id)
     counts = pubs.aggregate(
         published=Count("id", filter=Q(status=PublicationStatus.PUBLICADO, published_at__date__gte=start,
@@ -41,6 +48,7 @@ def home(request):
     ctx = {
         "period_key": key, "periods": selectors.PERIODS, "start": start, "end": end, "accounts": accounts,
         "account": account, "campaigns": campaigns, "dashboard_profile_only": True,
+        "dashboard_refresh_url": refresh_url,
         "counts": counts, "followers": followers,
         "summary": selectors.account_summary(company, start, end, account),
         "series": selectors.daily_series(company, start, end, account),
