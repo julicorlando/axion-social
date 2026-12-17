@@ -277,3 +277,26 @@ class UnifiedLoginTests(TestCase):
         self.assertEqual(r.status_code, 302)
         acc = self.company.social_accounts.get()
         self.assertEqual((acc.username, acc.page_id, acc.access_token), ("applannerbr", "page1", "USERTOKEN"))
+
+    def test_callback_token_de_usuario_pagina_via_portfolio(self):
+        self.client.post(reverse("accounts:login"), {"email": "u@e.com", "password": PASSWORD})
+        state = oauth.create_state(self.user, self.company, "facebook")
+
+        def fake(method, url, params=None, data=None, **kw):
+            if url.endswith("/oauth/access_token"):
+                return {"access_token": "USERTOKEN", "token_type": "bearer"}
+            if url.endswith("/debug_token"):
+                return {"data": {"type": "USER", "scopes": ["instagram_basic", "instagram_content_publish"],
+                                 "granular_scopes": [{"scope": "instagram_basic", "target_ids": ["1784"]},
+                                                     {"scope": "pages_messaging", "target_ids": ["page9"]}]}}
+            if url.endswith("/me/accounts"):
+                return {"data": []}
+            if url.endswith("/page9"):
+                return {"id": "page9", "instagram_business_account": {"id": "1784"}}
+            if url.endswith("/1784"):
+                return {"id": "1784", "username": "applannerbr"}
+            return {}
+
+        with mock.patch("apps.instagram.oauth.request", fake), mock.patch("apps.instagram.client.request", fake):
+            self.client.get(reverse("instagram:facebook_callback"), {"code": "c3", "state": state})
+        self.assertEqual(self.company.social_accounts.get().page_id, "page9")
