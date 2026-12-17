@@ -46,6 +46,9 @@
       {% if a.status != 'DESCONECTADA' %}
       <form method="post" action="{% url 'instagram:disconnect' a.pk %}" data-confirm="Desconectar @{{ a.username }}? Publicações agendadas para esta conta deixarão de ser enviadas.">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600"><i data-lucide="unplug" class="h-3.5 w-3.5"></i> Desconectar</button></form>
       {% endif %}
+      {% if can_remove %}
+      <a href="{% url 'social_accounts:remove' a.pk %}" class="btn-ghost btn-sm text-red-600"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i> Remover rede social e dados</a>
+      {% endif %}
     </div>
   </div>
 {% empty %}

@@ -4,4 +4,7 @@ from . import views
 
 app_name = "social_accounts"
 
-urlpatterns = [path("redes-sociais/", views.account_list, name="list")]
+urlpatterns = [
+    path("redes-sociais/", views.account_list, name="list"),
+    path("redes-sociais/<int:pk>/remover/", views.remove, name="remove"),
+]
