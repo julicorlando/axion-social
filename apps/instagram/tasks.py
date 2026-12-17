@@ -53,7 +53,13 @@ def process_pending_webhooks():
         try:
             change = ev.payload.get("change", {})
             value = change.get("value", {}) or {}
-            if ev.field == "comments" and ev.social_account:
+            if (not ev.social_account or not ev.social_account.is_usable or
+                    not ev.social_account.company.is_operational or
+                    ev.social_account.company_id != ev.company_id or
+                    (ev.social_account.token_expires_at and ev.social_account.token_expires_at <= timezone.now())):
+                ev.status = "IGNORADO"
+                ev.payload = {"entry_id": ev.entry_id, "field": ev.field}
+            elif ev.field == "comments":
                 ts = value.get("timestamp") or ev.payload.get("time")
                 commented_at = None
                 if isinstance(ts, (int, float)):
@@ -77,7 +83,7 @@ def process_pending_webhooks():
 
                     handle_comment(ev.social_account, comment)
                 ev.status = "PROCESSADO"
-            elif ev.field == "messaging" and ev.social_account:
+            elif ev.field in ("messaging", "messages"):
                 from apps.inbox.messaging import handle_incoming_message
 
                 msg = value.get("message") or {}
@@ -92,6 +98,6 @@ def process_pending_webhooks():
             ev.status = "ERRO"
             ev.error = str(exc)[:1000]
         ev.processed_at = timezone.now()
-        ev.save(update_fields=["status", "error", "processed_at"])
+        ev.save(update_fields=["status", "error", "processed_at", "payload"])
         count += 1
     return count
