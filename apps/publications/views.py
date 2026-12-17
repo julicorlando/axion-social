@@ -16,27 +16,19 @@ from django.views.decorators.http import require_POST
 from apps.audit.services import log_action
 from apps.campaigns.models import Campaign
 from apps.companies.mixins import company_required
-from apps.companies.roles import CLIENT, user_can
+from apps.companies.roles import user_can
 from apps.social_accounts.models import SocialAccount
 
 from . import services
 from .forms import PublicationForm
 from .models import STATUS_COLORS, PostType, Publication, PublicationStatus
+from .selectors import visible_publications
 from .validation import caption_stats, validate_publication
-
-
-def _company_pubs(request):
-    qs = Publication.objects.filter(company=request.company)
-    m = request.membership
-    if m and m.role == CLIENT and not request.user.is_master:
-        # Clientes veem apenas conteúdos enviados para aprovação ou já aprovados/publicados
-        qs = qs.exclude(status=PublicationStatus.RASCUNHO)
-    return qs
 
 
 @company_required("publication.view")
 def publication_list(request):
-    qs = _company_pubs(request).select_related("social_account", "campaign", "responsible")
+    qs = visible_publications(request).select_related("social_account", "campaign", "responsible")
     if s := request.GET.get("status"):
         qs = qs.filter(status=s)
     if c := request.GET.get("campanha"):
@@ -159,7 +151,7 @@ def publication_edit(request, uuid):
 
 @company_required("publication.view")
 def publication_detail(request, uuid):
-    pub = get_object_or_404(_company_pubs(request), uuid=uuid)
+    pub = get_object_or_404(visible_publications(request), uuid=uuid)
     return render(request, "publications/detail.html", {"approval_link": request.session.pop("approval_link", ""),
         "pub": pub, "media": pub.ordered_media(), "events": pub.events.select_related("user")[:50],
         "approvals": pub.approval_comments.select_related("user"),
@@ -174,7 +166,7 @@ def publication_detail(request, uuid):
 @company_required("publication.view")
 @require_POST
 def publication_action(request, uuid, op):
-    pub = get_object_or_404(_company_pubs(request), uuid=uuid)
+    pub = get_object_or_404(visible_publications(request), uuid=uuid)
     cap = {"aprovar": "publication.approve", "reprovar": "publication.approve", "alteracoes": "publication.approve",
            "cancelar": "publication.schedule", "duplicar": "publication.create", "enviar-aprovacao": "publication.create",
            "excluir": "publication.create", "tentar-novamente": "publication.schedule"}.get(op)
