@@ -3,9 +3,9 @@ from unittest.mock import Mock, patch
 from django.test import TestCase
 
 from apps.companies.models import Company
-from apps.social_accounts.models import SocialAccount
-from apps.inbox.models import Conversation, DirectMessage
 from apps.inbox import messaging
+from apps.inbox.models import Conversation, DirectMessage
+from apps.social_accounts.models import SocialAccount
 
 
 class DirectSyncTests(TestCase):

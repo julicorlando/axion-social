@@ -281,9 +281,10 @@ def reels_tool(request):
 # ------------------------------------------------------------- análise de perfil (prospecção)
 @company_required("analytics.view")
 def audit_list(request):
+    from django.db import IntegrityError, transaction
+
     from .models import ProfileAudit
     from .tasks import wake_audits
-    from django.db import IntegrityError, transaction
 
     if request.method == "POST":
         if pk := request.POST.get("delete"):
@@ -340,6 +341,7 @@ def audit_detail(request, pk):
     audit = get_object_or_404(ProfileAudit, pk=pk, company=request.company)
     if request.method == "POST":
         from django.db import IntegrityError, transaction
+
         from .tasks import wake_audits
 
         action = "redo" if request.POST.get("rerun_ai") else request.POST.get("action")
