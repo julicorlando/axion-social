@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Remover rede social{% endblock %}
+{% block content %}
+<section class="card mx-auto max-w-xl space-y-4 p-6">
+  <h1 class="text-xl font-bold">Remover {{ handle }} de {{ account.company.trade_name }}?</h1>
+  <p>Esta ação é permanente. O Axion Social apagará a conexão, o token de acesso, as métricas, os comentários, as conversas do Direct e os eventos recebidos vinculados a esta conta.</p>
+  <p>Serão apagadas <strong>{{ post_count }} publicações locais</strong>, incluindo rascunhos, agendamentos e histórico. Os agendamentos deixarão de ser enviados.</p>
+  <p>O perfil e o conteúdo no Instagram, os arquivos da biblioteca e os registros de auditoria serão preservados.</p>
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+    <label for="handle" class="block">Para confirmar, digite <strong>{{ handle }}</strong></label>
+    <input id="handle" name="handle" class="input w-full" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    {% if error %}<p role="alert" class="text-red-600">{{ error }}</p>{% endif %}
+    <div class="flex flex-wrap gap-3">
+      <a href="{% url 'social_accounts:list' %}" class="btn-secondary">Cancelar</a>
+      <button type="submit" class="btn-secondary text-red-600">Remover definitivamente</button>
+    </div>
+  </form>
+</section>
+{% endblock %}
