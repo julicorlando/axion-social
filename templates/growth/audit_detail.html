@@ -10,12 +10,23 @@
       {% if p.biography %}<p class="mt-1 max-w-xl whitespace-pre-line text-sm">{{ p.biography }}</p>{% endif %}
       {% if p.website %}<a href="{{ p.website }}" target="_blank" rel="noopener" class="text-sm text-axion underline">{{ p.website }}</a>{% endif %}</div>
   </div>
-  {% if a.status == 'PRONTO' %}<div class="flex flex-wrap gap-2">
+  <div class="flex flex-wrap gap-2">
+    {% if a.status == 'PRONTO' or a.status == 'ERRO' or a.status == 'CANCELADA' %}
+    <form method="post">{% csrf_token %}<button class="btn-primary btn-sm" name="action" value="reanalyze"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Reanalisar perfil</button></form>
+    {% endif %}
+    {% if a.status == 'PRONTO' %}
     <a href="https://instagram.com/{{ a.username }}" target="_blank" rel="noopener" class="btn-secondary btn-sm"><i data-lucide="instagram" class="h-4 w-4"></i> Ver perfil</a>
     <a href="?pdf=cliente" class="btn-primary btn-sm" title="Sem a parte de abordagem comercial"><i data-lucide="file-down" class="h-4 w-4"></i> PDF para o cliente</a>
     <a href="?pdf=completo" class="btn-secondary btn-sm"><i data-lucide="file-lock" class="h-4 w-4"></i> PDF completo (uso interno)</a>
-  </div>{% endif %}
+    {% endif %}
+  </div>
 </div>
+{% if a.finished_at and a.status == 'PRONTO' %}
+<p class="muted mb-3 text-sm">Última análise concluída em {{ a.finished_at|date:"d/m/Y H:i" }}. Reanalisar perfil consulta dados novos na Meta; o diagnóstico anterior fica salvo.</p>
+{% endif %}
+{% if previous %}
+<p class="mb-4 text-sm"><a class="text-axion underline" href="{% url 'growth:audit_detail' previous.pk %}">Ver análise anterior · {{ previous.created_at|date:"d/m/Y H:i" }}</a></p>
+{% endif %}
 
 {% if processing or a.status == "PAUSADA" or a.status == "CANCELADA" %}
 <section class="card card-pad space-y-3" aria-live="polite">
@@ -58,9 +69,9 @@
     </div>
     <div class="card card-pad">
       <div class="mb-2 flex items-center justify-between gap-2"><h2 class="font-bold"><i data-lucide="sparkles" class="inline h-4 w-4 text-axion"></i> Análise completa da IA</h2>
-        <form method="post">{% csrf_token %}<button name="rerun_ai" value="1" class="btn-ghost btn-sm"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Refazer</button></form></div>
+        <form method="post">{% csrf_token %}<button name="rerun_ai" value="1" class="btn-ghost btn-sm"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Refazer somente IA</button></form></div>
       {% if body %}<div class="text-sm leading-relaxed">{{ body|markdown }}</div>
-      {% else %}<div class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">A IA não respondeu{% if a.ai_error %}: {{ a.ai_error }}{% endif %}. O diagnóstico acima continua válido; clique em Refazer depois de verificar o provedor em Integrações de IA.</div>{% endif %}
+      {% else %}<div class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">A IA não respondeu{% if a.ai_error %}: {{ a.ai_error }}{% endif %}. O diagnóstico acima continua válido; clique em Refazer somente IA depois de verificar o provedor em Integrações de IA.</div>{% endif %}
     </div>
   </div>
   <aside class="space-y-6">

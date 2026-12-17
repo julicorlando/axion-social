@@ -20,12 +20,19 @@
     </form>
     <div id="audit-items" {% if refresh %}hx-get="{{ request.get_full_path }}" hx-trigger="every 5s" hx-select="#audit-items" hx-swap="outerHTML"{% endif %}>
     <div class="space-y-2">{% for a in audits %}
-      <a href="{% url 'growth:audit_detail' a.pk %}" class="flex items-center gap-3 rounded-xl border border-slate-100 p-3 hover:border-axion dark:border-slate-800">
+      <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 p-3 hover:border-axion dark:border-slate-800">
+      <a href="{% url 'growth:audit_detail' a.pk %}" class="flex min-w-0 flex-1 items-center gap-3">
         {% if a.profile.profile_picture_url %}<img src="{{ a.profile.profile_picture_url }}" class="h-10 w-10 rounded-full object-cover" alt="">{% else %}<div class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 font-bold dark:bg-slate-800">{{ a.username|slice:":1"|upper }}</div>{% endif %}
         <div class="min-w-0 flex-1"><div class="font-semibold">@{{ a.username }}{% if a.profile.name %}<span class="block truncate text-sm font-normal">{{ a.profile.name }}</span>{% endif %}</div><div class="truncate text-xs text-slate-500">{% if a.niche %}{{ a.niche }} · {% endif %} {{ a.created_at|date:"d/m/Y H:i" }}</div></div>
         {% if a.status == 'PRONTO' %}<span class="rounded-xl px-3 py-1 text-lg font-bold {% if a.score >= 70 %}bg-emerald-50 text-emerald-700{% elif a.score >= 45 %}bg-amber-50 text-amber-700{% else %}bg-red-50 text-red-700{% endif %}">{{ a.score }}<span class="block text-xs">{{ a.stage }}</span></span>
         {% elif a.status == 'ERRO' %}<span class="badge bg-red-50 text-red-700">Erro</span>{% else %}<span class="badge bg-sky-50 text-sky-700"><span style="white-space:normal;text-align:center">{{ a.stage }}<br>{% with pos=a.position %}{% if pos %}Fila #{{ pos }} · {% endif %}{% endwith %}{{ a.elapsed }}</span></span>{% endif %}
-      </a>{% empty %}{% if q %}<p class="muted">Nenhuma análise encontrada para “{{ q }}”.</p>{% else %}{% include "components/empty.html" with icon="scan-search" title="Nenhuma análise ainda" %}{% endif %}{% endfor %}</div>
+      </a>
+      {% if a.status == 'PRONTO' or a.status == 'ERRO' or a.status == 'CANCELADA' %}
+        <form method="post" action="{% url 'growth:audit_detail' a.pk %}">{% csrf_token %}
+          <button class="btn-secondary btn-sm" name="action" value="reanalyze" title="Consultar dados novos de @{{ a.username }}"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Reanalisar</button>
+        </form>
+      {% endif %}
+      </div>{% empty %}{% if q %}<p class="muted">Nenhuma análise encontrada para “{{ q }}”.</p>{% else %}{% include "components/empty.html" with icon="scan-search" title="Nenhuma análise ainda" %}{% endif %}{% endfor %}</div>
     {% if audits.has_other_pages %}
     <nav aria-label="Páginas de análises" class="mt-4 flex items-center justify-between gap-2 text-sm">
       {% if audits.has_previous %}<a rel="prev" href="?q={{ q|urlencode }}&amp;page={{ audits.previous_page_number }}">← Anterior</a>{% endif %}

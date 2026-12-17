@@ -349,6 +349,19 @@ def audit_detail(request, pk):
             with transaction.atomic():
                 audit = get_object_or_404(ProfileAudit.objects.select_for_update(), pk=pk, company=request.company)
                 now = timezone.now()
+                if action == "reanalyze":
+                    if audit.status in ("PROCESSANDO", "PAUSADA"):
+                        messages.info(request, "Este perfil já tem uma análise em andamento ou pausada.")
+                        return redirect("growth:audit_detail", pk=audit.pk)
+                    # A nova execução parte sem cache e não altera o diagnóstico anterior.
+                    fresh = ProfileAudit.objects.create(
+                        company=request.company, created_by=request.user, username=audit.username,
+                        niche=audit.niche, goal=audit.goal,
+                    )
+                    transaction.on_commit(wake_audits)
+                    log_action("growth.profile_audit", request=request, obj=fresh)
+                    messages.success(request, "Reanálise solicitada. Os dados serão consultados novamente na Meta.")
+                    return redirect("growth:audit_detail", pk=fresh.pk)
                 if ((action == "pause" and audit.status == "PROCESSANDO") or
                         (action == "cancel" and audit.status in ("PROCESSANDO", "PAUSADA"))):
                     if audit.status == "PROCESSANDO":
@@ -390,7 +403,11 @@ def audit_detail(request, pk):
         body = ""
     sev_order = {"alta": 0, "media": 1, "ok": 2}
     findings = sorted(audit.findings or [], key=lambda f: sev_order.get(f["severity"], 1))
+    previous = ProfileAudit.objects.filter(
+        company=request.company, username__iexact=audit.username, status=ProfileAudit.STATUS_DONE,
+        created_at__lt=audit.created_at,
+    ).order_by("-created_at", "-pk").first()
     return render(request, "growth/audit_detail.html", {
         "a": audit, "m": audit.metrics or {}, "p": audit.profile or {}, "findings": findings, "body": body,
         "pitch": pitch, "high": sum(1 for f in findings if f["severity"] == "alta"),
-        "processing": audit.status == ProfileAudit.STATUS_PENDING})
+        "previous": previous, "processing": audit.status == ProfileAudit.STATUS_PENDING})
