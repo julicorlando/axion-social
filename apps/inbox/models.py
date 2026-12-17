@@ -41,6 +41,12 @@ class Conversation(models.Model):
     company = models.ForeignKey("companies.Company", on_delete=models.CASCADE, related_name="dm_conversations")
     social_account = models.ForeignKey("social_accounts.SocialAccount", on_delete=models.CASCADE,
                                        related_name="conversations")
+    STAGES = [("NOVO", "Novo"), ("ATENDIMENTO", "Em atendimento"), ("AGUARDANDO", "Aguardando"),
+              ("RESOLVIDO", "Resolvido")]
+    stage = models.CharField(max_length=12, choices=STAGES, default="NOVO")
+    assigned_to = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="assigned_conversations")
+    label = models.CharField(max_length=80, blank=True)
     thread_id = models.CharField(max_length=120, blank=True)
     participant_id = models.CharField("IGSID do contato", max_length=64)
     participant_username = models.CharField(max_length=100, blank=True)

@@ -33,7 +33,7 @@ def report(request, tab="visao-geral"):
         "summary": selectors.account_summary(company, start, end, account),
         "series": selectors.daily_series(company, start, end, account),
         "media": selectors.media_breakdown(company, start, end, company.timezone, account),
-        "monthly": selectors.monthly_comparison(company),
+        "monthly": selectors.monthly_comparison(company, account=account),
     }
     if tab == "personalizado" and request.GET.get("exportar") == "csv":
         resp = HttpResponse(content_type="text/csv; charset=utf-8")

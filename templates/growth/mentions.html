@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Menções{% endblock %}
+{% block content %}
+<h1 class="page-title">Menções do Instagram</h1><p class="muted mb-5">Eventos recebidos pelo webhook oficial. A disponibilidade depende da inscrição do campo mentions e dos acessos concedidos pela Meta.</p>
+<section class="card card-pad overflow-x-auto"><table class="table"><thead><tr><th>Conta</th><th>Recebido em</th><th>Evento</th><th>ID da mídia</th><th>ID do comentário</th></tr></thead><tbody>{% for e,media_id,comment_id in rows %}<tr><td>@{{ e.social_account.username }}</td><td>{{ e.received_at|date:"d/m/Y H:i" }}</td><td>Menção recebida</td><td>{{ media_id|default:"—" }}</td><td>{{ comment_id|default:"—" }}</td></tr>{% empty %}<tr><td colspan="5" class="muted">Nenhuma menção recebida. O painel não consulta histórico indisponível.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

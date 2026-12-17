@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Fila de atendimento{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 class="page-title">Fila de atendimento</h1><p class="muted">Organize conversas existentes, sem criar fichas de contato.</p></div><a class="btn-primary" href="{% url 'inbox:messages' %}">Mensagens</a></div>
+<div class="card card-pad mb-4"><p class="muted">Tempo médio até resposta humana · últimos 30 dias</p><strong class="text-2xl">{{ avg|default_if_none:"Indisponível" }}{% if avg is not None %} min{% endif %}</strong><p class="muted">{{ samples }} ciclos de resposta medidos. Sem contar mensagens automáticas.</p></div>
+<form method="get" class="flex flex-wrap gap-2 mb-4"><input name="label" value="{{ label }}" placeholder="Filtrar etiqueta"><select name="assigned"><option value="">Todos responsáveis</option><option value="mine" {% if assigned == "mine" %}selected{% endif %}>Meus</option><option value="none" {% if assigned == "none" %}selected{% endif %}>Sem responsável</option></select><button class="btn-primary">Filtrar</button></form>
+<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+{% for key, title, conversations in columns %}<section class="card card-pad space-y-3"><h2 class="font-bold">{{ title }}</h2>
+{% for conv in conversations %}<article class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+<a class="font-bold text-axion" href="{% url 'inbox:conversation' conv.pk %}">@{{ conv.participant_username|default:conv.participant_id }}</a>
+<p class="text-xs muted">@{{ conv.social_account.username }} · {{ conv.last_message_at|date:"d/m H:i" }}</p>
+{% if can_edit %}<form method="post" action="{% url 'inbox:workflow_update' conv.pk %}" class="space-y-2">{% csrf_token %}
+<label class="text-xs">Etapa</label><select name="stage">{% for k,t in stages %}<option value="{{ k }}" {% if k == conv.stage %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+<label class="text-xs">Responsável</label><select name="assigned"><option value="">Sem responsável</option>{% for member in staff %}<option value="{{ member.user_id }}" {% if member.user_id == conv.assigned_to_id %}selected{% endif %}>{{ member.user.full_name|default:member.user.email }}</option>{% endfor %}</select>
+<label class="text-xs">Etiqueta</label><input name="label" maxlength="80" value="{{ conv.label }}"><button class="btn-secondary btn-sm w-full">Salvar</button>
+</form>{% else %}<p>{{ conv.label }} · {{ conv.assigned_to|default:"Sem responsável" }}</p>{% endif %}
+</article>{% empty %}<p class="muted text-sm">Nenhuma conversa.</p>{% endfor %}</section>{% endfor %}
+</div>{% endblock %}

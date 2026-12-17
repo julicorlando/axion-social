@@ -220,3 +220,26 @@ class AuditSlot(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     owner = models.CharField(max_length=64, blank=True)
     expires = models.DateTimeField(null=True)
+
+
+class MonthlyGoal(models.Model):
+    """Meta por conta e mês, sem misturar seguidores de contas diferentes."""
+    social_account = models.ForeignKey("social_accounts.SocialAccount", on_delete=models.CASCADE,
+                                       related_name="monthly_goals")
+    month = models.DateField()
+    followers_target = models.PositiveIntegerField(default=0)
+    posts_target = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = [("social_account", "month")]
+
+
+class ProfileOpportunity(models.Model):
+    """Oportunidade comercial de um diagnóstico; não cadastra contatos do Direct."""
+    STAGES = [("NOVO", "Novo"), ("PROPOSTA", "Proposta"), ("NEGOCIACAO", "Negociação"),
+              ("GANHO", "Ganho"), ("PERDIDO", "Perdido")]
+    audit = models.OneToOneField(ProfileAudit, on_delete=models.CASCADE, related_name="opportunity")
+    stage = models.CharField(max_length=12, choices=STAGES, default="NOVO")
+    proposal = models.TextField(blank=True, max_length=5000)
+    value = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)

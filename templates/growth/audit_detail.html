@@ -28,6 +28,10 @@
 <p class="mb-4 text-sm"><a class="text-axion underline" href="{% url 'growth:audit_detail' previous.pk %}">Ver análise anterior · {{ previous.created_at|date:"d/m/Y H:i" }}</a></p>
 {% endif %}
 
+{% if comparisons %}<section class="card card-pad mb-4 overflow-x-auto"><h2 class="font-bold mb-3">Evolução desde o diagnóstico anterior</h2>
+<table class="table"><thead><tr><th>Indicador</th><th>Anterior</th><th>Atual</th><th>Variação</th></tr></thead><tbody>
+{% for label, before, after, delta in comparisons %}<tr><td>{{ label }}</td><td>{{ before }}</td><td>{{ after }}</td><td>{{ delta }}</td></tr>{% endfor %}
+</tbody></table></section>{% endif %}
 {% if processing or a.status == "PAUSADA" or a.status == "CANCELADA" %}
 <section class="card card-pad space-y-3" aria-live="polite">
   <div class="flex flex-wrap items-center gap-3">

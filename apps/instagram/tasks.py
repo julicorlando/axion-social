@@ -83,6 +83,9 @@ def process_pending_webhooks():
 
                     handle_comment(ev.social_account, comment)
                 ev.status = "PROCESSADO"
+            elif ev.field == "mentions":
+                # A central exibe somente os identificadores do evento recebido.
+                ev.status = "PROCESSADO"
             elif ev.field in ("messaging", "messages"):
                 from apps.inbox.messaging import handle_incoming_message
 

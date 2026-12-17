@@ -29,6 +29,8 @@ MENU = [
     ]),
     ("Inteligência artificial", [
         ("Axion AI", "ai:hub", "sparkles", "ai.use"),
+        ("Central estratégica", "growth:strategy", "chart-no-axes-combined", "analytics.view"),
+        ("Oportunidades", "growth:opportunities", "briefcase-business", "publication.schedule"),
         ("Análise de perfil", "growth:audits", "scan-search", "analytics.view"),
         ("Gerador de legendas", "ai:caption", "pen-line", "ai.use"),
         ("Planejamento mensal", "growth:plan", "calendar-range", "ai.use"),
@@ -36,6 +38,8 @@ MENU = [
     ("Atendimento", [
         ("Comentários", "inbox:comments", "message-circle", "inbox.view"),
         ("Mensagens", "inbox:messages", "mail", "inbox.view"),
+        ("Fila de atendimento", "inbox:board", "columns-3", "inbox.view"),
+        ("Menções", "growth:mentions", "at-sign", "inbox.view"),
         ("Automações", "inbox:automations", "bot", "inbox.reply"),
         ("Respostas rápidas", "inbox:quick_replies", "zap", "inbox.reply"),
     ]),
