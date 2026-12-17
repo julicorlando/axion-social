@@ -122,7 +122,7 @@ def save_goal(request):
     return redirect(reverse("growth:strategy") + f"?account={account.pk}")
 
 
-@company_required("publication.create")
+@company_required("publication.schedule")
 def opportunities(request):
     audits = ProfileAudit.objects.filter(company=request.company, status=ProfileAudit.STATUS_DONE)
     if request.method == "POST":
@@ -150,7 +150,7 @@ def opportunities(request):
     return render(request, "growth/opportunities.html", {"audits": audits[:100], "columns": columns, "items": items})
 
 
-@company_required("publication.create")
+@company_required("publication.schedule")
 def proposal_pdf(request, pk):
     item = get_object_or_404(ProfileOpportunity, pk=pk, audit__company=request.company)
     buf = BytesIO()
@@ -178,11 +178,8 @@ def mentions(request):
                                         field="mentions").select_related("social_account")[:100]
     rows = []
     for event in events:
-        for entry in event.payload.get("entry", []):
-            if str(entry.get("id")) != event.entry_id:
-                continue
-            for change in entry.get("changes", []):
-                if change.get("field") == "mentions":
-                    value = change.get("value") or {}
-                    rows.append((event, value.get("media_id"), value.get("comment_id")))
+        change = event.payload.get("change") or {}
+        if change.get("field") == "mentions" and str(event.payload.get("entry_id")) == event.entry_id:
+            value = change.get("value") or {}
+            rows.append((event, value.get("media_id"), value.get("comment_id")))
     return render(request, "growth/mentions.html", {"rows": rows})

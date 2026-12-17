@@ -10,6 +10,7 @@ from apps.growth.models import MonthlyGoal, ProfileAudit, ProfileOpportunity
 from apps.growth.strategy import comparison, performance
 from apps.inbox.models import Conversation, DirectMessage
 from apps.inbox.workflow import response_stats
+from apps.instagram.models import WebhookEvent
 
 from .factories import PASSWORD, make_account, make_company, make_user
 
@@ -73,6 +74,19 @@ class StrategyWorkflowTests(TestCase):
                                      from_me=True, automated=True)
         DirectMessage.objects.create(conversation=conv, sent_at=now - timedelta(minutes=5), from_me=True)
         self.assertEqual(response_stats(self.company, now), (5, 1))
+
+    def test_mentions_only_own_company(self):
+        WebhookEvent.objects.create(company=self.company, social_account=self.account, entry_id="1",
+                                    field="mentions", dedup_key="test1", payload={
+                                        "entry_id": "1", "change": {"field": "mentions", "value": {"media_id": "m123"}}})
+        response = self.client.get(reverse("growth:mentions"))
+        self.assertContains(response, "m123")
+        other_company = make_company("outra")
+        other = make_account(other_company, external_id="99")
+        WebhookEvent.objects.create(company=other_company, social_account=other, entry_id="2",
+                                    field="mentions", dedup_key="test2", payload={
+                                        "entry_id": "2", "change": {"field": "mentions", "value": {"media_id": "secret"}}})
+        self.assertNotContains(self.client.get(reverse("growth:mentions")), "secret")
 
     def test_suggestion_requires_human_send(self):
         conv = Conversation.objects.create(company=self.company, social_account=self.account,

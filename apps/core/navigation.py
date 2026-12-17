@@ -30,7 +30,7 @@ MENU = [
     ("Inteligência artificial", [
         ("Axion AI", "ai:hub", "sparkles", "ai.use"),
         ("Central estratégica", "growth:strategy", "chart-no-axes-combined", "analytics.view"),
-        ("Oportunidades", "growth:opportunities", "briefcase-business", "publication.create"),
+        ("Oportunidades", "growth:opportunities", "briefcase-business", "publication.schedule"),
         ("Análise de perfil", "growth:audits", "scan-search", "analytics.view"),
         ("Gerador de legendas", "ai:caption", "pen-line", "ai.use"),
         ("Planejamento mensal", "growth:plan", "calendar-range", "ai.use"),
