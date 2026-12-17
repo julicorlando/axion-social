@@ -97,10 +97,16 @@ def direct_messages(request, pk=None):
     if pk and current and current.unread:
         Conversation.objects.filter(pk=current.pk).update(unread=0)
         current.unread = 0
+    from apps.companies.roles import user_can
+
+    from .workflow import INTENTS
+
+    draft = request.session.get(f"draft_reply_{request.company.pk}_{current.pk}", "") if current else ""
     return render(request, "inbox/messages.html", {
         "accounts": accounts, "allowed": allowed, "conversations": convs[:100], "current": current,
         "thread": current.messages.all() if current else [],
         "quick": QuickReply.objects.filter(company=request.company),
+        "draft": draft, "intents": INTENTS if user_can(request, "ai.use") else {},
     })
 
 
@@ -112,6 +118,7 @@ def message_reply(request, pk):
     if text:
         try:
             messaging.reply_in_conversation(conv, text, request.user)
+            request.session.pop(f"draft_reply_{request.company.pk}_{conv.pk}", None)
             log_action("inbox.dm_reply", request=request, obj=conv)
         except (messaging.MessagingError, MetaAPIError, MetaTimeoutError) as exc:
             messages.error(request, str(exc))

@@ -237,7 +237,11 @@ def competitor_list(request):
             return redirect("growth:competitors")
         username = request.POST.get("username", "").strip().lstrip("@").lower()
         if username:
-            if Competitor.objects.filter(company=company).count() >= 10:
+            if len(username) > 30 or not username.isascii() or not all(ch.isalnum() or ch in "._" for ch in username):
+                messages.error(request, "Informe um @ profissional válido.")
+                return redirect("growth:competitors")
+            if (Competitor.objects.filter(company=company).count() >= 10 and
+                    not Competitor.objects.filter(company=company, username=username).exists()):
                 messages.error(request, "Limite de 10 concorrentes.")
             else:
                 comp, _ = Competitor.objects.get_or_create(company=company, username=username)
@@ -407,7 +411,10 @@ def audit_detail(request, pk):
         company=request.company, username__iexact=audit.username, status=ProfileAudit.STATUS_DONE,
         created_at__lt=audit.created_at,
     ).order_by("-created_at", "-pk").first()
+    from .strategy import comparison
+
     return render(request, "growth/audit_detail.html", {
         "a": audit, "m": audit.metrics or {}, "p": audit.profile or {}, "findings": findings, "body": body,
         "pitch": pitch, "high": sum(1 for f in findings if f["severity"] == "alta"),
-        "previous": previous, "processing": audit.status == ProfileAudit.STATUS_PENDING})
+        "previous": previous, "comparisons": comparison(audit, previous),
+        "processing": audit.status == ProfileAudit.STATUS_PENDING})

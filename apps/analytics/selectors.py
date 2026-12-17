@@ -119,13 +119,13 @@ def media_breakdown(company, start, end, tz, account=None):
         "hours": {"labels": [f"{h}h" for h in range(24)], "values": [avg(hours[h]) for h in range(24)]},
         "formats": {"labels": list(formats), "values": [avg(v) for v in formats.values()],
                     "counts": [len(v) for v in formats.values()]},
-        "top": list(qs.order_by("-total_interactions", "-likes")[:10]),
+        "top": sorted((m for m in qs if m.engagement is not None), key=lambda m: m.engagement, reverse=True)[:10],
         "count": qs.count(),
         "avg_reach": qs.aggregate(a=Avg("reach"))["a"],
     }
 
 
-def monthly_comparison(company, months=6):
+def monthly_comparison(company, months=6, account=None):
     today = timezone.now().date().replace(day=1)
     labels, reach, inter = [], [], []
     for i in range(months - 1, -1, -1):
@@ -135,8 +135,10 @@ def monthly_comparison(company, months=6):
             y -= 1
         start = date(y, m, 1)
         end = (start + timedelta(days=32)).replace(day=1)
-        agg = AccountInsightSnapshot.objects.filter(company=company, date__gte=start, date__lt=end).aggregate(
-            r=Sum("reach"), i=Sum("total_interactions"))
+        qs = AccountInsightSnapshot.objects.filter(company=company, date__gte=start, date__lt=end)
+        if account:
+            qs = qs.filter(social_account=account)
+        agg = qs.aggregate(r=Sum("reach"), i=Sum("total_interactions"))
         labels.append(f"{m:02d}/{y}")
         reach.append(agg["r"])
         inter.append(agg["i"])

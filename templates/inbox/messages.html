@@ -4,6 +4,7 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <div><h1 class="page-title">Mensagens diretas</h1><p class="muted flex flex-wrap items-center gap-2">Directs do Instagram pela API oficial. {% live_badge %}</p></div>
   <div class="flex gap-2">
+    <a href="{% url 'inbox:board' %}" class="btn-secondary btn-sm">Fila de atendimento</a>
     <a href="{% url 'inbox:automations' %}" class="btn-secondary btn-sm"><i data-lucide="bot" class="h-4 w-4"></i> Automações</a>
     <form method="post" action="{% url 'inbox:messages_sync' %}">{% csrf_token %}<button class="btn-primary btn-sm"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Sincronizar</button></form>
   </div>
@@ -38,7 +39,15 @@
         <div class="mt-1 text-[10px] opacity-70">{{ m.sent_at|date:"d/m H:i" }}{% if m.automated %} · automática{% endif %}</div></div></div>
       {% endfor %}
     </div>
+    {% if intents and current.window_open %}
+    <form method="post" action="{% url 'inbox:suggest_reply' current.pk %}" class="border-t p-3 space-y-2">{% csrf_token %}
+      <label for="intent">Sugestão de resposta (revisão humana)</label>
+      <div class="flex gap-2"><select id="intent" name="intent"><option value="welcome">Boas-vindas</option><option value="information">Entender necessidade</option><option value="followup">Retorno</option><option value="closing">Encerramento</option></select>
+      <button class="btn-secondary btn-sm">Gerar sugestão</button></div>
+      <p class="text-xs muted">A IA não recebe o histórico da conversa e não envia mensagens.</p>
+    </form>{% endif %}
     <form method="post" action="{% url 'inbox:message_reply' current.pk %}" class="border-t border-slate-100 p-3 dark:border-slate-800" x-data="{t:''}">{% csrf_token %}
+      {% if draft and current.window_open %}<button type="button" class="btn-secondary btn-sm mb-2" data-text="{{ draft }}" @click="t = $el.dataset.text">Usar sugestão da IA</button>{% endif %}
       {% if quick %}<div class="mb-2 flex flex-wrap gap-1">{% for q in quick %}<button type="button" class="badge cursor-pointer bg-slate-100 hover:bg-axion-50 dark:bg-slate-800" @click="t = $el.dataset.text" data-text="{{ q.text }}">{{ q.title }}</button>{% endfor %}</div>{% endif %}
       <div class="flex gap-2"><textarea id="dm-text" name="text" x-model="t" rows="2" class="flex-1" placeholder="{% if current.window_open %}Escreva sua resposta…{% else %}Aguarde uma nova mensagem do contato para responder{% endif %}" {% if not current.window_open %}disabled{% endif %}></textarea>
         <button class="btn-primary self-end" {% if not current.window_open %}disabled{% endif %}><i data-lucide="send" class="h-4 w-4"></i></button></div>

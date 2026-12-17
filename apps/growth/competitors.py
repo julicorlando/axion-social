@@ -37,6 +37,10 @@ def fetch(competitor):
         competitor.save(update_fields=["last_error"])
         raise CompetitorError(msg) from exc
     bd = data.get("business_discovery") or {}
+    if not bd:
+        competitor.last_error = "Perfil profissional não localizado pela API."
+        competitor.save(update_fields=["last_error"])
+        raise CompetitorError(competitor.last_error)
     media = (bd.get("media") or {}).get("data", [])
     since = timezone.now() - timedelta(days=30)
     recent = [m for m in media if (dt := parse_datetime((m.get("timestamp") or "").replace("+0000", "+00:00")))
@@ -70,6 +74,8 @@ def own_snapshot(company):
     except (MetaAPIError, MetaTimeoutError):
         return None
     bd = data.get("business_discovery") or {}
+    if not bd:
+        return None
     media = (bd.get("media") or {}).get("data", [])
     since = timezone.now() - timedelta(days=30)
     recent = [m for m in media if (dt := parse_datetime((m.get("timestamp") or "").replace("+0000", "+00:00")))

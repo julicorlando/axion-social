@@ -1,10 +1,13 @@
 from django.urls import path
 
-from . import views
+from . import views, workflow
 
 app_name = "inbox"
 
 urlpatterns = [
+    path("fila/", workflow.board, name="board"),
+    path("fila/<int:pk>/", workflow.update, name="workflow_update"),
+    path("mensagens/<int:pk>/sugestao/", workflow.suggest, name="suggest_reply"),
     path("comentarios/", views.comments, name="comments"),
     path("comentarios/sincronizar/", views.sync_comments, name="sync"),
     path("comentarios/<int:pk>/responder/", views.reply, name="reply"),

@@ -1,10 +1,15 @@
 from django.urls import path
 
-from . import views
+from . import strategy, views
 
 app_name = "growth"
 
 urlpatterns = [
+    path("estrategia/", strategy.dashboard, name="strategy"),
+    path("estrategia/meta/", strategy.save_goal, name="save_goal"),
+    path("oportunidades/", strategy.opportunities, name="opportunities"),
+    path("oportunidades/<int:pk>/proposta/", strategy.proposal_pdf, name="proposal_pdf"),
+    path("mencoes/", strategy.mentions, name="mentions"),
     path("melhor-horario/", views.best_time, name="best_time"),
     path("planejamento/", views.plan, name="plan"),
     path("applanner/", views.integration, name="integration"),

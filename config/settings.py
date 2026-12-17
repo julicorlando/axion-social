@@ -313,6 +313,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.artificial_intelligence.tasks.ensure_ollama_model",
         "schedule": crontab(minute=7, hour="*/6"),
     },
+    "alertas-desempenho": {
+        "task": "apps.growth.tasks.performance_alerts",
+        "schedule": crontab(minute=33, hour=9),
+    },
     "atualizar-concorrentes": {
         "task": "apps.growth.tasks.refresh_competitors_task",
         "schedule": crontab(minute=23, hour=7),

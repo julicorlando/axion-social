@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 @shared_task
 def refresh_competitors_task(company_id=None):
     company = Company.objects.filter(pk=company_id).first() if company_id else None
+    if company_id and not company:
+        return 0
     return competitors.refresh_all(company)
 
 
@@ -158,3 +160,33 @@ def profile_audit_task(audit_id=None):
     finally:
         if AuditSlot.objects.filter(pk=1, owner=token).update(owner="", expires=None) and pending.exists():
             wake_audits()
+
+
+@shared_task
+def performance_alerts():
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.notifications.models import Notification
+    from apps.notifications.services import notify_company
+    from apps.social_accounts.models import SocialAccount
+
+    from .strategy import performance
+
+    now = timezone.now()
+    count = 0
+    for account in SocialAccount.objects.filter(status=SocialAccount.STATUS_CONNECTED,
+            company__status__in=["ATIVA", "TESTE"]).select_related("company"):
+        _, _, change = performance(account, now)
+        if change is None or change >= -20:
+            continue
+        title = f"Queda de desempenho: @{account.username}"[:160]
+        if Notification.objects.filter(company=account.company, title=title,
+                                       created_at__gte=now - timedelta(days=7)).exists():
+            continue
+        notify_company(account.company, title, f"Média de interações por publicação caiu {abs(change)}% "
+                       "em comparação com os 30 dias anteriores (mínimo de 3 mídias por período).",
+                       level="warning", link=reverse("growth:strategy") + f"?account={account.pk}")
+        count += 1
+    return count

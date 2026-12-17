@@ -2,8 +2,11 @@
 import json
 import re
 
+from django.utils import timezone
+
 from apps.artificial_intelligence import services as ai
-from apps.publications.models import PostType
+from apps.publications.models import PostType, Publication
+from apps.social_accounts.models import SocialAccount
 
 from . import besttime
 from .content import create_post
@@ -41,11 +44,21 @@ def parse_plan(text):
 
 def generate(company, user, goal, per_week=3, niche="geral"):
     n = max(1, min(int(per_week), 7)) * 4
-    result = ai.run(company, user, "planejamento_mensal_posts", PROMPT.format(n=n, goal=goal), max_tokens=3500)
+    from .strategy import performance
+
+    account = SocialAccount.objects.filter(company=company, status=SocialAccount.STATUS_CONNECTED).first()
+    formats = performance(account, timezone.now())[1] if account else []
+    context = ("\nDesempenho agregado recente (formato, quantidade de posts, média de interações): "
+               + json.dumps(formats, ensure_ascii=False) + ". Use como referência, sem prometer resultados."
+               if formats else "\nSem métricas suficientes: sugira uma variedade de formatos para testar.")
+    result = ai.run(company, user, "planejamento_mensal_posts", PROMPT.format(n=n, goal=goal) + context,
+                    max_tokens=3500)
     items = parse_plan(result.text if hasattr(result, "text") else str(result))
     if not items:
         raise PlanError("O plano veio vazio. Tente detalhar melhor o objetivo.")
-    slots = besttime.next_slots(company, len(items))
+    occupied = Publication.objects.filter(company=company, scheduled_at__gt=timezone.now()).exclude(
+        status__in=["CANCELADO", "FALHOU", "PUBLICADO"]).values_list("scheduled_at", flat=True)
+    slots = besttime.next_slots(company, len(items), account=account, exclude=list(occupied))
     created = []
     for item, when in zip(items, slots, strict=False):
         fmt = FORMATS.get(str(item.get("formato", "feed")).lower().strip(), PostType.IMAGE)
