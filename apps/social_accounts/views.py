@@ -5,11 +5,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from apps.audit.services import log_action
-from apps.companies.roles import user_can
-from apps.publications.models import PublicationStatus
-
 from apps.companies.mixins import company_required
+from apps.companies.roles import user_can
 from apps.instagram.oauth import facebook_redirect_uri, instagram_redirect_uri
+from apps.publications.models import PublicationStatus
 
 from .models import SocialAccount
 
