@@ -8,11 +8,12 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, Q, Sum
-from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_safe
 
 from apps.accounts.views import _finish_login, send_email_confirmation
 from apps.audit.services import log_action
@@ -175,12 +176,17 @@ def premium_return(request):
 
 # ------------------------------------------------------------------ página pública
 
+def _eligible_ads():
+    now = timezone.now()
+    return (LinkAd.objects.filter(active=True)
+            .filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now))
+            .filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now)))
+
+
 def _pick_ads(cfg):
     if not cfg.ads_enabled:
         return {}
-    now = timezone.now()
-    ads = list(LinkAd.objects.filter(active=True).filter(Q(starts_at__isnull=True) | Q(starts_at__lte=now))
-               .filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now)))
+    ads = list(_eligible_ads())
     chosen = {}
     for place in (LinkAd.PLACE_TOP, LinkAd.PLACE_BETWEEN, LinkAd.PLACE_FOOTER):
         pool = [a for a in ads if a.placement == place]
@@ -215,6 +221,55 @@ def public(request, slug):
     })
     resp["X-Robots-Tag"] = "index, follow"
     return resp
+
+
+def _link_image(field):
+    """Serve somente a imagem referenciada no registro de uma página de links."""
+    if not field or not field.name.startswith("links/"):
+        raise Http404
+    extension = field.name.rsplit(".", 1)[-1].lower()
+    content_type = {"gif": "image/gif", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}.get(extension)
+    if content_type is None:
+        raise Http404
+    try:
+        response = FileResponse(field.open("rb"), content_type=content_type)
+    except OSError as exc:
+        raise Http404 from exc
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@require_safe
+def ad_image(request, pk):
+    # O master pode conferir inclusive anúncios pausados. Visitantes só veem campanhas vigentes.
+    if request.user.is_authenticated and request.user.is_master:
+        ad = get_object_or_404(LinkAd, pk=pk)
+    else:
+        if not LinksSettings.get().ads_enabled:
+            raise Http404
+        ad = get_object_or_404(_eligible_ads(), pk=pk)
+    return _link_image(ad.image)
+
+
+def _public_profile(slug):
+    return get_object_or_404(LinkProfile, slug=slug.lower(), is_suspended=False, user__is_active=True)
+
+
+@require_safe
+def avatar_image(request, slug):
+    profile = _public_profile(slug)
+    return _link_image(profile.avatar)
+
+
+@require_safe
+def item_image(request, slug, pk):
+    profile = _public_profile(slug)
+    items = profile.items.all()
+    if not (request.user.is_authenticated and request.user.pk == profile.user_id):
+        items = items.filter(active=True)
+    item = get_object_or_404(items, pk=pk)
+    return _link_image(item.image)
 
 
 def click(request, slug, pk):
