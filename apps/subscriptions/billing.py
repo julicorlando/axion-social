@@ -17,7 +17,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from apps.audit.services import log_action
-from apps.companies.roles import ADMIN, CLIENT
+from apps.companies.roles import user_can
 from apps.links import mercadopago as mp
 from apps.links.models import LinksSettings
 
@@ -27,9 +27,7 @@ OPEN = ("ABERTA", "VENCIDA")
 
 
 def customer_invoices(request):
-    if not request.company or (not request.user.is_master and (
-        not request.membership or request.membership.role not in (ADMIN, CLIENT)
-    )):
+    if not request.company or not user_can(request, "billing.view"):
         raise PermissionDenied("Somente administradores e clientes da empresa podem acessar as faturas.")
     return Invoice.objects.filter(subscription__company=request.company)
 

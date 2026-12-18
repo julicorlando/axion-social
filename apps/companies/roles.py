@@ -20,6 +20,7 @@ ROLE_CHOICES = [
 ]
 
 CAPABILITIES = {
+    "billing.view": {ADMIN, CLIENT},
     "company.manage": {ADMIN},
     "team.manage": {ADMIN},
     "social.connect": {ADMIN},

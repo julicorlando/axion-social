@@ -61,6 +61,21 @@ class CustomerTests(TestCase):
         self.change("social", "delete")
         self.member.refresh_from_db()
 
+    def test_manual(self):
+        self.client.force_login(User.objects.create_user("financeiro@example.org", is_master=True))
+        url = reverse("subscriptions:finance")
+        self.assertContains(self.client.get(url), "Nova fatura")
+        self.client.post(url, {"subscription": self.sub.pk, "amount": "30", "status": "ABERTA",
+                               "due_date": date.today().isoformat(), "reference": "dezembro",
+                               "boleto": SimpleUploadedFile("a.pdf", b"%PDF-1.4\\n%%EOF")})
+        inv = Invoice.objects.get(reference="dezembro")
+        self.assertTrue(inv.billing.boleto)
+        self.client.post(reverse("subscriptions:invoice_paid", args=[inv.pk]))
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, "PAGA")
+        self.assertEqual(inv.billing.method, "Manual")
+        self.assertEqual(self.client.get(reverse("subscriptions:download", args=[inv.pk])).status_code, 404)
+
     def test_pdf(self):
         url = reverse("subscriptions:upload", args=[self.inv.pk])
         self.assertEqual(self.client.post(url).status_code, 403)

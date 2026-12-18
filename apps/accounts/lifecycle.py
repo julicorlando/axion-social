@@ -104,6 +104,9 @@ def change(request, product):
             if action == "delete":
                 if not profile and not user.memberships.exists() and not user.is_master:
                     _clear_sessions(user)
+                    if user.avatar and user.avatar.name.startswith("avatars/"):
+                        avatar = user.avatar
+                        transaction.on_commit(lambda: avatar.storage.delete(avatar.name), robust=True)
                     user.delete()
                     logout(request)
                     messages.success(request, "Conta excluída.")

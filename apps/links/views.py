@@ -2,7 +2,6 @@ import json
 import logging
 import random
 
-from apps.accounts.views import _finish_login, send_email_confirmation
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -16,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_safe
 
+from apps.accounts.views import _finish_login, send_email_confirmation
 from apps.audit.services import log_action
 
 from . import mercadopago as mp
@@ -134,7 +134,9 @@ def panel(request):
 def premium(request):
     profile = _profile(request)
     cfg = LinksSettings.get()
-    sub = profile.subscriptions.exclude(status="pending").first() or profile.subscriptions.first()
+    sub = (profile.subscriptions.filter(status="authorized").first()
+           or profile.subscriptions.filter(status__in=("paused", "pending")).first()
+           or profile.subscriptions.first())
     if request.method == "POST":
         op = request.POST.get("op")
         try:

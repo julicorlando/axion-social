@@ -12,12 +12,17 @@
       <ul class="mt-4 space-y-2 text-sm"><li>✔ Tudo do Grátis</li><li class="flex items-center gap-1">✔ <b>Selo de verificado</b> {% include "links/_verified.html" %}</li><li>✔ <b>Sem anúncios</b></li><li>✔ Sem selo do Axion</li><li>✔ Cancele quando quiser</li></ul>
       {% if profile.is_premium %}
         <div class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/30">Premium ativo{% if profile.premium_until %} até {{ profile.premium_until|date:"d/m/Y" }}{% endif %}.{% if sub and sub.status == "authorized" %} Renovação automática pelo Mercado Pago.{% endif %}</div>
-        {% if sub and sub.status == "authorized" %}<form method="post" class="mt-3" data-confirm="Cancelar a renovação automática? O Premium continua até o fim do período pago.">{% csrf_token %}<button name="op" value="cancelar" class="btn-ghost btn-sm text-red-600">Cancelar assinatura</button></form>{% endif %}
+
       {% elif cfg.mercadopago_ready %}
         <form method="post" class="mt-5">{% csrf_token %}<button name="op" value="assinar" class="btn-primary w-full py-3">Assinar com Mercado Pago</button></form>
         <p class="mt-2 text-xs text-slate-500">Pagamento recorrente mensal no cartão pelo Mercado Pago. O Premium é ativado assim que o pagamento é aprovado.</p>
         {% if sub and sub.status == "pending" and sub.init_point %}<p class="mt-2 text-xs"><a href="{{ sub.init_point }}" class="text-axion underline">Continuar o pagamento iniciado</a></p>{% endif %}
       {% else %}<p class="mt-5 text-sm text-slate-500">As assinaturas abrem em breve.</p>{% endif %}
+      {% if sub and sub.status != "cancelled" %}
+        <form method="post" class="mt-3" data-confirm="Cancelar a assinatura ou adesão pendente?">{% csrf_token %}
+          <button name="op" value="cancelar" class="btn-ghost btn-sm text-red-600">Cancelar {% if sub.status == "pending" %}adesão pendente{% else %}assinatura{% endif %}</button>
+        </form>
+      {% endif %}
     </div>
   </div>
 </div>

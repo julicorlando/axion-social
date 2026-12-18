@@ -32,7 +32,13 @@ class SubscriptionForm(forms.ModelForm):
                    "current_period_end": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
 
+class ContractChoice(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f"{obj.company} · {obj.plan} · #{obj.pk}"
+
+
 class InvoiceForm(forms.ModelForm):
+    subscription = ContractChoice(label="Assinatura", queryset=Subscription.objects.select_related("company", "plan"))
     boleto = forms.FileField(label="Boleto em PDF (até 5 MB)", required=False,
                              widget=forms.FileInput(attrs={"accept": "application/pdf"}))
 
