@@ -9,5 +9,5 @@
   <button class="btn-primary w-full py-3">Criar minha página grátis</button>
 </form>
 <p class="mt-4 text-sm text-slate-500">Já tem conta? <a href="{% url 'accounts:login' %}?next={% url 'links:panel' %}" class="font-semibold text-axion">Entrar</a></p>
-<div class="mt-6 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Grátis:</b> links ilimitados, temas e estatísticas de cliques, com anúncios discretos.<br><b class="text-amber-600">Premium R$ {{ cfg.price_display }}/mês:</b> sem anúncios e sem selo.</div>
+<div class="mt-6 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Grátis:</b> links ilimitados, foto e GIFs, temas e estatísticas de cliques, com anúncios discretos.<br><b class="text-amber-600">Premium R$ {{ cfg.price_display }}/mês:</b> selo de verificado e página sem anúncios.</div>
 {% endblock %}
