@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -43,7 +44,7 @@ def brand_context(company):
     return " ".join(parts)
 
 
-def run(company, user, feature, prompt, max_tokens=1200, checkpoint=None):
+def run(company, user, feature, prompt, max_tokens=1200, checkpoint=None, finalize=None):
     providers = get_providers(company)
     if not providers:
         raise AIUnavailable("Nenhum provedor de IA configurado. Configure em Configurações › Integrações de IA.")
@@ -68,11 +69,15 @@ def run(company, user, feature, prompt, max_tokens=1200, checkpoint=None):
         if not result.text.strip():
             errors.append(f"{config.get_provider_display()}: resposta vazia")
             continue
-        AIUsage.objects.create(company=company, user=user, provider=config.provider, model=config.model,
-                               feature=feature, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
-        AIGeneration.objects.create(company=company, user=user, feature=feature, prompt=prompt[:5000],
-                                    output=result.text)
-        return result.text
+        with transaction.atomic():
+            locked = type(company).objects.select_for_update().get(pk=company.pk)
+            if credits_left(locked) == 0:
+                raise AIUnavailable("Créditos esgotados.")
+            output = finalize(result.text) if finalize else result.text
+            AIUsage.objects.create(company=company, user=user, provider=config.provider, model=config.model,
+                                   feature=feature, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+            AIGeneration.objects.create(company=company, user=user, feature=feature, prompt=prompt[:5000], output=output)
+        return output
     raise AIUnavailable(" | ".join(errors))
 
 
