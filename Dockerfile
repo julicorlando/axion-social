@@ -20,7 +20,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DJANGO_SETTINGS_MODULE=config.settings \
     MEDIA_ROOT=/app/media
 RUN apt-get update \
- && apt-get install -y --no-install-recommends fonts-dejavu-core ffmpeg curl postgresql-client libjpeg62-turbo \
+ && apt-get install -y --no-install-recommends ffmpeg curl postgresql-client libjpeg62-turbo \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system axion && useradd --system --gid axion --home /app axion
 WORKDIR /app

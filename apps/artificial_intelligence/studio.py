@@ -1,7 +1,9 @@
 import io
 import json
 import re
+from pathlib import Path
 
+import reportlab
 from django import forms
 from django.contrib import messages
 from django.http import Http404
@@ -71,7 +73,7 @@ def source_image(company, d):
 
 def font(size):
     try:
-        return ImageFont.truetype("DejaVuSans-Bold.ttf", size)
+        return ImageFont.truetype(str(Path(reportlab.__file__).parent / "fonts" / "VeraBd.ttf"), size)
     except OSError:
         return ImageFont.load_default(size=size)
 
