@@ -25,6 +25,7 @@
       {% else %}{% include "links/_ad.html" with ad=obj %}{% endif %}
     {% empty %}<p class="text-center text-sm opacity-70">Em breve, novos links por aqui.</p>{% endfor %}</div>
     {% if footer_ad %}<div class="mt-8 w-full">{% include "links/_ad.html" with ad=footer_ad %}</div>{% endif %}
+    {% if request.user.pk == profile.user_id %}<div class="mt-6"><a class="btn-secondary btn-sm" href="{% url 'accounts:manage' %}">Desativar ou excluir conta</a></div>{% endif %}
     {% if show_badge %}<a href="{% url 'links:signup' %}" class="mt-10 inline-flex items-center gap-2 rounded-full bg-black/80 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-black"><i data-lucide="link" class="h-3.5 w-3.5"></i> Crie seu link na bio grátis · Axion Links</a>{% endif %}
   </div>
 </div>

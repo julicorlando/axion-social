@@ -56,3 +56,21 @@ class Invoice(TimeStampedModel):
     class Meta:
         ordering = ["-due_date"]
         verbose_name = "fatura"
+
+
+
+class BillingDetails(models.Model):
+    invoice = models.OneToOneField(Invoice, on_delete=models.CASCADE, related_name="billing")
+    boleto = models.BinaryField(blank=True, default=bytes)
+    checkout_url = models.URLField(max_length=1024, blank=True)
+    checkout_until = models.DateTimeField(null=True)
+    payment_id = models.CharField(max_length=64, unique=True, null=True)
+    method = models.CharField(max_length=40, blank=True)
+
+
+class SocialPause(models.Model):
+    user = models.OneToOneField("accounts.User", on_delete=models.CASCADE, related_name="social_pause")
+
+
+class LinkPause(models.Model):
+    profile = models.OneToOneField("links.LinkProfile", on_delete=models.CASCADE, related_name="link_pause")

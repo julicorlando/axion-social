@@ -63,6 +63,7 @@ MENU = [
         ("API", "system_settings:api_keys", "key-round", "api.manage"),
         ("Auditoria", "audit:list", "scroll-text", "audit.view"),
         ("Segurança", "accounts:security", "shield-check", None),
+        ("Minhas faturas", "subscriptions:bills", "receipt", "billing.view"),
         ("Meu plano", "subscriptions:mine", "credit-card", None),
         ("Minha conta", "accounts:account", "user-round", None),
     ]),

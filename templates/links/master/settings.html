@@ -6,7 +6,9 @@
 <div class="grid gap-6 lg:grid-cols-[1fr_380px]">
   <form method="post" class="card card-pad">{% csrf_token %}{% include "components/fields.html" with cols=2 %}<button class="btn-primary mt-6">Salvar</button></form>
   <div class="card card-pad h-fit text-sm"><h2 class="mb-2 font-bold">Mercado Pago</h2>
-    <p>Status: {% if cfg.mercadopago_ready %}<span class="badge bg-emerald-50 text-emerald-700">Configurado</span>{% else %}<span class="badge bg-amber-50 text-amber-700">Pendente</span>{% endif %}</p>
+    <p class="mb-3">As credenciais também recebem as faturas do Axion Social. Ative Pagamentos no Mercado Pago. O checkout informa o endereço de notificação de cada fatura.</p>
+    <p>Faturas do Social · {% if cfg.mp_access_token and cfg.mp_webhook_secret %}Credenciais cadastradas{% else %}Faltam credenciais{% endif %}</p>
+    <p>Links ·  {% if cfg.mercadopago_ready %}<span class="badge bg-emerald-50 text-emerald-700">Configurado</span>{% else %}<span class="badge bg-amber-50 text-amber-700">Pendente</span>{% endif %}</p>
     <ol class="mt-3 list-decimal space-y-1 pl-5 text-slate-600 dark:text-slate-300">
       <li>Em <b>Suas integrações</b> do Mercado Pago, abra sua aplicação e copie o <b>Access Token de produção</b>.</li>
       <li>Em <b>Webhooks</b>, cadastre a URL abaixo marcando os eventos <b>Planos e assinaturas</b> (subscription_preapproval e subscription_authorized_payment).</li>

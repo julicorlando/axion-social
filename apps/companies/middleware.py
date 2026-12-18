@@ -1,3 +1,5 @@
+from django.shortcuts import redirect
+
 from .models import Company, Membership
 
 SESSION_KEY = "current_company_id"
@@ -22,7 +24,18 @@ class CurrentCompanyMiddleware:
             self._resolve(request, user)
         return self.get_response(request)
 
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        match = request.resolver_match
+        if not match or not request.user.is_authenticated or request.user.is_master:
+            return
+        if match.namespace in ("accounts", "links", "core", "subscriptions", "admin"):
+            return
+        if hasattr(request.user, "social_pause"):
+            return redirect("accounts:manage")
+
     def _resolve(self, request, user):
+        if not user.is_master and hasattr(user, "social_pause"):
+            return
         memberships = list(
             Membership.objects.filter(user=user, is_active=True).select_related("company", "company__plan")
         )

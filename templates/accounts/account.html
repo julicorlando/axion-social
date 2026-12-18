@@ -30,4 +30,5 @@
   <p class="muted text-sm" x-show="!enabled">Modo manual. O menu permanece aberto até você recolhê-lo.</p>
   <button class="btn-secondary" type="submit">Salvar preferências do menu</button>
 </form>
+<div class="mt-6 flex flex-wrap gap-3"><a class="btn-secondary btn-sm" href="{% url 'subscriptions:bills' %}">Minhas faturas</a><a class="btn-secondary btn-sm" href="{% url 'accounts:manage' %}">Desativar ou excluir conta</a></div>
 {% endblock %}

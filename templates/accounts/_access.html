@@ -1,0 +1,27 @@
+<section class="card card-pad space-y-4">
+  <h2 class="text-xl font-bold">{{ label }} {% if paused %}<span class="badge">Desativada</span>{% endif %}</h2>
+  {% if product == "links" %}
+    <p>Desativar oculta /l/{{ profile.slug }}/, seus links e imagens. <a class="text-axion underline" href="{% url 'links:premium' %}">Gerenciar Premium</a></p>
+  {% else %}
+    <p>Desativar encerra suas sessões e pausa seu acesso às empresas. Para reativar, entre em Gerenciar contas pelo rodapé do site.</p>
+  {% endif %}
+  <form method="post" action="{% url 'accounts:change_access' product %}" class="flex flex-wrap items-end gap-3">
+    {% csrf_token %}
+    <label>Senha atual<input name="password" type="password" autocomplete="current-password" required></label>
+    {% if paused %}<button name="action" value="resume" class="btn-primary">Reativar conta</button>
+    {% else %}<button name="action" value="pause" class="btn-secondary">Desativar conta</button>{% endif %}
+  </form>
+  <details class="border-t pt-4">
+    <summary class="cursor-pointer font-semibold text-red-600">Excluir conta do {{ label }}</summary>
+    <form method="post" action="{% url 'accounts:change_access' product %}" class="mt-4 space-y-4">
+      {% csrf_token %}
+      <p><strong>Exclusão definitiva.</strong>
+      {% if product == "links" %}Apaga a página, imagens, links, estatísticas e histórico local do Premium. Cancele o Premium antes.
+      {% else %}Remove seu acesso a todas as empresas. Os dados das empresas, agendamentos e faturas permanecem. O Instagram não será excluído.{% endif %}
+      Se você usa os dois serviços, o outro continua disponível. Ao excluir o último, seu login também será apagado.</p>
+      <label class="block">Senha atual<input type="password" name="password" autocomplete="current-password" required></label>
+      <label class="block">Digite EXCLUIR<input name="confirm" pattern="EXCLUIR" autocomplete="off" required></label>
+      <button class="btn-secondary text-red-600" name="action" value="delete">Excluir definitivamente do {{ label }}</button>
+    </form>
+  </details>
+</section>

@@ -1,10 +1,16 @@
 from django.urls import path
 
-from . import views
+from . import billing, views
 
 app_name = "subscriptions"
 
 urlpatterns = [
+    path("faturas/", billing.bills, name="bills"),
+    path("faturas/<int:pk>/boleto/", billing.download, name="download"),
+    path("faturas/<int:pk>/pagar/", billing.checkout, name="checkout"),
+    path("faturas/<int:pk>/consultar/", billing.refresh, name="refresh"),
+    path("mercadopago/webhook/", billing.hook, name="mp_hook"),
+    path("master/financeiro/<int:pk>/boleto/", billing.upload, name="upload"),
     path("meu-plano/", views.my_plan, name="mine"),
     path("master/planos/", views.plans, name="plans"),
     path("master/planos/<int:pk>/", views.plans, name="plan_edit"),

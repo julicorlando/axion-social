@@ -1,0 +1,15 @@
+{% extends "public/_public_layout.html" %}
+{% block title %}Gerenciar contas{% endblock %}
+{% block page %}
+<main class="mx-auto max-w-3xl space-y-6 px-5 py-10">
+  <h1 class="page-title">Gerenciar contas</h1>
+  <p class="muted">{{ user.email }} · A desativação é reversível. As assinaturas e cobranças continuam até o cancelamento.</p>
+  {% if profile %}
+    {% include "accounts/_access.html" with product="links" label="Axion Links" paused=profile.link_pause %}
+  {% endif %}
+  {% if not user.is_master and social or not user.is_master and not profile %}
+    {% include "accounts/_access.html" with product="social" label="Axion Social" paused=user.social_pause %}
+  {% endif %}
+  {% if user.is_master %}<p>A conta master é protegida. Para alterar o acesso administrativo, use a gestão de usuários.</p>{% endif %}
+</main>
+{% endblock %}

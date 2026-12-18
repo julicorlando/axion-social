@@ -134,7 +134,9 @@ def panel(request):
 def premium(request):
     profile = _profile(request)
     cfg = LinksSettings.get()
-    sub = profile.subscriptions.exclude(status="pending").first() or profile.subscriptions.first()
+    sub = (profile.subscriptions.filter(status="authorized").first()
+           or profile.subscriptions.filter(status__in=("paused", "pending")).first()
+           or profile.subscriptions.first())
     if request.method == "POST":
         op = request.POST.get("op")
         try:
@@ -197,7 +199,7 @@ def _pick_ads(cfg):
 
 def public(request, slug):
     profile = get_object_or_404(LinkProfile.objects.select_related("user"), slug=slug.lower())
-    if profile.is_suspended or not profile.user.is_active:
+    if profile.is_suspended or hasattr(profile, "link_pause") or not profile.user.is_active:
         return render(request, "links/unavailable.html", status=404)
     preview = request.GET.get("previa") == "1"
     if not preview:
@@ -253,7 +255,7 @@ def ad_image(request, pk):
 
 
 def _public_profile(slug):
-    return get_object_or_404(LinkProfile, slug=slug.lower(), is_suspended=False, user__is_active=True)
+    return get_object_or_404(LinkProfile, slug=slug.lower(), is_suspended=False, link_pause__isnull=True, user__is_active=True)
 
 
 @require_safe
@@ -273,7 +275,8 @@ def item_image(request, slug, pk):
 
 
 def click(request, slug, pk):
-    item = get_object_or_404(LinkItem, pk=pk, profile__slug=slug.lower(), profile__is_suspended=False, active=True)
+    item = get_object_or_404(LinkItem, pk=pk, profile__slug=slug.lower(), profile__is_suspended=False,
+                             profile__link_pause__isnull=True, profile__user__is_active=True, active=True)
     LinkItem.objects.filter(pk=item.pk).update(clicks=F("clicks") + 1)
     LinkClick.objects.create(item=item, referrer=(request.META.get("HTTP_REFERER") or "")[:60])
     return redirect(item.url)
@@ -295,6 +298,10 @@ def mp_webhook(request):
         body = json.loads(request.body or b"{}")
     except ValueError:
         return HttpResponseBadRequest()
+    if request.GET.get("type") == "payment":
+        from apps.subscriptions.billing import hook
+
+        return hook(request)
     kind = body.get("type") or body.get("topic") or request.GET.get("type") or request.GET.get("topic") or ""
     data_id = str((body.get("data") or {}).get("id") or request.GET.get("data.id") or request.GET.get("id") or "")
     if not data_id:
