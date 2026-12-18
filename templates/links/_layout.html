@@ -1,0 +1,19 @@
+{% extends "base_public.html" %}{% load static %}
+{% block content %}
+<header class="border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
+  <div class="mx-auto flex h-16 max-w-5xl items-center gap-3 px-5">
+    <a href="{% url 'links:panel' %}" class="flex items-center gap-2"><img src="{% static 'img/logo-mark.svg' %}" class="h-8 w-8" alt=""><span class="font-display font-extrabold tracking-[.12em]">AXION <span class="font-normal text-axion">LINKS</span></span></a>
+    {% if user.is_authenticated %}
+    <nav class="ml-auto flex items-center gap-1 text-sm">
+      <a href="{% url 'links:panel' %}" class="btn-ghost btn-sm">Minha página</a>
+      <a href="{% url 'links:premium' %}" class="btn-ghost btn-sm"><i data-lucide="crown" class="h-4 w-4 text-amber-500"></i> Premium</a>
+      {% if user.memberships.exists or user.is_master %}<a href="{% url 'dashboard:home' %}" class="btn-ghost btn-sm">Axion Social</a>{% endif %}
+      <a href="{% url 'accounts:account' %}" class="btn-ghost btn-sm" aria-label="Minha conta"><i data-lucide="user-round" class="h-4 w-4"></i></a>
+      <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button class="btn-ghost btn-sm">Sair</button></form>
+    </nav>
+    {% else %}<a href="{% url 'accounts:login' %}?next={% url 'links:panel' %}" class="btn-secondary btn-sm ml-auto">Entrar</a>{% endif %}
+  </div>
+</header>
+<main class="mx-auto max-w-5xl px-5 py-8">{% block page %}{% endblock %}</main>
+<footer class="py-8 text-center text-xs text-slate-500"><a href="{% url 'core:terms' %}">Termos de uso</a> · <a href="{% url 'core:privacy' %}">Privacidade</a> · Axion Web Digital</footer>
+{% endblock %}

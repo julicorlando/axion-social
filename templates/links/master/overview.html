@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Link na bio público{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div><h1 class="page-title">Link na bio público</h1><p class="muted">Páginas criadas em /l/…, planos, anúncios e assinaturas Premium (Mercado Pago).</p></div>
+  <div class="flex gap-2"><a href="{% url 'links:master_ads' %}" class="btn-secondary"><i data-lucide="megaphone" class="h-4 w-4"></i> Anúncios</a><a href="{% url 'links:master_settings' %}" class="btn-secondary"><i data-lucide="settings" class="h-4 w-4"></i> Configurações</a><a href="{% url 'links:signup' %}" target="_blank" class="btn-ghost">Página de cadastro</a></div>
+</div>
+{% if not cfg.mercadopago_ready %}<div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Mercado Pago ainda não configurado: o botão de assinar fica oculto. <a class="underline" href="{% url 'links:master_settings' %}">Configurar agora</a>.</div>{% endif %}
+<div class="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
+  <div class="card card-pad"><div class="text-xs text-slate-500">Páginas</div><div class="text-2xl font-bold">{{ stats.profiles }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Premium ativos</div><div class="text-2xl font-bold">{{ stats.premium }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Receita mensal</div><div class="text-2xl font-bold">R$ {{ stats.mrr|floatformat:2 }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Visitas</div><div class="text-2xl font-bold">{{ stats.views }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Impressões de anúncio</div><div class="text-2xl font-bold">{{ stats.ad_impressions }}</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Cliques em anúncio</div><div class="text-2xl font-bold">{{ stats.ad_clicks }}</div></div>
+</div>
+<form method="get" class="mb-4 flex flex-wrap gap-2"><input name="q" value="{{ q }}" placeholder="Buscar por endereço, nome ou e-mail" class="!w-72">
+  <select name="plano" class="!w-auto"><option value="">Todos os planos</option><option value="GRATIS" {% if plano == 'GRATIS' %}selected{% endif %}>Grátis</option><option value="PREMIUM" {% if plano == 'PREMIUM' %}selected{% endif %}>Premium</option><option value="suspensas" {% if plano == 'suspensas' %}selected{% endif %}>Suspensas</option></select><button class="btn-secondary">Filtrar</button></form>
+<div class="card overflow-x-auto"><table class="table"><thead><tr><th>Página</th><th>Dono</th><th>Plano</th><th>Visitas</th><th>Criada</th><th></th></tr></thead><tbody>
+{% for p in page %}<tr><td><a href="{% url 'links:public' p.slug %}" target="_blank" class="font-semibold text-axion">/l/{{ p.slug }}</a><div class="text-xs text-slate-500">{{ p.title }}</div></td><td>{{ p.user.full_name }}<div class="text-xs text-slate-500">{{ p.user.email }}</div></td>
+<td>{% if p.is_suspended %}<span class="badge bg-red-50 text-red-700">Suspensa</span>{% elif p.is_premium %}<span class="badge bg-amber-50 text-amber-700">Premium{% if p.premium_manual %} (manual){% endif %}</span>{% else %}<span class="badge bg-slate-100 text-slate-600 dark:bg-slate-800">Grátis</span>{% endif %}</td>
+<td>{{ p.views }}</td><td class="text-xs">{{ p.created_at|date:"d/m/Y" }}</td><td class="text-right"><a href="{% url 'links:master_profile' p.pk %}" class="btn-ghost btn-sm">Gerenciar</a></td></tr>
+{% empty %}<tr><td colspan="6" class="muted">Nenhuma página ainda.</td></tr>{% endfor %}</tbody></table></div>
+{% if page.has_other_pages %}<div class="mt-4 flex gap-2">{% if page.has_previous %}<a class="btn-ghost btn-sm" href="?page={{ page.previous_page_number }}&q={{ q }}&plano={{ plano }}">Anterior</a>{% endif %}{% if page.has_next %}<a class="btn-ghost btn-sm" href="?page={{ page.next_page_number }}&q={{ q }}&plano={{ plano }}">Próxima</a>{% endif %}</div>{% endif %}
+{% if payments %}<h2 class="mb-3 mt-8 font-bold">Últimos pagamentos</h2><div class="card overflow-x-auto"><table class="table"><thead><tr><th>Página</th><th>Status</th><th>Valor</th><th>Data</th></tr></thead><tbody>{% for pay in payments %}<tr><td>/l/{{ pay.subscription.profile.slug }}</td><td>{{ pay.status }}</td><td>R$ {{ pay.amount|floatformat:2 }}</td><td>{{ pay.paid_at|default:pay.created_at|date:"d/m/Y H:i" }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endblock %}

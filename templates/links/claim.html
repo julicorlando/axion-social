@@ -1,0 +1,7 @@
+{% extends "links/_layout.html" %}
+{% block title %}Criar minha página de links{% endblock %}
+{% block page %}
+<div class="mx-auto max-w-md card card-pad"><h1 class="text-2xl font-bold">Escolha o endereço da sua página</h1>
+<p class="muted mt-1 mb-5">Ela vai ficar em <b>{{ request.get_host }}/l/<span class="text-axion">seuendereco</span></b></p>
+<form method="post" class="space-y-4">{% csrf_token %}{% include "components/fields.html" %}<button class="btn-primary w-full">Criar página</button></form></div>
+{% endblock %}

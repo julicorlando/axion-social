@@ -1,0 +1,237 @@
+import hashlib
+import hmac
+import json
+from datetime import timedelta
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.cache import cache
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.links import mercadopago as mp
+from apps.links.models import LinkAd, LinkItem, LinkProfile, LinksSettings, LinkSubscription
+from apps.links.tasks import links_daily_maintenance
+
+from .factories import PASSWORD, make_company, make_user
+
+
+class FakeResp:
+    def __init__(self, data, status=200):
+        self._d, self.status_code = data, status
+
+    def json(self):
+        return self._d
+
+
+class FakeMP:
+    def __init__(self, routes):
+        self.routes, self.calls = routes, []
+
+    def __call__(self, *a, **kw):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def request(self, method, path, **kw):
+        self.calls.append((method, path, kw.get("json")))
+        return FakeResp(self.routes[(method, path)])
+
+
+def signup(client, slug="anaclara", email="ana@exemplo.com"):
+    return client.post(reverse("links:signup"), {"full_name": "Ana Clara", "email": email, "password": "Senha-forte-123",
+                                                 "slug": slug, "accept": "on"})
+
+
+class SignupAndPageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_cadastro_cria_pagina_e_entra_no_painel(self):
+        r = signup(self.client)
+        self.assertRedirects(r, reverse("links:panel"), fetch_redirect_response=False)
+        p = LinkProfile.objects.get(slug="anaclara")
+        self.assertEqual(p.plan, LinkProfile.PLAN_FREE)
+        self.assertEqual(len(mail.outbox), 1)  # confirmação de e-mail
+        self.assertEqual(self.client.get(reverse("links:panel")).status_code, 200)
+        # usuário só do link na bio não cai na tela "sem empresa"
+        self.assertRedirects(self.client.get(reverse("companies:none")), reverse("links:panel"))
+
+    def test_enderecos_invalidos_ou_reservados(self):
+        for slug in ("admin", "ab", "Com Espaço", "painel"):
+            r = signup(self.client, slug=slug, email=f"{len(slug)}x@a.com")
+            self.assertEqual(r.status_code, 200, slug)
+        signup(self.client, slug="maria")
+        self.client.logout()
+        r = signup(self.client, slug="maria", email="outra@a.com")
+        self.assertContains(r, "já está em uso")
+
+    def test_cadastro_fechado_pelo_master(self):
+        cfg = LinksSettings.get()
+        cfg.signup_open = False
+        cfg.save()
+        self.assertEqual(self.client.get(reverse("links:signup")).status_code, 403)
+
+    def test_painel_adiciona_link_e_pagina_publica_conta_cliques(self):
+        signup(self.client)
+        self.client.post(reverse("links:panel"), {"form": "link", "label": "Agendar", "url": "applanner.com.br",
+                                                  "icon": "calendar-check"})
+        item = LinkItem.objects.get()
+        self.assertEqual(item.url, "https://applanner.com.br")
+        self.assertContains(self.client.get("/l/anaclara/"), "Agendar")
+        r = self.client.get(f"/l/anaclara/ir/{item.pk}/")
+        self.assertEqual(r["Location"], "https://applanner.com.br")
+        item.refresh_from_db()
+        self.assertEqual(item.clicks, 1)
+
+    def test_link_javascript_recusado(self):
+        signup(self.client)
+        self.client.post(reverse("links:panel"), {"form": "link", "label": "X", "url": "javascript:alert(1)", "icon": "link"})
+        self.assertFalse(LinkItem.objects.exists())
+
+    def test_anuncios_so_no_gratis(self):
+        signup(self.client)
+        p = LinkProfile.objects.get()
+        for i in range(4):
+            LinkItem.objects.create(profile=p, label=f"Link {i}", url="https://a.com", position=i)
+        ad = LinkAd.objects.create(name="Loja", title="Promoção da Loja X", url="https://loja.com",
+                                   placement=LinkAd.PLACE_BETWEEN)
+        r = self.client.get("/l/anaclara/")
+        self.assertContains(r, "Promoção da Loja X")
+        self.assertContains(r, "Crie seu link na bio grátis")
+        ad.refresh_from_db()
+        self.assertEqual(ad.impressions, 1)
+        self.assertEqual(self.client.get(f"/l/anuncio/{ad.pk}/")["Location"], "https://loja.com")
+        p.plan, p.premium_until = LinkProfile.PLAN_PREMIUM, timezone.now() + timedelta(days=10)
+        p.save()
+        r = self.client.get("/l/anaclara/")
+        self.assertNotContains(r, "Promoção da Loja X")
+        self.assertNotContains(r, "Crie seu link na bio grátis")
+
+    def test_anuncio_fora_do_periodo_nao_aparece(self):
+        signup(self.client)
+        LinkAd.objects.create(name="Velho", title="Acabou", url="https://x.com", placement=LinkAd.PLACE_TOP,
+                              ends_at=timezone.now() - timedelta(days=1))
+        self.assertNotContains(self.client.get("/l/anaclara/"), "Acabou")
+
+    def test_pagina_suspensa(self):
+        signup(self.client)
+        LinkProfile.objects.update(is_suspended=True)
+        self.assertEqual(self.client.get("/l/anaclara/").status_code, 404)
+
+    def test_landing_tem_chamada(self):
+        r = self.client.get("/")
+        self.assertContains(r, "Crie seu link na bio gratuitamente")
+        self.assertContains(r, reverse("links:signup"))
+
+
+class MasterTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.master = get_user_model().objects.create_user(email="master@a.com", password=PASSWORD, full_name="M",
+                                                           is_master=True)
+        self.normal = make_user("adm@a.com", make_company())
+
+    def test_area_master_restrita(self):
+        self.client.login(email=self.normal.email, password=PASSWORD)
+        self.assertEqual(self.client.get(reverse("links:master")).status_code, 403)
+        self.client.login(email=self.master.email, password=PASSWORD)
+        self.assertEqual(self.client.get(reverse("links:master")).status_code, 200)
+
+    def test_master_cria_anuncio_e_configura_mercado_pago(self):
+        self.client.login(email=self.master.email, password=PASSWORD)
+        r = self.client.post(reverse("links:master_ads"), {"name": "A", "title": "T", "url": "https://x.com", "cta": "Ver",
+                                                          "placement": "TOPO", "weight": 2, "active": "on"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(LinkAd.objects.count(), 1)
+        self.client.post(reverse("links:master_settings"), {"signup_open": "on", "premium_price": "49.90", "ad_every": 3,
+                                                           "grace_days": 3, "mp_access_token": "APP_USR-1",
+                                                           "mp_webhook_secret": "seg"})
+        self.client.post(reverse("links:master_settings"), {"signup_open": "on", "premium_price": "39.90", "ad_every": 3,
+                                                           "grace_days": 3, "mp_access_token": "", "mp_webhook_secret": ""})
+        cfg = LinksSettings.get()
+        self.assertEqual((cfg.mp_access_token, cfg.mp_webhook_secret, str(cfg.premium_price)), ("APP_USR-1", "seg", "39.90"))
+
+    def test_master_concede_premium_manual(self):
+        signup(self.client)
+        p = LinkProfile.objects.get()
+        self.client.login(email=self.master.email, password=PASSWORD)
+        self.client.post(reverse("links:master_profile", args=[p.pk]), {"plan": "PREMIUM", "premium_manual": "on"})
+        p.refresh_from_db()
+        self.assertTrue(p.is_premium)
+
+
+class MercadoPagoTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        cfg = LinksSettings.get()
+        cfg.mp_access_token, cfg.mp_webhook_secret = "APP_USR-x", ""
+        cfg.save()
+        signup(self.client)
+        self.profile = LinkProfile.objects.get()
+
+    def test_assinar_redireciona_para_checkout(self):
+        fake = FakeMP({("POST", "/preapproval"): {"id": "pre1", "status": "pending",
+                                                  "init_point": "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=pre1"}})
+        with mock.patch("apps.links.mercadopago.httpx.Client", fake):
+            r = self.client.post(reverse("links:premium"), {"op": "assinar"})
+        self.assertTrue(r["Location"].startswith("https://www.mercadopago.com.br/"))
+        body = fake.calls[0][2]
+        self.assertEqual(body["auto_recurring"]["transaction_amount"], 49.9)
+        self.assertEqual(body["external_reference"], f"links:{self.profile.pk}")
+        self.assertEqual(LinkSubscription.objects.get().status, "pending")
+
+    def _webhook(self, kind, data_id, routes, headers=None):
+        with mock.patch("apps.links.mercadopago.httpx.Client", FakeMP(routes)):
+            return self.client.post(reverse("links:mp_webhook"), json.dumps({"type": kind, "data": {"id": data_id}}),
+                                    content_type="application/json", **(headers or {}))
+
+    def test_webhook_autoriza_e_cancela(self):
+        LinkSubscription.objects.create(profile=self.profile, preapproval_id="pre1", amount=49.9)
+        nxt = (timezone.now() + timedelta(days=30)).isoformat()
+        r = self._webhook("subscription_preapproval", "pre1", {("GET", "/preapproval/pre1"): {
+            "id": "pre1", "status": "authorized", "next_payment_date": nxt, "external_reference": f"links:{self.profile.pk}"}})
+        self.assertEqual(r.status_code, 200)
+        self.profile.refresh_from_db()
+        self.assertTrue(self.profile.is_premium)
+        self._webhook("subscription_authorized_payment", "pay1", {("GET", "/authorized_payments/pay1"): {
+            "id": "pay1", "preapproval_id": "pre1", "transaction_amount": 49.9, "payment": {"status": "approved"}}})
+        self.assertEqual(LinkSubscription.objects.get().payments.count(), 1)
+        self._webhook("subscription_preapproval", "pre1", {("GET", "/preapproval/pre1"): {
+            "id": "pre1", "status": "cancelled", "next_payment_date": nxt}})
+        self.profile.refresh_from_db()
+        self.assertTrue(self.profile.is_premium)  # mantém até o fim do período pago
+        self.profile.premium_until = timezone.now() - timedelta(minutes=1)
+        self.profile.save()
+        with mock.patch("apps.links.mercadopago.httpx.Client", FakeMP({("GET", "/preapproval/pre1"): {
+                "id": "pre1", "status": "cancelled"}})):
+            links_daily_maintenance()
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.plan, LinkProfile.PLAN_FREE)
+
+    def test_webhook_com_assinatura_secreta(self):
+        cfg = LinksSettings.get()
+        cfg.mp_webhook_secret = "segredo"
+        cfg.save()
+        LinkSubscription.objects.create(profile=self.profile, preapproval_id="pre9", amount=49.9)
+        routes = {("GET", "/preapproval/pre9"): {"id": "pre9", "status": "authorized"}}
+        self.assertEqual(self._webhook("subscription_preapproval", "pre9", routes).status_code, 401)
+        manifest = "id:pre9;request-id:req-1;ts:1700000000;"
+        sig = hmac.new(b"segredo", manifest.encode(), hashlib.sha256).hexdigest()
+        r = self._webhook("subscription_preapproval", "pre9", routes,
+                          {"HTTP_X_SIGNATURE": f"ts=1700000000,v1={sig}", "HTTP_X_REQUEST_ID": "req-1"})
+        self.assertEqual(r.status_code, 200)
+
+    def test_premium_manual_nao_e_alterado_pelo_mercado_pago(self):
+        self.profile.plan, self.profile.premium_manual = LinkProfile.PLAN_PREMIUM, True
+        self.profile.save()
+        sub = LinkSubscription.objects.create(profile=self.profile, preapproval_id="pre2", amount=49.9)
+        mp.apply_preapproval({"id": sub.preapproval_id, "status": "cancelled"})
+        self.profile.refresh_from_db()
+        self.assertTrue(self.profile.is_premium)

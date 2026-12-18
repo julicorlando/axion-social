@@ -70,6 +70,8 @@ MENU = [
         ("Empresas", "companies:master_list", "building", "master"),
         ("Usuários", "companies:master_users", "users-round", "master"),
         ("Planos", "subscriptions:plans", "package", "master"),
+        ("Link na bio público", "links:master", "link", "master"),
+        ("Anúncios do Link na bio", "links:master_ads", "megaphone", "master"),
         ("Assinaturas", "subscriptions:subscriptions", "repeat", "master"),
         ("Financeiro", "subscriptions:finance", "wallet", "master"),
         ("Consumo de IA", "ai:usage", "cpu", "master"),

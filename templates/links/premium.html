@@ -1,0 +1,24 @@
+{% extends "links/_layout.html" %}
+{% block title %}Premium{% endblock %}
+{% block page %}
+<div class="mx-auto max-w-3xl">
+  <h1 class="page-title">Axion Links Premium</h1><p class="muted mb-6">Sua página com a sua cara, sem anúncios.</p>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card card-pad {% if not profile.is_premium %}ring-2 ring-slate-200 dark:ring-slate-700{% endif %}"><div class="font-bold">Grátis</div><div class="mt-1 text-3xl font-extrabold">R$ 0</div>
+      <ul class="mt-4 space-y-2 text-sm"><li>✔ Links ilimitados</li><li>✔ Temas e cores</li><li>✔ Estatísticas de cliques</li><li class="text-slate-500">• Exibe anúncios</li><li class="text-slate-500">• Selo "Crie seu link grátis"</li></ul>
+      {% if not profile.is_premium %}<div class="mt-4 badge bg-slate-100 text-slate-600 dark:bg-slate-800">Seu plano atual</div>{% endif %}</div>
+    <div class="card card-pad ring-2 ring-amber-400"><div class="flex items-center gap-2 font-bold"><i data-lucide="crown" class="h-5 w-5 text-amber-500"></i> Premium</div>
+      <div class="mt-1 text-3xl font-extrabold">R$ {{ cfg.price_display }}<span class="text-base font-normal text-slate-500">/mês</span></div>
+      <ul class="mt-4 space-y-2 text-sm"><li>✔ Tudo do Grátis</li><li>✔ <b>Sem anúncios</b></li><li>✔ Sem selo do Axion</li><li>✔ Cancele quando quiser</li></ul>
+      {% if profile.is_premium %}
+        <div class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/30">Premium ativo{% if profile.premium_until %} até {{ profile.premium_until|date:"d/m/Y" }}{% endif %}.{% if sub and sub.status == "authorized" %} Renovação automática pelo Mercado Pago.{% endif %}</div>
+        {% if sub and sub.status == "authorized" %}<form method="post" class="mt-3" data-confirm="Cancelar a renovação automática? O Premium continua até o fim do período pago.">{% csrf_token %}<button name="op" value="cancelar" class="btn-ghost btn-sm text-red-600">Cancelar assinatura</button></form>{% endif %}
+      {% elif cfg.mercadopago_ready %}
+        <form method="post" class="mt-5">{% csrf_token %}<button name="op" value="assinar" class="btn-primary w-full py-3">Assinar com Mercado Pago</button></form>
+        <p class="mt-2 text-xs text-slate-500">Pagamento recorrente mensal no cartão pelo Mercado Pago. O Premium é ativado assim que o pagamento é aprovado.</p>
+        {% if sub and sub.status == "pending" and sub.init_point %}<p class="mt-2 text-xs"><a href="{{ sub.init_point }}" class="text-axion underline">Continuar o pagamento iniciado</a></p>{% endif %}
+      {% else %}<p class="mt-5 text-sm text-slate-500">As assinaturas abrem em breve.</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
