@@ -39,7 +39,7 @@ class ProviderForm(forms.ModelForm):
 @company_required("ai.use")
 def hub(request):
     return render(request, "ai/hub.html", {
-        "provider": services.get_provider(request.company), "credits": services.credits_left(request.company),
+        "provider": services.get_provider(request.company), "credits": services.credits_left(request.company, request.user),
         "recent": AIGeneration.objects.filter(company=request.company)[:10],
     })
 

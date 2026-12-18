@@ -3,7 +3,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from apps.analytics import selectors
-from apps.artificial_intelligence.models import AIUsage
+from apps.artificial_intelligence.services import month_usage
 from apps.campaigns.models import Campaign
 from apps.companies.mixins import company_required
 from apps.publications.models import Publication, PublicationStatus
@@ -47,8 +47,7 @@ def home(request):
     )
     selected_accounts = accounts.filter(pk=account.pk) if account else accounts.none()
     followers = account.followers_count if account else None
-    month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    ai_used = AIUsage.objects.filter(company=company, created_at__gte=month_start, success=True).count()
+    ai_used = month_usage(company).count()
     ctx = {
         "period_key": key, "periods": selectors.PERIODS, "start": start, "end": end, "accounts": accounts,
         "account": account, "campaigns": campaigns, "dashboard_profile_only": True,

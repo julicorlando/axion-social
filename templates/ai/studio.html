@@ -4,15 +4,15 @@
 <a href="{% url 'ai:hub' %}" class="btn-ghost btn-sm mb-4">← Axion AI</a>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <h1 class="page-title">Estúdio de imagens e posts</h1>
-  {% if credits is not None %}<span class="badge bg-axion-50 text-axion-700">{{ credits }} créditos disponíveis</span>{% endif %}
+  {% if user.is_master %}<span class="badge">∞ Créditos ilimitados</span>{% elif credits is not None %}<span class="badge bg-axion-50 text-axion-700">{{ credits }} créditos disponíveis</span>{% endif %}
 </div>
 <div class="grid gap-6 lg:grid-cols-2">
   <form class="card card-pad" method="post" enctype="multipart/form-data" x-data="{busy:false}" @submit="busy=true">
     {% csrf_token %}
     {% include "components/fields.html" %}
-    <p class="muted my-4 text-sm">Cada versão salva usa 1 crédito. O original permanece intacto. Nada é publicado automaticamente.</p>
+    <p class="muted my-4 text-sm">{% if not user.is_master %}Cada versão salva usa 1 crédito.{% endif %} O original permanece intacto. Nada é publicado automaticamente.</p>
     <button type="submit" class="btn-primary w-full" :disabled="busy" {% if credits == 0 %}disabled{% endif %}>
-      <span x-show="!busy">Gerar nova versão · 1 crédito</span><span x-cloak x-show="busy">Criando sua versão…</span>
+      <span x-show="!busy">Gerar nova versão{% if not user.is_master %} · 1 crédito{% endif %}</span><span x-cloak x-show="busy">Criando sua versão…</span>
     </button>
   </form>
   <section class="card card-pad space-y-4 self-start">

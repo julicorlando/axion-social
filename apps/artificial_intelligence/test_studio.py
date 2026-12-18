@@ -14,7 +14,8 @@ from apps.media_library.models import MediaAsset
 from apps.publications.models import Publication
 from apps.subscriptions.models import Plan
 
-from .models import AIProviderConfig, AIUsage
+from . import services
+from .models import AIProviderConfig, AIUsage, CreditLimit
 from .providers import AIResult
 
 
@@ -64,3 +65,30 @@ class StudioTests(TestCase):
         photo = SimpleUploadedFile("foto.png", buffer.getvalue(), content_type="image/png")
         self.client.post(self.url, self.data | {"upload": photo, "mode": "post"})
         self.assertFalse(AIUsage.objects.filter(success=True).exists())
+
+    @patch("apps.artificial_intelligence.services.generate")
+    def test_limits(self, generate):
+        generate.return_value = AIResult("Teste")
+        master = User.objects.create_user("masterstudio@example.org", is_master=True)
+        member = self.user.memberships.get()
+        url = reverse("ai:quota", args=[member.pk])
+        self.assertEqual(self.client.post(url, {"monthly": 5}).status_code, 403)
+        self.client.force_login(master)
+        self.assertContains(self.client.get(reverse("ai:hub")), "Créditos ilimitados")
+        self.assertContains(self.client.get(reverse("companies:master_users")), "Salvar limite")
+        self.client.post(url, {"monthly": 1})
+        self.assertEqual(services.credits_left(self.company, self.user), 1)
+        services.run(self.company, self.user, "imagem", "teste")
+        with self.assertRaises(services.AIUnavailable):
+            services.run(self.company, self.user, "post", "teste")
+        for _ in range(3):
+            services.run(self.company, master, "post", "teste")
+        self.assertEqual(services.credits_left(self.company), 1)
+        self.assertIsNone(services.credits_left(self.company, master))
+        self.client.post(url, {"monthly": 0})
+        self.assertEqual(CreditLimit.objects.get().monthly, 0)
+        self.client.post(url, {"monthly": ""})
+        self.assertEqual(services.credits_left(self.company, self.user), 1)
+        services.run(self.company, self.user, "imagem", "teste")
+        self.assertEqual(services.credits_left(self.company), 0)
+        services.run(self.company, master, "post", "teste")

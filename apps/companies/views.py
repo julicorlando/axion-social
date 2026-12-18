@@ -180,7 +180,7 @@ def master_company_status(request, pk, action):
 @_master
 def master_users(request):
     q = request.GET.get("q", "")
-    users = User.objects.prefetch_related("memberships__company").order_by("full_name")
+    users = User.objects.prefetch_related("memberships__company", "memberships__credit_limit").order_by("full_name")
     if q:
         users = users.filter(email__icontains=q) | users.filter(full_name__icontains=q)
     return render(request, "companies/master_users.html", {"users": users, "q": q})

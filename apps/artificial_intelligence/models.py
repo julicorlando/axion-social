@@ -30,6 +30,7 @@ class AIProviderConfig(TimeStampedModel):
 
 
 class AIUsage(models.Model):
+    counts_for_quota = models.BooleanField(default=True)
     company = models.ForeignKey("companies.Company", null=True, on_delete=models.CASCADE, related_name="ai_usage")
     user = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
     provider = models.CharField(max_length=20)
@@ -57,3 +58,8 @@ class AIGeneration(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class CreditLimit(models.Model):
+    membership = models.OneToOneField("companies.Membership", on_delete=models.CASCADE, related_name="credit_limit")
+    monthly = models.PositiveIntegerField()
