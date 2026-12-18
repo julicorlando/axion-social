@@ -6,7 +6,7 @@
     {% if company.logo %}<img src="{{ company.logo.url }}" alt="{{ page.title }}" class="h-24 w-24 rounded-full bg-white object-contain p-2 shadow-lg">
     {% elif account.profile_picture_url %}<img src="{{ account.profile_picture_url }}" alt="{{ page.title }}" class="h-24 w-24 rounded-full object-cover shadow-lg">
     {% else %}<div class="flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold text-white shadow-lg" style="background: {{ page.button_color }}">{{ page.title|slice:":1" }}</div>{% endif %}
-    <h1 class="mt-4 text-center text-2xl font-bold">{{ page.title }}</h1>
+    <h1 class="mt-4 flex items-center justify-center gap-1.5 text-center text-2xl font-bold">{{ page.title }}{% include "links/_verified.html" %}</h1>
     {% if page.subtitle %}<p class="mt-1 text-center text-sm opacity-75">{{ page.subtitle }}</p>{% endif %}
     {% if account %}<a href="https://instagram.com/{{ account.username }}" target="_blank" rel="noopener" class="mt-2 text-sm opacity-75 hover:opacity-100">@{{ account.username }}</a>{% endif %}
     <div class="mt-8 w-full space-y-3">{% for l in links %}

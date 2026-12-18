@@ -14,22 +14,56 @@ MAX_IMAGE = 4 * 1024 * 1024
 MAX_GIF_FRAMES = 400
 
 
-def _clean_gif(im, size):
-    """Mantém a animação do GIF, reduzindo os quadros se passarem do tamanho máximo."""
-    if getattr(im, "n_frames", 1) > MAX_GIF_FRAMES:
+def _encode_gif(frames, durations, loop):
+    """Grava o GIF com uma paleta única (montada de vários quadros) e só a diferença entre quadros."""
+    rgb = []
+    for fr in frames:
+        c = fr.convert("RGB")
+        c.info = {}
+        rgb.append(c)
+    sample = rgb[:: max(1, len(rgb) // 8)][:8]
+    w, h = rgb[0].size
+    montage = Image.new("RGB", (w, h * len(sample)))
+    for i, c in enumerate(sample):
+        montage.paste(c, (0, i * h))
+    palette = montage.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    pal = [c.quantize(palette=palette, dither=Image.Dither.NONE) for c in rgb]
+    buf = io.BytesIO()
+    pal[0].save(buf, "GIF", save_all=True, append_images=pal[1:], duration=durations, loop=loop,
+                disposal=1, optimize=True)
+    return buf.getvalue()
+
+
+def _clean_gif(f, im, size):
+    """Mantém a animação do GIF. Se já estiver no tamanho certo, guarda o arquivo original sem mexer;
+    se precisar reduzir, recomprime com paleta e, se ainda passar do limite, diminui tamanho e quadros."""
+    n = getattr(im, "n_frames", 1)
+    if n > MAX_GIF_FRAMES:
         raise forms.ValidationError(f"GIF com quadros demais (máximo {MAX_GIF_FRAMES}).")
+    if im.width <= size[0] and im.height <= size[1] and f.size <= MAX_IMAGE:
+        f.seek(0)
+        return ContentFile(f.read(), name="imagem.gif")
+    loop = im.info.get("loop", 0)
     frames, durations = [], []
     for frame in ImageSequence.Iterator(im):
-        fr = frame.convert("RGBA")
-        fr.thumbnail(size)
-        frames.append(fr)
+        frames.append(frame.convert("RGBA"))
         durations.append(frame.info.get("duration", im.info.get("duration", 80)) or 80)
-    buf = io.BytesIO()
-    frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=durations,
-                   loop=im.info.get("loop", 0), disposal=2, optimize=False)
-    if buf.tell() > MAX_IMAGE:
-        raise forms.ValidationError("O GIF ficou grande demais (máximo 4 MB). Use um GIF menor ou mais curto.")
-    return ContentFile(buf.getvalue(), name="imagem.gif")
+    target = size
+    for attempt in range(6):
+        scaled = []
+        for fr in frames:
+            c = fr.copy()
+            c.thumbnail(target)
+            scaled.append(c)
+        data = _encode_gif(scaled, durations, loop)
+        if len(data) <= MAX_IMAGE:
+            return ContentFile(data, name="imagem.gif")
+        if attempt % 2 == 0 and len(frames) > 12:  # descarta 1 de cada 2 quadros, mantendo o tempo total
+            frames = frames[::2]
+            durations = [d * 2 for d in durations[::2]]
+        else:
+            target = (int(target[0] * 0.8), int(target[1] * 0.8))
+    raise forms.ValidationError("Não foi possível reduzir este GIF para até 4 MB. Use um GIF menor ou mais curto.")
 
 
 def clean_image(f, size):
@@ -43,7 +77,7 @@ def clean_image(f, size):
         if im.format == "GIF":
             if max(im.size) > 4000:
                 raise forms.ValidationError("GIF com dimensões grandes demais.")
-            return _clean_gif(im, size)
+            return _clean_gif(f, im, size)
         im = ImageOps.exif_transpose(im).convert("RGB")
     except (UnidentifiedImageError, OSError, EOFError) as exc:
         raise forms.ValidationError("Envie uma imagem JPG, PNG ou GIF válida.") from exc
