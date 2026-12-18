@@ -7,6 +7,7 @@ from apps.artificial_intelligence.models import AIUsage
 from apps.campaigns.models import Campaign
 from apps.companies.mixins import company_required
 from apps.publications.models import Publication, PublicationStatus
+from apps.publications.selectors import approval_account_ids
 from apps.social_accounts.models import SocialAccount
 
 
@@ -16,6 +17,8 @@ def home(request):
     key, start, end = selectors.resolve_period(request, company.timezone)
     acc_id = request.GET.get("conta")
     accounts = SocialAccount.objects.filter(company=company)
+    if (allowed := approval_account_ids(request)) is not None:
+        accounts = accounts.filter(pk__in=allowed)
     valid_id = acc_id and acc_id.isascii() and acc_id.isdigit() and len(acc_id) <= 18
     account = accounts.filter(pk=acc_id).first() if valid_id else None
     if account is None:
