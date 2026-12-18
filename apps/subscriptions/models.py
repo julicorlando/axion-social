@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from django.db import models
@@ -74,3 +75,14 @@ class SocialPause(models.Model):
 
 class LinkPause(models.Model):
     profile = models.OneToOneField("links.LinkProfile", on_delete=models.CASCADE, related_name="link_pause")
+
+
+class PixCharge(models.Model):
+    key = models.UUIDField(default=uuid.uuid4, primary_key=True, editable=False)
+    invoice = models.ForeignKey(Invoice, null=True, on_delete=models.CASCADE)
+    profile = models.ForeignKey("links.LinkProfile", null=True, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    expires = models.DateTimeField()
+    payment_id = models.CharField(max_length=64, null=True, unique=True)
+    code = models.TextField(blank=True)
+    paid = models.BooleanField(default=False)

@@ -1,10 +1,14 @@
 from django.urls import path
 
-from . import billing, views
+from . import billing, pix, views
 
 app_name = "subscriptions"
 
 urlpatterns = [
+    path("pix/links/", pix.start, name="links_pix"),
+    path("pix/fatura/<int:pk>/", pix.start, name="invoice_pix"),
+    path("pix/<uuid:key>/", pix.detail, name="pix"),
+    path("pix/<uuid:key>/qr/", pix.qr, name="pix_qr"),
     path("faturas/", billing.bills, name="bills"),
     path("faturas/<int:pk>/boleto/", billing.download, name="download"),
     path("faturas/<int:pk>/pagar/", billing.checkout, name="checkout"),

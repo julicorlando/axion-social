@@ -3,7 +3,7 @@
   {% if product == "links" %}
     <p>Desativar oculta /l/{{ profile.slug }}/, seus links e imagens. <a class="text-axion underline" href="{% url 'links:premium' %}">Gerenciar Premium</a></p>
   {% else %}
-    <p>Desativar encerra suas sessões e pausa seu acesso às empresas. Para reativar, entre em Gerenciar contas pelo rodapé do site.</p>
+    <p>Desativar encerra suas sessões e pausa seu acesso às empresas. Para reativar, faça login e acesse Gerenciar contas.</p>
   {% endif %}
   <form method="post" action="{% url 'accounts:change_access' product %}" class="flex flex-wrap items-end gap-3">
     {% csrf_token %}

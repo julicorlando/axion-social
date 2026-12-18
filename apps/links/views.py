@@ -141,6 +141,9 @@ def premium(request):
         op = request.POST.get("op")
         try:
             if op == "assinar":
+                if profile.pixcharge_set.filter(paid=False, expires__gt=timezone.now(), payment_id__isnull=False).exists():
+                    messages.info(request, "Existe um Pix aberto. Consulte o Pix ou aguarde o vencimento antes de assinar.")
+                    return redirect("links:premium")
                 if profile.is_premium and sub and sub.status == "authorized":
                     messages.info(request, "Seu Premium já está ativo.")
                     return redirect("links:premium")
