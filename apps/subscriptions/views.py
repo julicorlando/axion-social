@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -12,6 +13,7 @@ from apps.companies.mixins import company_required
 from apps.media_library.models import MediaAsset
 from apps.social_accounts.models import SocialAccount
 
+from . import billing
 from .models import Invoice, Plan, Subscription
 
 
@@ -31,6 +33,25 @@ class SubscriptionForm(forms.ModelForm):
 
 
 class InvoiceForm(forms.ModelForm):
+    boleto = forms.FileField(label="Boleto em PDF (até 5 MB)", required=False,
+                             widget=forms.FileInput(attrs={"accept": "application/pdf"}))
+
+    def clean_boleto(self):
+        upload = self.cleaned_data.get("boleto")
+        if upload:
+            try:
+                return billing.pdf_bytes(upload)
+            except ValueError as exc:
+                raise forms.ValidationError("Envie um PDF de até 5 MB.") from exc
+
+    def clean(self):
+        data = super().clean()
+        if data.get("status") == "PAGA":
+            data["paid_at"] = data.get("paid_at") or timezone.localdate()
+        else:
+            data["paid_at"] = None
+        return data
+
     class Meta:
         model = Invoice
         fields = ["subscription", "amount", "due_date", "status", "paid_at", "reference"]
@@ -85,16 +106,22 @@ def subscriptions(request):
 @login_required
 def finance(request):
     _master(request)
-    form = InvoiceForm(request.POST or None)
+    form = InvoiceForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            inv = form.save()
+            if form.cleaned_data.get("boleto"):
+                billing.BillingDetails.objects.create(invoice=inv, boleto=form.cleaned_data["boleto"])
         messages.success(request, "Fatura registrada.")
         return redirect("subscriptions:finance")
     today = timezone.now().date()
     Invoice.objects.filter(status="ABERTA", due_date__lt=today).update(status="VENCIDA")
     month = today.replace(day=1)
     return render(request, "subscriptions/finance.html", {
-        "form": form, "invoices": Invoice.objects.select_related("subscription__company")[:100],
+        "form": form,
+        "invoices": Invoice.objects.select_related("subscription__company", "billing").defer("billing__boleto")[:100],
+        "ready": billing.ready(),
+        "pdf_ids": set(billing.BillingDetails.objects.exclude(boleto=b"").values_list("invoice_id", flat=True)),
         "mrr": Subscription.objects.filter(status="ATIVA").aggregate(t=Sum("price"))["t"] or 0,
         "received": Invoice.objects.filter(status="PAGA", paid_at__gte=month).aggregate(t=Sum("amount"))["t"] or 0,
         "overdue": Invoice.objects.filter(status="VENCIDA").aggregate(t=Sum("amount"))["t"] or 0,
@@ -105,8 +132,8 @@ def finance(request):
 @require_POST
 def invoice_paid(request, pk):
     _master(request)
-    inv = get_object_or_404(Invoice, pk=pk)
-    inv.status, inv.paid_at = "PAGA", timezone.now().date()
-    inv.save(update_fields=["status", "paid_at"])
-    messages.success(request, "Fatura marcada como paga.")
+    if billing.settle(pk, request=request):
+        messages.success(request, "Fatura marcada como paga.")
+    else:
+        messages.warning(request, "A fatura já foi baixada ou cancelada.")
     return redirect("subscriptions:finance")

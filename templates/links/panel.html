@@ -33,4 +33,5 @@
     {% if not profile.is_premium %}<a href="{% url 'links:premium' %}" class="card card-pad block border-amber-200 bg-gradient-to-br from-amber-50 to-white hover:shadow-lg dark:from-amber-950/20"><div class="flex items-center gap-2 font-bold"><i data-lucide="crown" class="h-5 w-5 text-amber-500"></i> Premium</div><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Selo de verificado ao lado do seu nome, sem anúncios e sem selo do Axion por R$ {{ cfg.price_display }}/mês.</p></a>{% endif %}
   </div>
 </div>
+<div class="mt-6 flex flex-wrap gap-3"><a class="btn-secondary btn-sm" href="{% url 'accounts:manage' %}">Desativar ou excluir conta</a></div>
 {% endblock %}

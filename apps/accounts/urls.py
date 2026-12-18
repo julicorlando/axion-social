@@ -1,11 +1,13 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
-from . import views
+from . import lifecycle, views
 
 app_name = "accounts"
 
 urlpatterns = [
+    path("conta/gerenciar/", lifecycle.manage, name="manage"),
+    path("conta/gerenciar/<slug:product>/", lifecycle.change, name="change_access"),
     path("login/", views.login_view, name="login"),
     path("login/verificacao/", views.login_2fa_view, name="login_2fa"),
     path("sair/", views.logout_view, name="logout"),

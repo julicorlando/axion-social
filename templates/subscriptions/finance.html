@@ -2,16 +2,28 @@
 {% block title %}Financeiro{% endblock %}
 {% block content %}
 <h1 class="page-title mb-6">Financeiro</h1>
+<div class="card card-pad mb-6">
+  <strong>Pix e cartão · Mercado Pago</strong>
+  {% if ready %} — Configurado{% else %} — Configure o Access Token e a assinatura secreta em HTTPS.{% endif %}
+  <a class="text-axion underline" href="{% url 'links:master_settings' %}">Configuração compartilhada com o Axion Links</a>
+  <p class="muted text-sm">O boleto é enviado em PDF e exige baixa manual após a compensação. Confira o favorecido e o valor antes de enviar.</p>
+</div>
 <div class="mb-6 grid gap-4 sm:grid-cols-3">
   {% include "components/stat.html" with label="Receita recorrente mensal" icon="repeat" value=mrr|brl %}
   {% include "components/stat.html" with label="Recebido no mês" icon="wallet" value=received|brl tone="bg-emerald-50 text-verde" %}
   {% include "components/stat.html" with label="Em atraso" icon="circle-alert" value=overdue|brl tone="bg-red-50 text-red-600" %}
 </div>
 <div class="grid gap-6 lg:grid-cols-[420px_1fr]">
-  <form method="post" class="card card-pad self-start">{% csrf_token %}<h2 class="mb-4 font-bold">Nova fatura</h2>{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Salvar</button></form>
+  <form method="post" enctype="multipart/form-data" class="card card-pad self-start">{% csrf_token %}<h2 class="mb-4 font-bold">Nova fatura</h2>{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full">Salvar</button></form>
   <div class="card overflow-x-auto"><table class="table"><thead><tr><th>Empresa</th><th>Referência</th><th>Valor</th><th>Vencimento</th><th>Status</th><th></th></tr></thead><tbody>
   {% for i in invoices %}<tr><td>{{ i.subscription.company }}</td><td>{{ i.reference|default:"—" }}</td><td>{{ i.amount|brl }}</td><td>{{ i.due_date|date:"d/m/Y" }}</td><td>{{ i.get_status_display }}</td>
-    <td>{% if i.status != 'PAGA' %}<form method="post" action="{% url 'subscriptions:invoice_paid' i.pk %}">{% csrf_token %}<button class="btn-ghost btn-sm">Marcar paga</button></form>{% endif %}</td></tr>
+    <td>{{ i.billing.method }}
+    {% if i.status == 'ABERTA' or i.status == 'VENCIDA' %}
+    {% if i.pk in pdf_ids %}<a class="btn-secondary btn-sm" href="{% url 'subscriptions:download' i.pk %}">Ver boleto</a>{% endif %}
+    <form class="my-2" method="post" enctype="multipart/form-data" action="{% url 'subscriptions:upload' i.pk %}">{% csrf_token %}
+      <input aria-label="Boleto da fatura {{ i.pk }}" type="file" name="boleto" required accept="application/pdf">
+      <button class="btn-secondary btn-sm">{% if i.pk in pdf_ids %}Substituir{% else %}Enviar{% endif %} boleto</button>
+    </form><form method="post" data-confirm="Confirmar recebimento de {{ i.amount|brl }} de {{ i.subscription.company }}?" action="{% url 'subscriptions:invoice_paid' i.pk %}">{% csrf_token %}<button class="btn-ghost btn-sm">Marcar paga</button></form>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="6" class="muted">Nenhuma fatura.</td></tr>{% endfor %}</tbody></table></div>
 </div>
 {% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Minhas faturas{% endblock %}
+{% block content %}
+<h1 class="page-title">Minhas faturas</h1>
+<p class="muted mt-2">{{ request.company.trade_name }} · Escolha apenas uma forma de pagamento por fatura.</p>
+<div class="mt-6 grid gap-4 lg:grid-cols-2">
+{% for i in items %}
+  <article class="card card-pad space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="font-bold">{{ i.subscription.plan.name }} · #{{ i.pk }}</h2>
+      {% if i.status == "PAGA" %}<span class="badge bg-emerald-50 text-emerald-700">Paga em {{ i.paid_at|date:"d/m/Y" }}</span>
+      {% elif i.status != "CANCELADA" and i.due_date < today %}<span class="badge bg-red-50 text-red-700">Vencida</span>
+      {% else %}<span class="badge">{{ i.get_status_display }}</span>{% endif %}
+    </div>
+    <p class="text-2xl font-bold">{{ i.amount|brl }}</p>
+    <p class="muted text-sm">{{ i.reference }} · Vencimento {{ i.due_date|date:"d/m/Y" }}</p>
+    {% if i.status == "ABERTA" or i.status == "VENCIDA" %}
+      <div class="flex flex-wrap gap-3">
+        {% if ready and i.amount > 0 %}
+        <form method="post" action="{% url 'subscriptions:checkout' i.pk %}">{% csrf_token %}
+          <button class="btn-primary">Pagar com Pix ou cartão</button>
+        </form>
+        {% endif %}
+        {% if i.pk in pdf_ids %}<a class="btn-secondary" href="{% url 'subscriptions:download' i.pk %}">Baixar boleto PDF</a>{% endif %}
+      </div>
+      {% if i.pk in pdf_ids %}<p class="muted text-sm">A equipe confirma o boleto após a compensação.</p>{% endif %}
+      {% if ready %}
+      <p class="muted text-sm">Para Pix ou cartão, conclua no Mercado Pago. Se já pagou, consulte o status antes de tentar de novo.</p>
+      <form method="post" action="{% url 'subscriptions:refresh' i.pk %}">{% csrf_token %}
+        <button class="btn-secondary btn-sm">Consultar pagamento</button>
+      </form>
+      {% else %}<p class="muted">Pix e cartão indisponíveis. Consulte o financeiro.</p>{% endif %}
+    {% else %}<p class="muted text-sm">{{ i.billing.method }}</p>{% endif %}
+  </article>
+{% empty %}<p class="card card-pad">Sua empresa ainda não tem faturas.</p>{% endfor %}
+</div>
+{% endblock %}
