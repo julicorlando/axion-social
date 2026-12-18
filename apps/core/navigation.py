@@ -40,6 +40,7 @@ MENU = [
         ("Mensagens", "inbox:messages", "mail", "inbox.view"),
         ("Fila de atendimento", "inbox:board", "columns-3", "inbox.view"),
         ("Menções", "growth:mentions", "at-sign", "inbox.view"),
+        ("Repost de clientes", "reposts:list", "repeat-2", "inbox.view"),
         ("Automações", "inbox:automations", "bot", "inbox.reply"),
         ("Respostas rápidas", "inbox:quick_replies", "zap", "inbox.reply"),
     ]),

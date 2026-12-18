@@ -97,7 +97,7 @@ def process_pending_webhooks():
                 echo = bool(msg.get("is_echo")) or sender in own
                 contact = recipient if echo else sender
                 if msg.get("mid") and contact and contact not in own:
-                    attachments = [{"file_url": (item.get("payload") or {}).get("url")}
+                    attachments = [{"file_url": (item.get("payload") or {}).get("url"), "type": item.get("type", "")}
                                    for item in msg.get("attachments", [])]
                     kwargs = {}
                     if attachments:

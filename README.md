@@ -27,6 +27,7 @@ Domínio: `https://social.applanner.com.br` — sistema **independente** do ApPl
 | **Atendimento** | Comentários (webhook + sincronização), resposta, ocultar, respostas rápidas |
 | **Sincronização em tempo real** | Webhooks da Meta (instantâneo) + sincronização rápida a cada 3 min (perfil, mídias novas, curtidas/comentários e comentários novos, inclusive de posts feitos direto no app) + métricas das mídias recentes a cada 30 min + insights da conta de hora em hora. Painel e caixa de comentários atualizam sozinhos (“Ao vivo”) |
 | **IA** | **Ollama local já incluído no stack** (modelo `qwen2.5:3b`, sem custo por uso) como provedor global; OpenAI, Anthropic Claude e Google Gemini opcionais por empresa, com **fallback automático** entre provedores; gerador de legendas, planejamento mensal, tom de voz da marca, créditos por plano e consumo |
+| **Repost de clientes** | Marcações em stories (webhook de mensagens) viram mídia na biblioteca na hora, pedido de autorização no direct, e com o SIM o Axion monta o story de repost com moldura e créditos e envia para aprovação |
 | **API e agentes** | API REST `/api/v1/` com chaves por empresa e escopos, documentação em `/api/docs/`, servidor **MCP** em `/mcp/` para agentes externos de IA |
 | **Administração master** | Empresas (suspender/reativar), usuários, planos, assinaturas, financeiro (BRL), consumo de IA, monitoramento, auditoria, backups, textos jurídicos editáveis |
 

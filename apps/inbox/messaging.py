@@ -238,6 +238,15 @@ def handle_incoming_message(account, sender_id, text, mid, ts=None, username="",
         conv.save()
     if not created or echo:
         return None
+    from apps.reposts import services as reposts
+
+    mentions = [a for a in (attachments or []) if a.get("type") == "story_mention"]
+    if mentions:
+        # Marcação em story: vira um pedido de repost (o texto costuma vir vazio).
+        reposts.register_mention(account, conv, sender_id, username, mid, mentions[0].get("file_url") or "")
+        return None
+    if reposts.handle_reply(account, conv, text):
+        return None
     for rule in AutoReplyRule.objects.filter(company=account.company, active=True, trigger=AutoReplyRule.TRIGGER_DM):
         if rule.matches(text):
             return _fire(rule, source_id=mid, recipient=sender_id,
