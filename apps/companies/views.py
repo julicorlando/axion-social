@@ -34,6 +34,8 @@ def switch_company(request):
 def no_company(request):
     if request.company:
         return redirect("dashboard:home")
+    if hasattr(request.user, "link_profile"):
+        return redirect("links:panel")  # conta só do Link na bio público
     return render(request, "companies/no_company.html")
 
 

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Configurações do Link na bio{% endblock %}
+{% block content %}
+<a href="{% url 'links:master' %}" class="btn-ghost btn-sm mb-3"><i data-lucide="arrow-left" class="h-4 w-4"></i> Voltar</a>
+<h1 class="page-title mb-6">Configurações do Link na bio público</h1>
+<div class="grid gap-6 lg:grid-cols-[1fr_380px]">
+  <form method="post" class="card card-pad">{% csrf_token %}{% include "components/fields.html" with cols=2 %}<button class="btn-primary mt-6">Salvar</button></form>
+  <div class="card card-pad h-fit text-sm"><h2 class="mb-2 font-bold">Mercado Pago</h2>
+    <p>Status: {% if cfg.mercadopago_ready %}<span class="badge bg-emerald-50 text-emerald-700">Configurado</span>{% else %}<span class="badge bg-amber-50 text-amber-700">Pendente</span>{% endif %}</p>
+    <ol class="mt-3 list-decimal space-y-1 pl-5 text-slate-600 dark:text-slate-300">
+      <li>Em <b>Suas integrações</b> do Mercado Pago, abra sua aplicação e copie o <b>Access Token de produção</b>.</li>
+      <li>Em <b>Webhooks</b>, cadastre a URL abaixo marcando os eventos <b>Planos e assinaturas</b> (subscription_preapproval e subscription_authorized_payment).</li>
+      <li>Copie a <b>assinatura secreta</b> do webhook e cole aqui.</li></ol>
+    <input readonly value="{{ webhook_url }}" class="mt-3 w-full !py-2 text-xs"></div>
+</div>
+{% endblock %}

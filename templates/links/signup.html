@@ -1,0 +1,13 @@
+{% extends "accounts/_auth_layout.html" %}
+{% block title %}Crie seu link na bio grátis{% endblock %}
+{% block auth %}
+<span class="badge bg-axion-50 text-axion-700 dark:bg-axion/15 dark:text-violet-200">Grátis para sempre</span>
+<h1 class="mt-3 text-3xl font-extrabold">Crie seu link na bio</h1>
+<p class="muted mt-2">Uma página bonita com todos os seus links, pronta em 1 minuto. Coloque na bio do Instagram, TikTok ou WhatsApp.</p>
+<form method="post" class="mt-6 space-y-4" novalidate>{% csrf_token %}
+  {% include "components/fields.html" %}
+  <button class="btn-primary w-full py-3">Criar minha página grátis</button>
+</form>
+<p class="mt-4 text-sm text-slate-500">Já tem conta? <a href="{% url 'accounts:login' %}?next={% url 'links:panel' %}" class="font-semibold text-axion">Entrar</a></p>
+<div class="mt-6 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900"><b>Grátis:</b> links ilimitados, temas e estatísticas de cliques, com anúncios discretos.<br><b class="text-amber-600">Premium R$ {{ cfg.price_display }}/mês:</b> sem anúncios e sem selo.</div>
+{% endblock %}

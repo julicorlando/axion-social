@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "apps.mcp_server",
     "apps.growth",
     "apps.reposts",
+    "apps.links",
 ]
 
 MIDDLEWARE = [
@@ -280,6 +281,10 @@ MEDIA_AUTO_DELETE_DAYS = env.int("MEDIA_AUTO_DELETE_DAYS", default=10)
 
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
+    "link-na-bio-assinaturas": {
+        "task": "apps.links.tasks.links_daily_maintenance",
+        "schedule": crontab(minute=11, hour=5),
+    },
     "apagar-midias-usadas": {
         "task": "apps.media_library.tasks.purge_expired_media_task",
         "schedule": crontab(minute=23, hour=4),

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}/l/{{ profile.slug }}{% endblock %}
+{% block content %}
+<a href="{% url 'links:master' %}" class="btn-ghost btn-sm mb-3"><i data-lucide="arrow-left" class="h-4 w-4"></i> Voltar</a>
+<h1 class="page-title">/l/{{ profile.slug }}</h1><p class="muted mb-6">{{ profile.user.full_name }} · {{ profile.user.email }} · {{ profile.views }} visitas · <a class="text-axion" href="{% url 'links:public' profile.slug %}" target="_blank">abrir página</a></p>
+<div class="grid gap-6 lg:grid-cols-2">
+  <form method="post" class="card card-pad">{% csrf_token %}<h2 class="mb-4 font-bold">Plano e situação</h2>{% include "components/fields.html" %}
+    <p class="mt-3 text-xs text-slate-500">"Premium concedido pelo master" impede que o Mercado Pago altere o plano desta página (cortesia/parceria). Deixe "Premium até" vazio para não expirar.</p><button class="btn-primary mt-4">Salvar</button></form>
+  <div class="space-y-6">
+    <div class="card card-pad"><h2 class="mb-3 font-bold">Assinaturas no Mercado Pago</h2>{% for s in subs %}
+      <div class="flex items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm last:border-0 dark:border-slate-800"><div><b>{{ s.get_status_display }}</b> · R$ {{ s.amount|floatformat:2 }}<div class="text-xs text-slate-500">{{ s.preapproval_id }} · próxima cobrança {{ s.next_payment_date|date:"d/m/Y"|default:"—" }}</div></div>
+      <form method="post" action="{% url 'links:master_sync' s.pk %}">{% csrf_token %}<button class="btn-ghost btn-sm">Sincronizar</button></form></div>{% empty %}<p class="muted text-sm">Sem assinaturas.</p>{% endfor %}</div>
+    <div class="card card-pad"><h2 class="mb-3 font-bold">Links</h2>{% for i in items %}<div class="flex justify-between border-b border-slate-100 py-1.5 text-sm last:border-0 dark:border-slate-800"><span>{{ i.label }} <span class="text-xs text-slate-500">{{ i.url|truncatechars:50 }}</span></span><span>{{ i.clicks }} cliques</span></div>{% empty %}<p class="muted text-sm">Sem links.</p>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

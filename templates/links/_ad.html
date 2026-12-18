@@ -1,0 +1,4 @@
+<a href="{% url 'links:ad_click' ad.pk %}" target="_blank" rel="noopener sponsored nofollow" class="lk-ad block w-full">
+  {% if ad.image %}<img src="{{ ad.image.url }}" alt="{{ ad.title }}" class="max-h-56 w-full object-cover" loading="lazy">{% endif %}
+  <div class="flex items-center gap-3 p-3"><div class="min-w-0 flex-1"><div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Patrocinado</div><div class="truncate text-sm font-bold">{{ ad.title }}</div>{% if ad.text %}<div class="line-clamp-2 text-xs text-slate-500">{{ ad.text }}</div>{% endif %}</div><span class="shrink-0 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">{{ ad.cta }}</span></div>
+</a>

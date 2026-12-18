@@ -14,7 +14,9 @@ logger = logging.getLogger(__name__)
 def landing(request):
     if request.user.is_authenticated:
         return redirect("dashboard:home")
-    return render(request, "public/landing.html")
+    from apps.links.models import LinksSettings
+
+    return render(request, "public/landing.html", {"links_price": LinksSettings.get().price_display})
 
 
 def legal_page(request, slug):
