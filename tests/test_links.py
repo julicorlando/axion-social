@@ -283,3 +283,61 @@ class GifAndVerifiedTests(TestCase):
         self.profile.premium_until = timezone.now() - timedelta(days=1)
         self.profile.save()
         self.assertNotContains(self.client.get("/l/anaclara/"), "Perfil verificado")
+
+
+class GifSizeTests(TestCase):
+    def test_gif_no_tamanho_certo_e_guardado_sem_mexer(self):
+        from apps.links.forms import clean_image
+
+        up = gif_upload(size=(800, 400))
+        raw = up.read()
+        up.seek(0)
+        self.assertEqual(clean_image(up, (1200, 1200)).read(), raw)
+
+    def test_gif_grande_reduzido_fica_abaixo_do_limite(self):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        from apps.links.forms import MAX_IMAGE, clean_image
+
+        frames = []
+        for i in range(40):  # banner animado com texto que se move (parecido com anúncios reais)
+            im = Image.new("RGB", (1200, 628), (240, 244, 250))
+            from PIL import ImageDraw
+
+            d = ImageDraw.Draw(im)
+            d.ellipse([800 + i * 3, -200, 1300, 330], fill=(190, 210, 245))
+            d.rectangle([60, 200, 60 + i * 15, 260], fill=(29, 78, 216))
+            frames.append(im)
+        buf = io.BytesIO()
+        frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=70, loop=0)
+        out = clean_image(SimpleUploadedFile("b.gif", buf.getvalue(), content_type="image/gif"), (900, 900)).read()
+        self.assertLessEqual(len(out), MAX_IMAGE)
+        res = Image.open(io.BytesIO(out))
+        self.assertEqual((res.size, res.n_frames), ((900, 471), 40))
+
+    def test_gif_reduz_quadros_preservando_duracao_variavel(self):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image, ImageSequence
+
+        from apps.links.forms import MAX_IMAGE, _encode_gif, clean_image
+
+        frames = [Image.new("RGB", (100, 50), (i * 16, 80, 160)) for i in range(13)]
+        durations = [40 + 10 * i for i in range(13)]
+        buf = io.BytesIO()
+        frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=durations, loop=0)
+
+        def encode(frames, durations, loop):
+            if len(frames) == 13:
+                return b"x" * (MAX_IMAGE + 1)
+            return _encode_gif(frames, durations, loop)
+
+        with mock.patch("apps.links.forms._encode_gif", side_effect=encode):
+            result = clean_image(SimpleUploadedFile("variavel.gif", buf.getvalue(), content_type="image/gif"), (90, 90))
+        with Image.open(result) as im:
+            self.assertEqual(im.n_frames, 7)
+            self.assertEqual(sum(frame.info.get("duration", 0) for frame in ImageSequence.Iterator(im)), sum(durations))

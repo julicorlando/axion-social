@@ -153,7 +153,9 @@ class BioAndApprovalTests(TestCase):
     def test_bio_publica_conta_cliques(self):
         page = BioPage.objects.create(company=self.company, slug="minha", title="Minha marca")
         link = BioLink.objects.create(page=page, label="Agendar", url="https://applanner.com.br")
-        self.assertContains(self.client.get("/bio/minha/"), "Agendar")
+        r = self.client.get("/bio/minha/")
+        self.assertContains(r, "Agendar")
+        self.assertContains(r, "Perfil verificado · Axion Social")  # selo da plataforma, não da Meta
         r = self.client.get(f"/bio/minha/l/{link.pk}/")
         self.assertEqual(r["Location"], "https://applanner.com.br")
         link.refresh_from_db()
