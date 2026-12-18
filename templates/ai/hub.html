@@ -4,11 +4,11 @@
 <div class="card mb-6 overflow-hidden bg-gradient-to-br from-navy via-axion-700 to-azul p-8 text-white">
   <div class="flex items-center gap-3"><i data-lucide="sparkles" class="h-8 w-8"></i><h1 class="text-2xl font-extrabold">Axion AI</h1></div>
   <p class="mt-2 max-w-2xl text-violet-100">Crie artes, posts e legendas com o tom de voz de {{ current_company }}. Revise antes de publicar.</p>
-  {% if credits is not None %}<div class="mt-4 text-sm">Créditos restantes no mês <strong>{{ credits }}</strong></div>{% endif %}
+  {% if user.is_master %}<div class="mt-4 text-sm font-bold">∞ Créditos ilimitados</div>{% elif credits is not None %}<div class="mt-4 text-sm">Créditos restantes no mês <strong>{{ credits }}</strong></div>{% endif %}
 </div>
 <div class="grid gap-4 md:grid-cols-2">
-  <a href="{% url 'ai:studio' %}" class="card card-pad hover:border-axion"><i data-lucide="image-plus" class="h-6 w-6 text-axion"></i><h2 class="mt-3 font-bold">Criar ou editar imagem</h2><p class="muted mt-1">Arte com texto, cores e fotos da biblioteca · 1 crédito</p></a>
-  <a href="{% url 'ai:studio' %}?modo=post" class="card card-pad hover:border-axion"><i data-lucide="layers" class="h-6 w-6 text-axion"></i><h2 class="mt-3 font-bold">Criar ou editar post</h2><p class="muted mt-1">Arte e legenda em um novo rascunho · 1 crédito</p></a>
+  <a href="{% url 'ai:studio' %}" class="card card-pad hover:border-axion"><i data-lucide="image-plus" class="h-6 w-6 text-axion"></i><h2 class="mt-3 font-bold">Criar ou editar imagem</h2><p class="muted mt-1">Arte com texto, cores e fotos da biblioteca{% if not user.is_master %} · 1 crédito{% endif %}</p></a>
+  <a href="{% url 'ai:studio' %}?modo=post" class="card card-pad hover:border-axion"><i data-lucide="layers" class="h-6 w-6 text-axion"></i><h2 class="mt-3 font-bold">Criar ou editar post</h2><p class="muted mt-1">Arte e legenda em um novo rascunho{% if not user.is_master %} · 1 crédito{% endif %}</p></a>
   <a href="{% url 'ai:caption' %}" class="card card-pad hover:border-axion"><i data-lucide="pen-line" class="h-6 w-6 text-axion"></i><div class="mt-3 font-bold">Gerador de legendas</div><p class="muted mt-1">Legenda + hashtags a partir de um tema.</p></a>
   <a href="{% url 'ai:monthly_plan' %}" class="card card-pad hover:border-axion"><i data-lucide="calendar-range" class="h-6 w-6 text-azul"></i><div class="mt-3 font-bold">Planejamento mensal</div><p class="muted mt-1">Calendário de 4 semanas com temas e formatos.</p></a>
   <a href="{% url 'companies:brand' %}" class="card card-pad hover:border-axion"><i data-lucide="mic" class="h-6 w-6 text-verde"></i><div class="mt-3 font-bold">Tom de voz da marca</div><p class="muted mt-1">Ensine a IA a escrever como a sua marca.</p></a>

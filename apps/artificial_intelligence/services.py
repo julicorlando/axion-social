@@ -2,7 +2,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
-from .models import AIGeneration, AIProviderConfig, AIUsage
+from .models import AIGeneration, AIProviderConfig, AIUsage, CreditLimit
 from .providers import AIProviderError, generate
 
 SYSTEM_BASE = (
@@ -27,12 +27,23 @@ def get_provider(company):
     return providers[0] if providers else None
 
 
-def credits_left(company):
-    if not company.plan:
+def month_usage(company):
+    start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return AIUsage.objects.filter(company=company, created_at__gte=start, success=True, counts_for_quota=True)
+
+
+def credits_left(company, user=None):
+    if user and user.is_master:
         return None
-    start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    used = AIUsage.objects.filter(company=company, created_at__gte=start, success=True).count()
-    return max(company.plan.ai_monthly_credits - used, 0)
+    usage = month_usage(company)
+    balances = []
+    if company.plan:
+        balances.append(company.plan.ai_monthly_credits - usage.count())
+    if user:
+        limit = CreditLimit.objects.filter(membership__company=company, membership__user=user).first()
+        if limit is not None:
+            balances.append(limit.monthly - usage.filter(user=user).count())
+    return max(min(balances), 0) if balances else None
 
 
 def brand_context(company):
@@ -48,7 +59,7 @@ def run(company, user, feature, prompt, max_tokens=1200, checkpoint=None, finali
     providers = get_providers(company)
     if not providers:
         raise AIUnavailable("Nenhum provedor de IA configurado. Configure em Configurações › Integrações de IA.")
-    left = credits_left(company)
+    left = credits_left(company, user)
     if left is not None and left <= 0:
         raise AIUnavailable("Créditos de IA do mês esgotados.")
     system = SYSTEM_BASE + " " + brand_context(company)
@@ -71,11 +82,12 @@ def run(company, user, feature, prompt, max_tokens=1200, checkpoint=None, finali
             continue
         with transaction.atomic():
             locked = type(company).objects.select_for_update().get(pk=company.pk)
-            if credits_left(locked) == 0:
+            if credits_left(locked, user) == 0:
                 raise AIUnavailable("Créditos esgotados.")
             output = finalize(result.text) if finalize else result.text
             AIUsage.objects.create(company=company, user=user, provider=config.provider, model=config.model,
-                                   feature=feature, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
+                                   feature=feature, counts_for_quota=not (user and user.is_master),
+                                   input_tokens=result.input_tokens, output_tokens=result.output_tokens)
             AIGeneration.objects.create(company=company, user=user, feature=feature, prompt=prompt[:5000], output=output)
         return output
     raise AIUnavailable(" | ".join(errors))

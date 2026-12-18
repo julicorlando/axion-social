@@ -1,7 +1,9 @@
 import io
 import json
 import re
+from pathlib import Path
 
+import reportlab
 from django import forms
 from django.contrib import messages
 from django.http import Http404
@@ -71,7 +73,7 @@ def source_image(company, d):
 
 def font(size):
     try:
-        return ImageFont.truetype("DejaVuSans-Bold.ttf", size)
+        return ImageFont.truetype(str(Path(reportlab.__file__).parent / "fonts" / "VeraBd.ttf"), size)
     except OSError:
         return ImageFont.load_default(size=size)
 
@@ -184,7 +186,8 @@ def editor(request):
     if request.method == "POST" and form.is_valid():
         try:
             result = create(request, form.cleaned_data)
-            messages.success(request, "Nova versão salva. Foi usado 1 crédito.")
+            messages.success(request,
+                             "Nova versão salva." if request.user.is_master else "Nova versão salva. Foi usado 1 crédito.")
             if "draft" in result:
                 return redirect("publications:edit", uuid=result["draft"])
             return redirect(reverse("ai:studio") + "?imagem=" + str(result["image"]))
@@ -201,4 +204,5 @@ def editor(request):
         except ValueError:
             raise Http404 from None
         form.initial["photo"] = asset.pk
-    return render(request, "ai/studio.html", {"form": form, "asset": asset, "credits": services.credits_left(company)})
+    return render(request, "ai/studio.html", {"form": form, "asset": asset,
+                                                "credits": services.credits_left(company, request.user)})

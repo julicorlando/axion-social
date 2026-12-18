@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Gerador de legendas{% endblock %}
 {% block content %}
-<h1 class="page-title">Gerador de legendas</h1><p class="muted mb-6">{% if provider %}1 crédito por legenda gerada{% else %}IA indisponível{% endif %}</p>
+<h1 class="page-title">Gerador de legendas</h1><p class="muted mb-6">{% if user.is_master %}∞ Créditos ilimitados{% elif provider %}1 crédito por legenda gerada{% else %}IA indisponível{% endif %}</p>
 <div class="grid gap-6 lg:grid-cols-2">
   <form method="post" class="card card-pad">{% csrf_token %}{% include "components/fields.html" %}<button class="btn-primary mt-4 w-full" {% if not provider %}disabled{% endif %}><i data-lucide="sparkles" class="h-4 w-4"></i> Gerar legenda</button></form>
   <div class="card card-pad" x-data>
