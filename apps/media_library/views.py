@@ -1,5 +1,6 @@
 import mimetypes
 
+from django.conf import settings
 from django.contrib import messages
 from django.core import signing
 from django.core.paginator import Paginator
@@ -54,6 +55,7 @@ def library(request):
     page = Paginator(qs, 36).get_page(request.GET.get("page"))
     used = MediaAsset.storage_used(company)
     return render(request, "media_library/library.html", {
+        "auto_delete_days": getattr(settings, "MEDIA_AUTO_DELETE_DAYS", 0),
         "page": page, "folders": MediaFolder.objects.filter(company=company), "folder": folder, "trash": trash,
         "tags": MediaTag.objects.filter(company=company), "folder_form": FolderForm(),
         "storage_used": used, "storage_limit": company.storage_limit_bytes,

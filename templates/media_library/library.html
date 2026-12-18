@@ -4,7 +4,8 @@
 <div class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
   <div><h1 class="page-title">{% if trash %}Lixeira{% else %}Biblioteca de mídias{% endif %}</h1>
     <p class="muted">{{ storage_used|filesizeformat }} de {{ storage_limit|filesizeformat }} usados</p>
-    <div class="mt-2 h-1.5 w-64 rounded-full bg-slate-200 dark:bg-slate-800"><div class="h-1.5 rounded-full {% if storage_pct > 90 %}bg-red-500{% else %}bg-gradient-to-r from-axion to-azul{% endif %}" style="width: {{ storage_pct }}%"></div></div></div>
+    <div class="mt-2 h-1.5 w-64 rounded-full bg-slate-200 dark:bg-slate-800"><div class="h-1.5 rounded-full {% if storage_pct > 90 %}bg-red-500{% else %}bg-gradient-to-r from-axion to-azul{% endif %}" style="width: {{ storage_pct }}%"></div></div>
+    {% if auto_delete_days %}<p class="mt-2 flex items-center gap-1 text-xs text-slate-500"><i data-lucide="timer" class="h-3.5 w-3.5"></i> Mídias usadas são apagadas {{ auto_delete_days }} dias depois de publicadas. Marque como favorita (<i data-lucide="star" class="h-3 w-3"></i>) para manter.</p>{% endif %}</div>
   <div class="flex flex-wrap gap-2">
     {% if trash %}<a href="{% url 'media_library:list' %}" class="btn-secondary"><i data-lucide="arrow-left" class="h-4 w-4"></i> Voltar</a>
     {% else %}<a href="?lixeira=1" class="btn-ghost"><i data-lucide="trash-2" class="h-4 w-4"></i> Lixeira</a>
