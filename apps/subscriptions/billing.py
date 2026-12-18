@@ -133,7 +133,7 @@ def checkout(request, pk):
 
 
 @transaction.atomic
-def settle(pk, *, request=None, payment=None):
+def settle(pk, *, request=None, payment=None, pix_charge=None):
     inv = Invoice.objects.select_for_update().filter(pk=pk, status__in=OPEN).first()
     if not inv:
         return False
@@ -143,8 +143,9 @@ def settle(pk, *, request=None, payment=None):
             amount = Decimal(str(payment.get("transaction_amount")))
         except InvalidOperation:
             return False
+        expected = f"axion-pix:{pix_charge.key}" if pix_charge else reference(inv)
         if (payment.get("status") != "approved" or payment.get("currency_id") != "BRL"
-                or payment.get("external_reference") != reference(inv) or amount != inv.amount or inv.amount <= 0
+                or payment.get("external_reference") != expected or amount != inv.amount or inv.amount <= 0
                 or not payment.get("id") or payment.get("transaction_amount_refunded", 0)):
             return False
         detail.payment_id = str(payment["id"])
@@ -172,6 +173,11 @@ def hook(request):
         payment = mp._req("GET", "/v1/payments/" + pid)
     except mp.MercadoPagoError:
         return HttpResponse(status=502)
+    if str(payment.get("id")) == pid and str(payment.get("external_reference")).startswith("axion-pix:"):
+        from .pix import confirm
+
+        confirm(payment)
+        return HttpResponse(status=200)
     match = re.fullmatch(r"axion-social:([0-9]{1,18}):[0-9]+[.][0-9]{6}", payment.get("external_reference") or "")
     if match and str(payment.get("id")) == pid:
         settle(int(match[1]), payment=payment)

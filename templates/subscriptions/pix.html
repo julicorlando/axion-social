@@ -1,0 +1,24 @@
+{% extends "base_public.html" %}{% load axion %}
+{% block title %}Pagar com Pix{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-lg px-5 py-10">
+  <section class="card card-pad space-y-4 text-center">
+    <p class="muted text-sm">{% if charge.invoice_id %}Axion Social · Fatura #{{ charge.invoice_id }}{% else %}Axion Links Premium · 30 dias{% endif %}</p>
+    <h1 class="page-title">Pix · {{ charge.amount|brl }}</h1>
+    {% if charge.paid %}<p class="font-bold text-emerald-600">Pagamento confirmado</p>
+    {% else %}
+      {% if available %}
+      <p>Leia o QR Code no aplicativo do seu banco ou copie o código abaixo.</p>
+      <img class="mx-auto w-64 max-w-full" src="{% url 'subscriptions:pix_qr' charge.key %}" alt="QR Code Pix do Mercado Pago">
+      <label class="block text-left font-semibold" for="pix-code">Pix Copia e Cola</label>
+      <textarea id="pix-code" class="w-full text-sm" rows="3" readonly>{{ charge.code }}</textarea>
+      <button class="btn-secondary" type="button" x-data="{copied:false}" @click="navigator.clipboard.writeText(document.getElementById('pix-code').value).then(() => copied=true)" x-text="copied ? 'Código copiado' : 'Copiar código'">Copiar código</button>
+      <p class="muted text-sm">Válido até {{ charge.expires|date:"d/m/Y H:i" }}. Confira o valor e o recebedor no seu banco antes de confirmar.</p>
+      {% else %}<p>Este código expirou ou a fatura foi encerrada.</p>{% endif %}
+      <form method="post">{% csrf_token %}<button class="btn-primary w-full">Já paguei · Consultar pagamento</button></form>
+      <p class="muted text-sm">Se já pagou, aguarde a confirmação sem pagar novamente.</p>
+    {% endif %}
+    <a class="btn-ghost" href="{% if charge.invoice_id %}{% url 'subscriptions:bills' %}{% else %}{% url 'links:premium' %}{% endif %}">Voltar</a>
+  </section>
+</main>
+{% endblock %}

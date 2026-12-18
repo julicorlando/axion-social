@@ -14,7 +14,13 @@
         <div class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700 dark:bg-emerald-950/30">Premium ativo{% if profile.premium_until %} até {{ profile.premium_until|date:"d/m/Y" }}{% endif %}.{% if sub and sub.status == "authorized" %} Renovação automática pelo Mercado Pago.{% endif %}</div>
 
       {% elif cfg.mercadopago_ready %}
-        <form method="post" class="mt-5">{% csrf_token %}<button name="op" value="assinar" class="btn-primary w-full py-3">Assinar com Mercado Pago</button></form>
+        {% if cfg.mp_webhook_secret and not sub or cfg.mp_webhook_secret and sub.status == "cancelled" %}
+          <form method="post" action="{% url 'subscriptions:links_pix' %}" class="mt-5">{% csrf_token %}
+            <button class="btn-primary w-full py-3">Pagar com Pix</button>
+          </form>
+          <p class="mt-2 text-sm">30 dias de Premium, sem renovação automática.</p>
+        {% endif %}
+        <form method="post" class="mt-5">{% csrf_token %}<button name="op" value="assinar" class="btn-primary w-full py-3">Assinar com cartão</button></form>
         <p class="mt-2 text-xs text-slate-500">Pagamento recorrente mensal no cartão pelo Mercado Pago. O Premium é ativado assim que o pagamento é aprovado.</p>
         {% if sub and sub.status == "pending" and sub.init_point %}<p class="mt-2 text-xs"><a href="{{ sub.init_point }}" class="text-axion underline">Continuar o pagamento iniciado</a></p>{% endif %}
       {% else %}<p class="mt-5 text-sm text-slate-500">As assinaturas abrem em breve.</p>{% endif %}

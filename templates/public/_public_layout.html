@@ -8,9 +8,8 @@
   </div>
 </header>
 {% block page %}{% endblock %}
-<footer class="border-t border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
+<footer class="border-t border-slate-200 py-6 text-center text-sm text-slate-700 dark:border-slate-800 dark:text-slate-300">
   <div class="flex flex-wrap justify-center gap-4"><a href="{% url 'core:privacy' %}">Política de privacidade</a><a href="{% url 'core:terms' %}">Termos de uso</a><a href="{% url 'core:data_deletion' %}">Exclusão de dados</a></div>
   <p class="mt-3">Axion Social © Axion Web Digital</p>
-  <div class="mt-4 flex flex-wrap justify-center gap-3"><a class="btn-secondary btn-sm" href="{% url 'subscriptions:bills' %}">Minhas faturas</a><a class="btn-secondary btn-sm" href="{% url 'accounts:manage' %}">Desativar ou excluir conta</a></div>
 </footer>
 {% endblock %}

@@ -10,8 +10,8 @@ from apps.companies.models import Company, Membership
 from apps.companies.roles import ADMIN, CLIENT
 from apps.links.models import LinkProfile
 
-from . import billing
-from .models import BillingDetails, Invoice, LinkPause, Plan, SocialPause, Subscription
+from . import billing, pix
+from .models import BillingDetails, Invoice, LinkPause, PixCharge, Plan, SocialPause, Subscription
 
 
 class CustomerTests(TestCase):
@@ -117,4 +117,40 @@ class CustomerTests(TestCase):
             self.assertEqual(self.client.post(hook).status_code, 200)
         self.assertFalse(billing.settle(self.inv.pk, payment=data))
         self.inv.refresh_from_db()
+        self.assertEqual(self.inv.status, "PAGA")
+
+    def test_public(self):
+        self.client.logout()
+        page = self.client.get("/")
+        self.assertContains(page, "Exclusão de dados")
+        self.assertNotContains(page, "Minhas faturas")
+        self.assertNotContains(page, "Desativar ou excluir conta")
+
+    @patch("apps.subscriptions.billing.ready", return_value=True)
+    @patch("apps.subscriptions.billing.mp._req")
+    def test_pix(self, api, ready):
+        for pk, target in [(self.inv.pk, "invoice_pix"), (None, "links_pix")]:
+            pid = "880" if pk else "990"
+            api.return_value = {"id": pid, "status": "pending",
+                                "point_of_interaction": {"transaction_data": {"qr_code": "000201TESTE"}}}
+            url = reverse("subscriptions:" + target, args=[pk] if pk else [])
+            resp = self.client.post(url)
+            self.assertEqual(resp.status_code, 302)
+            charge = PixCharge.objects.get(payment_id=pid)
+            self.assertEqual(api.call_args.kwargs["headers"]["X-Idempotency-Key"], str(charge.key))
+            self.assertContains(self.client.get(resp.url), "000201TESTE")
+            qr = reverse("subscriptions:pix_qr", args=[charge.key])
+            self.assertEqual(self.client.get(qr)["Content-Type"], "image/png")
+            self.assertEqual(self.client.post(url).url, resp.url)
+            payment = {"id": pid, "status": "approved", "currency_id": "BRL", "payment_method_id": "pix",
+                       "transaction_amount": charge.amount, "external_reference": f"axion-pix:{charge.key}"}
+            self.assertFalse(pix.confirm(payment | {"transaction_amount": 1}))
+            self.assertFalse(pix.confirm(payment | {"external_reference": "axion-pix:other"}))
+            self.assertTrue(pix.confirm(payment))
+            self.assertFalse(pix.confirm(payment))
+            self.assertEqual(self.client.get(qr).status_code, 404)
+        self.assertEqual(api.call_count, 2)
+        self.profile.refresh_from_db()
+        self.inv.refresh_from_db()
+        self.assertTrue(self.profile.is_premium)
         self.assertEqual(self.inv.status, "PAGA")

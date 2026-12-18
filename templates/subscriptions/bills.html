@@ -17,15 +17,18 @@
     {% if i.status == "ABERTA" or i.status == "VENCIDA" %}
       <div class="flex flex-wrap gap-3">
         {% if ready and i.amount > 0 %}
+        <form method="post" action="{% url 'subscriptions:invoice_pix' i.pk %}">{% csrf_token %}
+          <button class="btn-primary">Pagar com Pix</button>
+        </form>
         <form method="post" action="{% url 'subscriptions:checkout' i.pk %}">{% csrf_token %}
-          <button class="btn-primary">Pagar com Pix ou cartão</button>
+          <button class="btn-secondary">Pagar com cartão</button>
         </form>
         {% endif %}
         {% if i.pk in pdf_ids %}<a class="btn-secondary" href="{% url 'subscriptions:download' i.pk %}">Baixar boleto PDF</a>{% endif %}
       </div>
       {% if i.pk in pdf_ids %}<p class="muted text-sm">A equipe confirma o boleto após a compensação.</p>{% endif %}
       {% if ready %}
-      <p class="muted text-sm">Para Pix ou cartão, conclua no Mercado Pago. Se já pagou, consulte o status antes de tentar de novo.</p>
+      <p class="muted text-sm">Pix com QR Code ou Copia e Cola. Cartão pelo Mercado Pago. Se já pagou, consulte o status antes de tentar de novo.</p>
       <form method="post" action="{% url 'subscriptions:refresh' i.pk %}">{% csrf_token %}
         <button class="btn-secondary btn-sm">Consultar pagamento</button>
       </form>
