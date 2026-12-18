@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Interessados{% endblock %}
+{% block content %}
+<h1 class="page-title">Interessados no Axion Social</h1>
+<nav class="my-5 flex flex-wrap gap-4"><a href="?">Todos</a>{% for key,label in states.items %}<a {% if key == status %}class="font-bold text-axion"{% endif %} href="?status={{ key }}">{{ label }}</a>{% endfor %}</nav>
+<div class="grid gap-4">
+{% for lead in page %}
+<article class="card card-pad flex flex-wrap justify-between gap-4">
+<div class="min-w-0 break-words"><h2 class="font-bold">{{ lead.name }}</h2>
+<p><a href="mailto:{{ lead.email }}">{{ lead.email }}</a> {{ lead.phone }} {% if lead.instagram %}· @{{ lead.instagram }}{% endif %}</p>
+<p class="muted text-xs">{{ lead.created_at|date:"d/m/Y H:i" }} · {{ lead.device }}</p>
+{% if lead.ids %}<p class="muted text-xs">Navegador {{ lead.ids.0 }} · Rede {{ lead.ids.1 }} (24 h)</p>{% endif %}</div>
+<form method="post" class="flex items-center gap-2">{% csrf_token %}
+<input type="hidden" name="lead" value="{{ lead.pk }}">
+<select aria-label="Situação de {{ lead.name }}" name="status">{% for key,label in states.items %}<option value="{{ key }}" {% if key == lead.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<button class="btn-primary">Salvar</button></form></article>
+{% empty %}<p>Nenhum interessado nesta lista.</p>{% endfor %}
+</div>
+{% if page.has_previous %}<a href="?status={{ status|urlencode }}&page={{ page.previous_page_number }}">Anterior</a>{% endif %}
+{% if page.has_next %}<a href="?status={{ status|urlencode }}&page={{ page.next_page_number }}">Próxima</a>{% endif %}
+{% endblock %}

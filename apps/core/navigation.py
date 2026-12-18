@@ -69,6 +69,7 @@ MENU = [
     ]),
     ("Administração master", [
         ("Empresas", "companies:master_list", "building", "master"),
+        ("Interessados", "core:leads", "contact", "master"),
         ("Usuários", "companies:master_users", "users-round", "master"),
         ("Planos", "subscriptions:plans", "package", "master"),
         ("Link na bio público", "links:master", "link", "master"),
