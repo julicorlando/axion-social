@@ -46,7 +46,10 @@ def _clean_gif(f, im, size):
     loop = im.info.get("loop", 0)
     frames, durations = [], []
     for frame in ImageSequence.Iterator(im):
-        frames.append(frame.convert("RGBA"))
+        # Reduz antes de guardar os quadros para limitar o uso de memória.
+        fr = frame.convert("RGBA")
+        fr.thumbnail(size)
+        frames.append(fr)
         durations.append(frame.info.get("duration", im.info.get("duration", 80)) or 80)
     target = size
     for attempt in range(6):
@@ -60,7 +63,7 @@ def _clean_gif(f, im, size):
             return ContentFile(data, name="imagem.gif")
         if attempt % 2 == 0 and len(frames) > 12:  # descarta 1 de cada 2 quadros, mantendo o tempo total
             frames = frames[::2]
-            durations = [d * 2 for d in durations[::2]]
+            durations = [sum(durations[i:i + 2]) for i in range(0, len(durations), 2)]
         else:
             target = (int(target[0] * 0.8), int(target[1] * 0.8))
     raise forms.ValidationError("Não foi possível reduzir este GIF para até 4 MB. Use um GIF menor ou mais curto.")

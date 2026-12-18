@@ -317,3 +317,27 @@ class GifSizeTests(TestCase):
         self.assertLessEqual(len(out), MAX_IMAGE)
         res = Image.open(io.BytesIO(out))
         self.assertEqual((res.size, res.n_frames), ((900, 471), 40))
+
+    def test_gif_reduz_quadros_preservando_duracao_variavel(self):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image, ImageSequence
+
+        from apps.links.forms import MAX_IMAGE, _encode_gif, clean_image
+
+        frames = [Image.new("RGB", (100, 50), (i * 16, 80, 160)) for i in range(13)]
+        durations = [40 + 10 * i for i in range(13)]
+        buf = io.BytesIO()
+        frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=durations, loop=0)
+
+        def encode(frames, durations, loop):
+            if len(frames) == 13:
+                return b"x" * (MAX_IMAGE + 1)
+            return _encode_gif(frames, durations, loop)
+
+        with mock.patch("apps.links.forms._encode_gif", side_effect=encode):
+            result = clean_image(SimpleUploadedFile("variavel.gif", buf.getvalue(), content_type="image/gif"), (90, 90))
+        with Image.open(result) as im:
+            self.assertEqual(im.n_frames, 7)
+            self.assertEqual(sum(frame.info.get("duration", 0) for frame in ImageSequence.Iterator(im)), sum(durations))
