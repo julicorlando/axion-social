@@ -14,13 +14,13 @@
 <div class="min-h-screen" style="background: {{ theme.background }}; color: {{ theme.text }}">
   <div class="mx-auto flex max-w-md flex-col items-center px-5 pb-10 pt-10">
     {% if top_ad %}{% include "links/_ad.html" with ad=top_ad %}<div class="h-6"></div>{% endif %}
-    {% if profile.avatar %}<img src="{{ profile.avatar.url }}" alt="{{ profile.title }}" class="h-24 w-24 rounded-full object-cover shadow-lg ring-4 ring-white/40">
+    {% if profile.avatar %}<img src="{% url 'links:avatar_image' profile.slug %}" alt="{{ profile.title }}" class="h-24 w-24 rounded-full object-cover shadow-lg ring-4 ring-white/40">
     {% else %}<div class="flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold text-white shadow-lg" style="background: {{ profile.accent_color }}">{{ profile.title|slice:":1"|upper }}</div>{% endif %}
     <h1 class="mt-4 flex items-center justify-center gap-1.5 text-center text-2xl font-bold">{{ profile.title }}{% if profile.is_verified %}{% include "links/_verified.html" %}{% endif %}</h1>
     {% if profile.bio %}<p class="mt-1 text-center text-sm opacity-80">{{ profile.bio }}</p>{% endif %}
     {% if profile.instagram %}<a href="https://instagram.com/{{ profile.instagram }}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 text-sm opacity-80 hover:opacity-100"><i data-lucide="instagram" class="h-4 w-4"></i>@{{ profile.instagram }}</a>{% endif %}
     <div class="mt-8 w-full space-y-3">{% for kind, obj in blocks %}
-      {% if kind == "link" %}{% if obj.image %}<a href="{% url 'links:click' profile.slug obj.pk %}" rel="noopener nofollow" class="lk-card block overflow-hidden lk-{{ profile.button_style }} {% if obj.highlight %}lk-hl{% endif %}"><img src="{{ obj.image.url }}" alt="{{ obj.label }}" class="w-full object-cover" loading="lazy"><span class="flex items-center justify-center gap-2 px-4 py-3 font-semibold"><i data-lucide="{{ obj.icon|default:'link' }}" class="h-4 w-4"></i>{{ obj.label }}</span></a>
+      {% if kind == "link" %}{% if obj.image %}<a href="{% url 'links:click' profile.slug obj.pk %}" rel="noopener nofollow" class="lk-card block overflow-hidden lk-{{ profile.button_style }} {% if obj.highlight %}lk-hl{% endif %}"><img src="{% url 'links:item_image' profile.slug obj.pk %}" alt="{{ obj.label }}" class="w-full object-cover" loading="lazy"><span class="flex items-center justify-center gap-2 px-4 py-3 font-semibold"><i data-lucide="{{ obj.icon|default:'link' }}" class="h-4 w-4"></i>{{ obj.label }}</span></a>
       {% else %}<a href="{% url 'links:click' profile.slug obj.pk %}" rel="noopener nofollow" class="lk-btn lk-{{ profile.button_style }} {% if obj.highlight %}lk-hl{% endif %}"><i data-lucide="{{ obj.icon|default:'link' }}" class="h-5 w-5 shrink-0"></i><span class="flex-1 text-center">{{ obj.label }}</span><span class="w-5"></span></a>{% endif %}
       {% else %}{% include "links/_ad.html" with ad=obj %}{% endif %}
     {% empty %}<p class="text-center text-sm opacity-70">Em breve, novos links por aqui.</p>{% endfor %}</div>

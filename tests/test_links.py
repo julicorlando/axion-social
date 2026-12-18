@@ -2,12 +2,13 @@ import hashlib
 import hmac
 import json
 from datetime import timedelta
+from tempfile import TemporaryDirectory
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -266,7 +267,7 @@ class GifAndVerifiedTests(TestCase):
             self.assertEqual(im.format, "GIF")
             self.assertEqual(im.n_frames, 6)
             self.assertLessEqual(max(im.size), 900)
-        self.assertContains(self.client.get("/l/anaclara/"), item.image.url)
+        self.assertContains(self.client.get("/l/anaclara/"), reverse("links:item_image", args=["anaclara", item.pk]))
         data = {"form": "perfil", "title": "Ana", "bio": "", "instagram": "", "theme": "noite", "button_style": "pilula",
                 "accent_color": "#7C3AED", "slug": "anaclara", "avatar": gif_upload("foto.gif", 3, (600, 600))}
         self.client.post(reverse("links:panel"), data)
@@ -341,3 +342,91 @@ class GifSizeTests(TestCase):
         with Image.open(result) as im:
             self.assertEqual(im.n_frames, 7)
             self.assertEqual(sum(frame.info.get("duration", 0) for frame in ImageSequence.Iterator(im)), sum(durations))
+
+
+class PublicLinkMediaTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        settings = override_settings(MEDIA_ROOT=directory.name)
+        settings.enable()
+        self.addCleanup(settings.disable)
+        signup(self.client)
+        self.profile = LinkProfile.objects.get()
+        self.profile.avatar.save("foto.gif", gif_upload(size=(100, 100)))
+        self.item = LinkItem.objects.create(profile=self.profile, label="Banner", url="https://a.com",
+                                            image=gif_upload(size=(100, 50)))
+        self.ad = LinkAd.objects.create(name="Anuncio", title="Patrocinado", url="https://b.com",
+                                        placement=LinkAd.PLACE_TOP, image=gif_upload(size=(120, 63)))
+        self.avatar_url = reverse("links:avatar_image", args=[self.profile.slug])
+        self.item_url = reverse("links:item_image", args=[self.profile.slug, self.item.pk])
+        self.ad_url = reverse("links:ad_image", args=[self.ad.pk])
+        self.client.logout()
+
+    def assert_image(self, url, field):
+        with field.open("rb") as f:
+            expected = f.read()
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/gif")
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(b"".join(response.streaming_content), expected)
+
+    def test_visitante_recebe_gif_original_de_anuncio_avatar_e_link(self):
+        page = self.client.get("/l/anaclara/?previa=1")
+        for url, field in ((self.ad_url, self.ad.image), (self.avatar_url, self.profile.avatar),
+                           (self.item_url, self.item.image)):
+            self.assertContains(page, f'src="{url}"')
+            self.assert_image(url, field)
+            self.assertEqual(self.client.get(field.url).status_code, 404)
+
+    def test_anuncio_pausado_fora_do_periodo_ou_desabilitado_nao_entrega_imagem(self):
+        self.ad.active = False
+        self.ad.save()
+        self.assertEqual(self.client.get(self.ad_url).status_code, 404)
+        self.ad.active = True
+        self.ad.starts_at = timezone.now() + timedelta(days=1)
+        self.ad.save()
+        self.assertEqual(self.client.get(self.ad_url).status_code, 404)
+        self.ad.starts_at = None
+        self.ad.ends_at = timezone.now() - timedelta(days=1)
+        self.ad.save()
+        self.assertEqual(self.client.get(self.ad_url).status_code, 404)
+        self.ad.ends_at = None
+        self.ad.save()
+        cfg = LinksSettings.get()
+        cfg.ads_enabled = False
+        cfg.save()
+        self.assertEqual(self.client.get(self.ad_url).status_code, 404)
+
+    def test_link_inativo_ou_perfil_suspenso_nao_entrega_imagem_publica(self):
+        self.item.active = False
+        self.item.save()
+        self.assertEqual(self.client.get(self.item_url).status_code, 404)
+        self.client.force_login(self.profile.user)
+        self.assert_image(self.item_url, self.item.image)
+        self.client.logout()
+        self.item.active = True
+        self.item.save()
+        self.profile.is_suspended = True
+        self.profile.save()
+        self.assertEqual(self.client.get(self.item_url).status_code, 404)
+        self.assertEqual(self.client.get(self.avatar_url).status_code, 404)
+
+    def test_imagem_inexistente_e_link_de_outro_perfil_retornam_404(self):
+        signup(self.client, slug="outramarca", email="outra@exemplo.com")
+        self.client.logout()
+        wrong_url = reverse("links:item_image", args=["outramarca", self.item.pk])
+        self.assertEqual(self.client.get(wrong_url).status_code, 404)
+        self.ad.image = "links/anuncios/ausente.gif"
+        self.ad.save()
+        self.assertEqual(self.client.get(self.ad_url).status_code, 404)
+
+    def test_master_visualiza_imagem_de_anuncio_pausado(self):
+        self.ad.active = False
+        self.ad.save()
+        master = get_user_model().objects.create_user(email="master@a.com", password=PASSWORD, is_master=True)
+        self.client.force_login(master)
+        self.assert_image(self.ad_url, self.ad.image)

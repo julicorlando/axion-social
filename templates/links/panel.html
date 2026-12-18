@@ -17,7 +17,7 @@
     <div class="card card-pad"><h2 class="mb-3 font-bold">Seus links</h2>
       <div class="space-y-2">{% for l in items %}
         <div class="flex items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-slate-800 {% if not l.active %}opacity-50{% endif %}">
-          {% if l.image %}<img src="{{ l.image.url }}" alt="" class="h-10 w-10 rounded-lg object-cover">{% else %}<i data-lucide="{{ l.icon|default:'link' }}" class="h-5 w-5 text-axion"></i>{% endif %}
+          {% if l.image %}<img src="{% url 'links:item_image' profile.slug l.pk %}" alt="" class="h-10 w-10 rounded-lg object-cover">{% else %}<i data-lucide="{{ l.icon|default:'link' }}" class="h-5 w-5 text-axion"></i>{% endif %}
           <div class="min-w-0 flex-1"><div class="font-semibold">{{ l.label }}{% if l.highlight %} <span class="badge bg-amber-50 text-amber-700">destaque</span>{% endif %}</div><div class="truncate text-xs text-slate-500">{{ l.url }}</div></div>
           <span class="text-sm font-bold">{{ l.clicks }}</span>
           <form method="post" class="flex">{% csrf_token %}<input type="hidden" name="move" value="{{ l.pk }}"><button name="dir" value="up" class="btn-ghost btn-sm" aria-label="Subir"><i data-lucide="arrow-up" class="h-4 w-4"></i></button><button name="dir" value="down" class="btn-ghost btn-sm" aria-label="Descer"><i data-lucide="arrow-down" class="h-4 w-4"></i></button></form>
