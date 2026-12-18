@@ -56,8 +56,8 @@ def caption_generator(request):
                                                         d["cta"], d["hashtags"]))
             caption, tags = services.split_hashtags(text)
             result = {"caption": caption, "hashtags": tags}
-        except services.AIUnavailable as exc:
-            messages.error(request, str(exc))
+        except services.AIUnavailable:
+            messages.error(request, "Verifique os créditos disponíveis ou tente novamente mais tarde.")
     return render(request, "ai/caption.html", {"form": form, "result": result,
                                                "provider": services.get_provider(request.company)})
 
@@ -75,8 +75,8 @@ def monthly_plan(request):
                                        f"publicações por semana. Objetivo: {goal}. Para cada publicação informe: "
                                        "semana, dia sugerido, formato, tema e ideia de legenda em uma frase. "
                                        "Considere datas comemorativas brasileiras do período.", max_tokens=2500)
-            except services.AIUnavailable as exc:
-                messages.error(request, str(exc))
+            except services.AIUnavailable:
+                messages.error(request, "Verifique os créditos disponíveis ou tente novamente mais tarde.")
     return render(request, "ai/monthly_plan.html", {"result": result})
 
 
@@ -95,7 +95,8 @@ def providers(request):
         return redirect("ai:providers")
     return render(request, "ai/providers.html", {
         "form": form, "items": AIProviderConfig.objects.filter(company=request.company),
-        "global_items": AIProviderConfig.objects.filter(company__isnull=True), "choices": PROVIDERS,
+        "global_items": AIProviderConfig.objects.filter(company__isnull=True) if request.user.is_master else [],
+        "choices": PROVIDERS,
     })
 
 

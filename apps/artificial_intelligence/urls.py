@@ -1,10 +1,11 @@
 from django.urls import path
 
-from . import views
+from . import studio, views
 
 app_name = "ai"
 
 urlpatterns = [
+    path("estudio/", studio.editor, name="studio"),
     path("", views.hub, name="hub"),
     path("legendas/", views.caption_generator, name="caption"),
     path("planejamento-mensal/", views.monthly_plan, name="monthly_plan"),

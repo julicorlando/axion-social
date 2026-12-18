@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Estúdio · Axion AI{% endblock %}
+{% block content %}
+<a href="{% url 'ai:hub' %}" class="btn-ghost btn-sm mb-4">← Axion AI</a>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <h1 class="page-title">Estúdio de imagens e posts</h1>
+  {% if credits is not None %}<span class="badge bg-axion-50 text-axion-700">{{ credits }} créditos disponíveis</span>{% endif %}
+</div>
+<div class="grid gap-6 lg:grid-cols-2">
+  <form class="card card-pad" method="post" enctype="multipart/form-data" x-data="{busy:false}" @submit="busy=true">
+    {% csrf_token %}
+    {% include "components/fields.html" %}
+    <p class="muted my-4 text-sm">Cada versão salva usa 1 crédito. O original permanece intacto. Nada é publicado automaticamente.</p>
+    <button type="submit" class="btn-primary w-full" :disabled="busy" {% if credits == 0 %}disabled{% endif %}>
+      <span x-show="!busy">Gerar nova versão · 1 crédito</span><span x-cloak x-show="busy">Criando sua versão…</span>
+    </button>
+  </form>
+  <section class="card card-pad space-y-4 self-start">
+    {% if asset %}
+    <h2 class="font-bold">Imagem salva na biblioteca</h2>
+    <img class="mx-auto w-full max-w-sm rounded-xl" alt="{{ asset.title }}" src="{% url 'media_library:file' asset.uuid 'original' %}">
+    <div class="flex flex-wrap gap-3">
+      <a class="btn-primary" href="{% url 'publications:create' %}?midia={{ asset.pk }}">Usar em um post</a>
+      <a class="btn-secondary" download="axion-ai.jpg" href="{% url 'media_library:file' asset.uuid 'original' %}">Baixar imagem</a>
+      <a class="btn-ghost" href="{% url 'ai:studio' %}">Começar outra arte</a>
+    </div>
+    {% else %}
+    <h2 class="text-xl font-bold">Da ideia ao rascunho</h2>
+    <p>Descreva o assunto, as cores e o tom. A IA sugere o texto e a composição gráfica. Sem foto, a arte usa formas e degradês.</p>
+    <p>Para editar uma foto, escolha um arquivo ou uma imagem da biblioteca. Ajuste o formato, o tratamento e o título. A foto é processada no servidor.</p>
+    <p>Para adaptar um post, selecione a publicação de referência. O estúdio aproveita a legenda e a primeira imagem disponível e cria um rascunho de uma imagem para revisão.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
