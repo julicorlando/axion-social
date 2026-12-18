@@ -2,12 +2,14 @@ from django.urls import path
 
 from apps.dashboard.views import root
 
-from . import views
+from . import sales, views
 
 app_name = "core"
 
 urlpatterns = [
-    path("", views.landing, name="landing"),
+    path("", sales.index, name="landing"),
+    path("avaliacao/", sales.index, name="evaluation"),
+    path("master/interessados/", sales.leads, name="leads"),
     path("inicio/", root, name="root"),
     path("health/", views.health, name="health"),
     path("privacidade/", views.legal_page, {"slug": "privacidade"}, name="privacy"),

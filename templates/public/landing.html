@@ -1,19 +1,106 @@
 {% extends "public/_public_layout.html" %}
 {% block title %}Gerenciamento de redes sociais{% endblock %}
 {% block page %}
-<section class="relative overflow-hidden bg-navy text-white">
-  <div class="absolute -left-40 top-0 h-[30rem] w-[30rem] rounded-full bg-axion/40 blur-3xl"></div><div class="absolute -right-20 bottom-0 h-96 w-96 rounded-full bg-azul/30 blur-3xl"></div>
-  <div class="relative mx-auto max-w-6xl px-6 py-24 text-center sm:py-32">
-    <span class="badge bg-white/10 text-violet-200">Integração oficial com a Meta</span>
-    <h1 class="mx-auto mt-6 max-w-3xl text-4xl font-extrabold leading-tight sm:text-6xl">Sua marca. Seu conteúdo.<br><span class="bg-gradient-to-r from-violet-300 to-sky-300 bg-clip-text text-transparent">No momento certo.</span></h1>
-    <p class="mx-auto mt-6 max-w-2xl text-lg text-slate-300">Planeje, crie artes, gere legendas com IA, aprove e publique automaticamente no Instagram — com métricas reais e segurança.</p>
-    <div class="mt-10 flex flex-wrap justify-center gap-3"><a href="{% url 'accounts:login' %}" class="btn-primary px-6 py-3">Acessar a plataforma</a><a href="{% url 'links:signup' %}" class="btn-secondary px-6 py-3"><i data-lucide="link" class="h-4 w-4"></i> Crie seu link na bio grátis</a></div>
+<style>
+.ax-sales{background:radial-gradient(ellipse at 75% 5%,#403183 0,transparent 54%),#0b1126;color:white}
+.ax-sales h1{font-size:clamp(2.1rem,4.3vw,4.1rem);letter-spacing:-.048em;line-height:1.06}
+.ax-free{background:#fff;color:#11182d;border:1px solid #ddd6fe;box-shadow:0 22px 64px #02061950;border-radius:24px;padding:clamp(1.3rem,3vw,2rem);color-scheme:light}
+.ax-free input[type=text]{background:#f8fafc!important;color:#11182d!important;border:1px solid #cbd5e1!important;width:100%}
+.ax-free input[type=checkbox]{width:1rem;height:1rem;flex:none}
+.ax-free a.ax-contract{color:#5428b7;font-weight:700}
+.ax-report{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ax-report::after{content:attr(data-mark);position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-23deg);font-size:1.3rem;color:#4531ab20;pointer-events:none;font-weight:bold}
+.ax-report.masked{filter:blur(22px)}
+@media print{.ax-report{display:none!important}}
+</style>
+<section class="ax-sales">
+  <div class="mx-auto grid max-w-6xl items-center gap-10 px-6 py-12 lg:grid-cols-2 lg:py-20">
+    <div>
+      <p class="mb-5 text-xs font-bold uppercase tracking-widest text-violet-200">Axion Social · Instagram profissional</p>
+      <h1 class="font-extrabold">Descubra o que melhorar no <span class="text-violet-300">seu Instagram.</span></h1>
+      <p class="mt-5 max-w-lg text-lg text-slate-200">Veja como anda a frequência das suas publicações. Depois, transforme o diagnóstico em artes, legendas e posts agendados com sua equipe.</p>
+      <div class="mt-7 flex flex-wrap items-center gap-4">
+        <a class="btn-primary px-6 py-3" href="#contratar">Quero contratar <span aria-hidden="true">→</span></a>
+        <a class="font-semibold text-white underline" href="#avaliar">Avaliar meu perfil grátis</a>
+      </div>
+      <p class="mt-5 text-sm text-slate-300">Criação com IA · Aprovação em equipe · Relatórios</p>
+    </div>
+    <div id="avaliar" class="ax-free">
+    {% if report %}
+      <div class="ax-report" data-mark="Axion Social · @{{ report.name }}">
+        <p class="text-sm font-bold text-violet-700">AVALIAÇÃO GRATUITA</p>
+        <h2 class="mt-2 break-all text-xl font-bold">@{{ report.name }}</h2>
+        <div class="mt-4 flex items-center gap-3"><strong class="text-4xl text-violet-700">{{ report.score }}/100</strong> <span>Nota estimada pelo Axion</span></div>
+        <div class="my-4 grid grid-cols-2 gap-3 text-sm">
+          <p><b class="block text-lg">{{ report.followers }}</b>Seguidores</p>
+          <p><b class="block text-lg">{{ report.posts }}</b>Posts em 30 dias na amostra</p>
+        </div>
+        {% for tip in report.tips %}<p class="mt-3 text-sm"><b class="block">{{ tip.title }}</b>{{ tip.action }}</p>{% endfor %}
+        <p class="mt-4 text-xs text-slate-600">Amostra de {{ report.sample }} publicações públicas. A nota usa regras do Axion e não representa uma classificação do Instagram.</p>
+      </div>
+      <a class="btn-primary mt-5 w-full" href="#contratar">Quero o diagnóstico completo</a>
+    {% else %}
+      <p class="text-xs font-bold uppercase tracking-widest text-violet-700">Teste gratuito · sem cadastro</p>
+      <h2 class="mt-3 text-2xl font-extrabold">Como está seu perfil?</h2>
+      <p class="mt-2 text-sm text-slate-600">Receba uma nota e duas orientações com base em até 50 posts públicos de um perfil comercial ou de criador.</p>
+      <form method="post" action="{% url 'core:evaluation' %}#avaliar" class="mt-5 space-y-4" x-data="{busy:false}" @submit="busy=true">
+        {% csrf_token %}<input type="hidden" name="action" value="trial">
+        <label class="block text-sm font-semibold">Instagram
+          <input type="text" name="profile" required maxlength="31" placeholder="@seuperfil" autocapitalize="none" class="mt-2" value="{{ profile }}">
+        </label>
+        <label class="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+          <input required type="checkbox" name="agree">
+          <span>Autorizo a consulta pública e o uso por 24 horas de cookie, tipo de dispositivo e identificador protegido da rede para limitar abusos. <a class="underline" href="{% url 'core:privacy' %}">Privacidade</a></span>
+        </label>
+        {% if error %}<p role="alert" class="text-sm text-red-700">{{ error }}</p>{% endif %}
+        <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy ? 'Consultando perfil…' : 'Avaliar grátis'">Avaliar grátis</button>
+        <p class="text-center text-xs text-slate-600">1 perfil por dia · Não pedimos sua senha</p>
+      </form>
+    {% endif %}
+    </div>
   </div>
 </section>
+{% if report %}
+<script>
+(() => {
+ const report = document.querySelector('.ax-report');
+ for (const event of ['copy','cut','paste','contextmenu','dragstart','selectstart']) {
+   report.addEventListener(event, e => e.preventDefault());
+ }
+ document.addEventListener('keydown', e => {
+   if (e.key === 'PrintScreen') {
+     report.classList.add('masked');
+     setTimeout(() => report.classList.remove('masked'), 1800);
+   }
+   if (e.target.closest('input,textarea,select')) return;
+   if ((e.ctrlKey || e.metaKey) && ['p','s','c','x','a'].includes(e.key.toLowerCase())) e.preventDefault();
+ });
+ document.addEventListener('visibilitychange', () => report.classList.toggle('masked', document.hidden));
+})();
+</script>
+{% endif %}
 <section class="mx-auto grid max-w-6xl gap-6 px-6 py-12 md:grid-cols-3">
   <div class="card card-pad"><i data-lucide="calendar-clock" class="h-7 w-7 text-axion"></i><h3 class="mt-4 font-bold">Agendamento confiável</h3><p class="muted mt-2">Publicação automática mesmo com o navegador fechado, com reconciliação e proteção contra duplicidade.</p></div>
   <div class="card card-pad"><i data-lucide="palette" class="h-7 w-7 text-azul"></i><h3 class="mt-4 font-bold">Editor de artes</h3><p class="muted mt-2">Templates originais com as cores e o logotipo da sua marca nos formatos do Instagram.</p></div>
   <div class="card card-pad"><i data-lucide="shield-check" class="h-7 w-7 text-verde"></i><h3 class="mt-4 font-bold">Seguro e multiempresa</h3><p class="muted mt-2">Tokens criptografados, 2FA, isolamento entre empresas e permissões por papel.</p></div>
+</section>
+<section id="contratar" class="mx-auto max-w-6xl px-6 pb-10">
+  <div class="card grid items-start gap-6 p-6 sm:p-10 lg:grid-cols-2">
+    <div>
+      <h2 class="text-3xl font-extrabold">Um plano para sua equipe</h2>
+      <p class="muted mt-3">Conte quais perfis você quer gerenciar. A equipe Axion entrará em contato para apresentar o sistema e os valores.</p>
+      <p class="muted mt-5 text-sm">Já é cliente? <a class="font-bold text-axion" href="{% url 'accounts:login' %}">Entrar no painel</a></p>
+    </div>
+    {% if sent %}<p role="status" class="font-bold text-emerald-600">Interesse registrado. Nossa equipe entrará em contato.</p>
+    {% else %}
+    <form method="post" action="{% url 'core:evaluation' %}#contratar">
+      {% csrf_token %}<input type="hidden" name="action" value="interest">
+      {% include "components/fields.html" %}
+      <p class="muted mt-3 text-xs">Para prevenir abusos registramos o tipo de dispositivo e navegador. Os identificadores protegidos da rede e do navegador expiram em 24 horas.</p>
+      <button class="btn-primary mt-4 w-full">Solicitar proposta</button>
+    </form>
+    {% endif %}
+  </div>
 </section>
 <section class="mx-auto max-w-6xl px-6 pb-10">
   <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-axion to-azul p-8 text-white sm:p-12">
