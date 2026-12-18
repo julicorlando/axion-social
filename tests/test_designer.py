@@ -127,3 +127,49 @@ class EditorTests(TestCase):
         self.assertIn("tipo=CARROSSEL", data["publish_url"])
         form = self.client.get(data["publish_url"])
         self.assertEqual(form.status_code, 200)
+
+
+class TemplatePreviewTests(TestCase):
+    THUMB = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8U"
+
+    def setUp(self):
+        from apps.designer.models import DesignProject
+
+        from .factories import PASSWORD, make_user
+
+        self.company = make_company()
+        self.user = make_user("adm@a.com", self.company)
+        self.client.login(email=self.user.email, password=PASSWORD)
+        self.tpl = DesignProject.objects.create(company=self.company, name="Story do salão", format="stories",
+                                                width=1080, height=1920, is_template=True,
+                                                canvas_json={"version": 2, "pages": [{"objects": []}]})
+
+    def test_salvar_guarda_miniatura_e_lista_mostra(self):
+        r = self.client.post(f"/editor/{self.tpl.pk}/salvar/", json.dumps({
+            "canvas": {"version": 2, "pages": [{"objects": []}]}, "is_template": True, "thumbnail": self.THUMB}),
+            content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.tpl.refresh_from_db()
+        self.assertEqual(self.tpl.thumbnail, self.THUMB)
+        r = self.client.get("/editor/")
+        self.assertContains(r, self.THUMB)
+        self.assertFalse(r.context["pending_previews"])
+
+    def test_template_sem_miniatura_e_renderizado_na_lista(self):
+        r = self.client.get("/editor/")
+        self.assertTrue(r.context["pending_previews"])
+        self.assertContains(r, f'id="canvas-{self.tpl.pk}"')
+        r = self.client.post(f"/editor/{self.tpl.pk}/miniatura/", json.dumps({"thumbnail": self.THUMB}),
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.tpl.refresh_from_db()
+        self.assertEqual(self.tpl.thumbnail, self.THUMB)
+
+    def test_miniatura_invalida_recusada(self):
+        r = self.client.post(f"/editor/{self.tpl.pk}/miniatura/", json.dumps({"thumbnail": "javascript:alert(1)"}),
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.client.post(f"/editor/{self.tpl.pk}/salvar/", json.dumps({
+            "canvas": {"pages": []}, "thumbnail": "data:text/html;base64,PHNjcmlwdD4="}), content_type="application/json")
+        self.tpl.refresh_from_db()
+        self.assertEqual(self.tpl.thumbnail, "")

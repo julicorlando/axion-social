@@ -14,13 +14,31 @@ from apps.media_library.services import UploadError, create_asset_from_bytes
 from .models import FORMATS, DesignProject
 
 MAX_EXPORT = 15 * 1024 * 1024
+MAX_THUMB = 400 * 1024
+
+
+def _clean_thumbnail(value):
+    """Aceita só uma data URL de imagem pequena (gerada pelo navegador a partir da 1ª página)."""
+    if not isinstance(value, str) or len(value) > MAX_THUMB:
+        return None
+    if not value.startswith(("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")):
+        return None
+    try:
+        base64.b64decode(value.split(",", 1)[1], validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    return value
 
 
 @company_required("design.manage")
 def project_list(request):
     qs = DesignProject.objects.filter(company=request.company).select_related("preview")
-    return render(request, "designer/list.html", {"projects": qs.filter(is_template=False),
-                                                  "templates": qs.filter(is_template=True), "formats": FORMATS})
+    templates = list(qs.filter(is_template=True))
+    for t in templates:
+        t.canvas_id = f"canvas-{t.pk}"
+    pending = any(not t.thumbnail and not t.preview_id for t in templates)
+    return render(request, "designer/list.html", {"projects": qs.filter(is_template=False), "templates": templates,
+                                                  "formats": FORMATS, "pending_previews": pending})
 
 
 @company_required("design.manage")
@@ -79,6 +97,8 @@ def save(request, pk):
         _, project.width, project.height = FORMATS[project.format]
     if "is_template" in body:
         project.is_template = bool(body["is_template"])
+    if (thumb := _clean_thumbnail(body.get("thumbnail"))) is not None:
+        project.thumbnail = thumb
     project.save()
     return JsonResponse({"ok": True})
 
@@ -125,6 +145,15 @@ def export(request, pk):
 @require_POST
 def project_action(request, pk, op):
     project = get_object_or_404(DesignProject, pk=pk, company=request.company)
+    if op == "miniatura":
+        try:
+            thumb = _clean_thumbnail(json.loads(request.body).get("thumbnail"))
+        except (ValueError, AttributeError):
+            thumb = None
+        if thumb is None:
+            return JsonResponse({"ok": False, "error": "Miniatura inválida."}, status=400)
+        DesignProject.objects.filter(pk=project.pk).update(thumbnail=thumb)  # não mexe na data de edição
+        return JsonResponse({"ok": True})
     if op == "duplicar":
         project.pk = None
         project.name = f"{project.name} (cópia)"[:150]

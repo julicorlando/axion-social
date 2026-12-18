@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Editor de artes{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'fonts/fonts.css' %}">{% endblock %}
 {% block content %}
 <div class="mb-6"><h1 class="page-title">Editor de artes</h1><p class="muted">Crie artes nos formatos do Instagram com as cores e o logotipo da sua marca.</p></div>
 <h2 class="mb-3 font-bold">Nova arte</h2>
@@ -13,12 +15,18 @@
 </div>
 {% if templates %}<h2 class="mb-3 font-bold">Templates salvos da empresa</h2>
 <div class="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">{% for p in templates %}
-  <a href="{% url 'designer:new' %}?template={{ p.pk }}" class="card overflow-hidden hover:shadow-lg"><div class="aspect-square bg-slate-100 dark:bg-slate-800">{% if p.preview %}<img src="{% url 'media_library:file' p.preview.uuid 'thumb' %}" class="h-full w-full object-cover" alt="">{% endif %}</div><div class="p-3 text-sm font-medium">{{ p.name }}</div></a>{% endfor %}</div>{% endif %}
+  <a href="{% url 'designer:new' %}?template={{ p.pk }}" class="card group overflow-hidden hover:shadow-lg" title="Usar o template {{ p.name }}">
+    <div class="flex items-center justify-center bg-slate-100 p-2 dark:bg-slate-800" style="aspect-ratio: 4 / 5">
+      {% if p.thumbnail %}<img src="{{ p.thumbnail }}" class="h-full w-auto max-w-full rounded-md object-contain shadow-sm transition group-hover:scale-[1.02]" alt="Prévia de {{ p.name }}">
+      {% elif p.preview %}<img src="{% url 'media_library:file' p.preview.uuid 'thumb' %}" class="h-full w-auto max-w-full rounded-md object-contain shadow-sm" alt="Prévia de {{ p.name }}">
+      {% else %}<img data-template-preview="{{ p.pk }}" data-w="{{ p.width }}" data-h="{{ p.height }}" data-save="{% url 'designer:action' p.pk 'miniatura' %}" class="hidden h-full w-auto max-w-full rounded-md object-contain shadow-sm" alt="Prévia de {{ p.name }}"><i data-lucide="loader-circle" class="h-6 w-6 animate-spin text-slate-400"></i>{{ p.canvas_json|json_script:p.canvas_id }}{% endif %}
+    </div>
+    <div class="p-3"><div class="text-sm font-medium">{{ p.name }}</div><div class="text-xs text-slate-500">{{ p.get_format_display }}</div></div></a>{% endfor %}</div>{% endif %}
 <h2 class="mb-3 font-bold">Meus projetos</h2>
 <div class="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">
 {% for p in projects %}
   <div class="card overflow-hidden">
-    <a href="{% url 'designer:edit' p.pk %}" class="block aspect-square bg-slate-100 dark:bg-slate-800">{% if p.preview %}<img src="{% url 'media_library:file' p.preview.uuid 'thumb' %}" class="h-full w-full object-cover" alt="">{% else %}<div class="flex h-full items-center justify-center text-slate-400"><i data-lucide="palette" class="h-8 w-8"></i></div>{% endif %}</a>
+    <a href="{% url 'designer:edit' p.pk %}" class="block aspect-square bg-slate-100 dark:bg-slate-800">{% if p.preview %}<img src="{% url 'media_library:file' p.preview.uuid 'thumb' %}" class="h-full w-full object-cover" alt="">{% elif p.thumbnail %}<img src="{{ p.thumbnail }}" class="h-full w-full object-contain" alt="">{% else %}<div class="flex h-full items-center justify-center text-slate-400"><i data-lucide="palette" class="h-8 w-8"></i></div>{% endif %}</a>
     <div class="p-3"><div class="truncate text-sm font-medium">{{ p.name }}</div><div class="text-xs text-slate-500">{{ p.get_format_display }} · {{ p.updated_at|date:"d/m H:i" }}</div>
       <div class="mt-2 flex gap-1"><form method="post" action="{% url 'designer:action' p.pk 'duplicar' %}">{% csrf_token %}<button class="btn-ghost btn-sm">Duplicar</button></form>
         <form method="post" action="{% url 'designer:action' p.pk 'excluir' %}" data-confirm="Excluir o projeto {{ p.name }}?">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600">Excluir</button></form></div></div>
@@ -26,3 +34,29 @@
 {% empty %}<div class="col-span-full">{% include "components/empty.html" with icon="palette" title="Nenhum projeto ainda" text="Escolha um formato acima para começar." %}</div>{% endfor %}
 </div>
 {% endblock %}
+{% block scripts %}{% if pending_previews %}
+<script src="{% static 'vendor/fabric.min.js' %}"></script>
+<script>
+(async function () {
+  // Templates salvos antes da miniatura existir: renderiza a 1ª página aqui e guarda a prévia.
+  const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || "";
+  for (const img of document.querySelectorAll("img[data-template-preview]")) {
+    try {
+      const data = JSON.parse(document.getElementById("canvas-" + img.dataset.templatePreview).textContent) || {};
+      const page = (data.pages || [data])[0];
+      if (!page || !page.objects) continue;
+      const fams = new Set(page.objects.filter((o) => o.fontFamily).map((o) => (o.fontWeight || "normal") + ' 48px "' + o.fontFamily + '"'));
+      await Promise.all([...fams].map((f) => document.fonts.load(f).catch(() => null)));
+      const W = +img.dataset.w, H = +img.dataset.h;
+      const sc = new fabric.StaticCanvas(document.createElement("canvas"), { width: W, height: H, backgroundColor: "#FFFFFF" });
+      await sc.loadFromJSON(page);
+      sc.renderAll();
+      const url = sc.toDataURL({ format: "jpeg", quality: 0.75, multiplier: 360 / W });
+      sc.dispose();
+      img.src = url; img.classList.remove("hidden"); img.nextElementSibling?.remove();
+      fetch(img.dataset.save, { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify({ thumbnail: url }) });
+    } catch (e) { /* mantém o espaço vazio */ }
+  }
+})();
+</script>{% endif %}{% endblock %}
