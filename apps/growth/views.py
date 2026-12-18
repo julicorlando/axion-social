@@ -12,6 +12,7 @@ from apps.companies.mixins import company_required
 from apps.media_library.models import MediaAsset
 from apps.publications import services as pub_services
 from apps.publications.models import Publication, PublicationStatus
+from apps.social_accounts.models import SocialAccount
 
 from . import besttime, competitors, report
 from .forms import BioLinkForm, BioPageForm, IntegrationSettingsForm, PlanForm, ReelForm, ReportSettingsForm
@@ -62,39 +63,64 @@ def integration(request):
 
 
 # ------------------------------------------------------------- link na bio
+def _bio_slug(base):
+    base = slugify(base)[:40] or "minha-marca"
+    slug, i = base, 2
+    while BioPage.objects.filter(slug=slug).exists():
+        slug, i = f"{base}-{i}", i + 1
+    return slug
+
+
+def _bio_page(company, account):
+    """Página de links da conta do Instagram escolhida (uma por conta)."""
+    page = BioPage.objects.filter(company=company, social_account=account).first()
+    if page is None and account is not None:
+        # Página antiga, criada antes do seletor de contas: passa a ser desta conta.
+        page = BioPage.objects.filter(company=company, social_account__isnull=True).first()
+        if page is not None:
+            page.social_account = account
+            page.save(update_fields=["social_account"])
+    if page is None:
+        title = (account.name or account.username) if account else company.trade_name
+        page = BioPage.objects.create(company=company, social_account=account,
+                                      slug=_bio_slug(account.username if account else company.trade_name),
+                                      title=title[:80], button_color=company.primary_color or "#7C3AED")
+    return page
+
+
 @company_required("publication.create")
 def bio(request):
     company = request.company
-    page = BioPage.objects.filter(company=company).first()
-    if page is None:
-        base = slugify(company.trade_name)[:40] or "minha-marca"
-        slug, i = base, 2
-        while BioPage.objects.filter(slug=slug).exists():
-            slug, i = f"{base}-{i}", i + 1
-        page = BioPage.objects.create(company=company, slug=slug, title=company.trade_name,
-                                      button_color=company.primary_color or "#7C3AED")
+    accounts = list(SocialAccount.objects.filter(company=company).order_by("pk"))
+    wanted = request.GET.get("conta") or request.POST.get("conta") or request.session.get("bio_conta")
+    account = next((a for a in accounts if str(a.pk) == str(wanted)), None) or next(
+        (a for a in accounts if a.status == SocialAccount.STATUS_CONNECTED), None) or (accounts[0] if accounts else None)
+    if account:
+        request.session["bio_conta"] = account.pk
+    page = _bio_page(company, account)
+    back = reverse("growth:bio") + (f"?conta={account.pk}" if account else "")
     page_form = BioPageForm(request.POST if request.POST.get("form") == "page" else None, instance=page)
     link_form = BioLinkForm(request.POST if request.POST.get("form") == "link" else None)
     if request.method == "POST":
         if request.POST.get("form") == "page" and page_form.is_valid():
             page_form.save()
             messages.success(request, "Página atualizada.")
-            return redirect("growth:bio")
+            return redirect(back)
         if request.POST.get("form") == "link" and link_form.is_valid():
             link = link_form.save(commit=False)
             link.page = page
             link.position = page.links.count()
             link.save()
             messages.success(request, "Link adicionado.")
-            return redirect("growth:bio")
+            return redirect(back)
         if pk := request.POST.get("delete"):
             BioLink.objects.filter(page=page, pk=pk).delete()
-            return redirect("growth:bio")
+            return redirect(back)
         if pk := request.POST.get("toggle"):
             link = get_object_or_404(BioLink, page=page, pk=pk)
             link.active = not link.active
             link.save(update_fields=["active"])
-            return redirect("growth:bio")
+            return redirect(back)
         if (pk := request.POST.get("move")) and (direction := request.POST.get("dir")):
             links = list(page.links.all())
             idx = next((i for i, x in enumerate(links) if str(x.pk) == pk), None)
@@ -103,11 +129,12 @@ def bio(request):
                 links[idx], links[j] = links[j], links[idx]
                 for pos, x in enumerate(links):
                     BioLink.objects.filter(pk=x.pk).update(position=pos)
-            return redirect("growth:bio")
+            return redirect(back)
     since = timezone.now() - timezone.timedelta(days=30)
     clicks_30 = BioClick.objects.filter(link__page=page, created_at__gte=since).count()
     return render(request, "growth/bio.html", {
         "page": page, "page_form": page_form, "link_form": link_form, "links": page.links.all(),
+        "accounts": accounts, "account": account,
         "clicks_30": clicks_30, "public_url": request.build_absolute_uri(reverse("bio_public", args=[page.slug])),
     })
 
@@ -117,7 +144,7 @@ def bio_public(request, slug):
     BioPage.objects.filter(pk=page.pk).update(views=F("views") + 1)
     return render(request, "growth/bio_public.html", {
         "page": page, "company": page.company, "links": page.links.filter(active=True),
-        "account": page.company.social_accounts.filter(status="CONECTADA").first()})
+        "account": page.social_account or page.company.social_accounts.filter(status="CONECTADA").first()})
 
 
 def bio_click(request, slug, pk):

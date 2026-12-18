@@ -14,7 +14,9 @@ def _token():
 
 # ------------------------------------------------------------------ link na bio
 class BioPage(TimeStampedModel):
-    company = models.OneToOneField("companies.Company", on_delete=models.CASCADE, related_name="bio_page")
+    company = models.ForeignKey("companies.Company", on_delete=models.CASCADE, related_name="bio_pages")
+    social_account = models.ForeignKey("social_accounts.SocialAccount", null=True, blank=True, on_delete=models.SET_NULL,
+                                       related_name="bio_pages", verbose_name="conta do Instagram")
     slug = models.SlugField("endereço", unique=True, help_text="Fica em /bio/<endereço>/")
     title = models.CharField("título", max_length=80)
     subtitle = models.CharField("descrição", max_length=200, blank=True)
@@ -23,6 +25,9 @@ class BioPage(TimeStampedModel):
                                   default="escuro")
     active = models.BooleanField("publicada", default=True)
     views = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["company", "social_account"], name="bio_unica_por_conta")]
 
     def __str__(self):
         return self.title

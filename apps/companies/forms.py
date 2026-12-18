@@ -106,4 +106,15 @@ class InviteForm(forms.Form):
 class MembershipRoleForm(forms.ModelForm):
     class Meta:
         model = Membership
-        fields = ["role", "is_active"]
+        fields = ["role", "is_active", "approval_accounts"]
+        widgets = {"approval_accounts": forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.social_accounts.models import SocialAccount
+
+        field = self.fields["approval_accounts"]
+        field.queryset = SocialAccount.objects.filter(company=self.instance.company).order_by("username")
+        field.label_from_instance = lambda a: f"@{a.username}"
+        if not field.queryset.exists():
+            del self.fields["approval_accounts"]

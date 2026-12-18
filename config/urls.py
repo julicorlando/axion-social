@@ -27,6 +27,7 @@ urlpatterns = [
     path("api/v1/integracoes/", include("apps.growth.api")),
     path("api/v1/", include("apps.api.urls")),
     path("crescimento/", include("apps.growth.urls")),
+    path("reposts/", include("apps.reposts.urls")),
     path("bio/<slug:slug>/", growth_views.bio_public, name="bio_public"),
     path("bio/<slug:slug>/l/<int:pk>/", growth_views.bio_click, name="bio_click"),
     path("aprovar/<str:token>/", growth_views.approval_public, name="approval_public"),

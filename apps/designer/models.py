@@ -22,6 +22,7 @@ class DesignProject(TimeStampedModel):
     preview = models.ForeignKey("media_library.MediaAsset", null=True, blank=True, on_delete=models.SET_NULL,
                                 related_name="+")
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
+    thumbnail = models.TextField("miniatura", blank=True, help_text="Prévia da 1ª página (data URL JPEG pequena).")
 
     class Meta:
         ordering = ["-updated_at"]

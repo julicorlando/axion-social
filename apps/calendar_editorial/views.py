@@ -11,6 +11,7 @@ from apps.campaigns.models import Campaign
 from apps.companies.mixins import company_required
 from apps.companies.roles import user_can
 from apps.publications.models import RESCHEDULABLE_STATUSES, STATUS_COLORS, Publication, PublicationStatus
+from apps.publications.selectors import restrict_to_accounts
 from apps.social_accounts.models import SocialAccount
 
 from .holidays import brazilian_dates
@@ -46,7 +47,7 @@ def _parse(v, tz):
 def events(request):
     tz = request.company.timezone
     start, end = _parse(request.GET.get("start"), tz), _parse(request.GET.get("end"), tz)
-    qs = Publication.objects.filter(company=request.company, scheduled_at__isnull=False)
+    qs = restrict_to_accounts(request, Publication.objects.filter(company=request.company, scheduled_at__isnull=False))
     if start:
         qs = qs.filter(scheduled_at__gte=start)
     if end:

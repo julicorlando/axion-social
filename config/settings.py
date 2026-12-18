@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "apps.api",
     "apps.mcp_server",
     "apps.growth",
+    "apps.reposts",
 ]
 
 MIDDLEWARE = [
@@ -274,8 +275,15 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 15 * 60
 CELERY_TASK_SOFT_TIME_LIMIT = 14 * 60
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+# Mídias usadas em publicações já publicadas são apagadas após N dias (0 desliga).
+MEDIA_AUTO_DELETE_DAYS = env.int("MEDIA_AUTO_DELETE_DAYS", default=10)
+
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
+    "apagar-midias-usadas": {
+        "task": "apps.media_library.tasks.purge_expired_media_task",
+        "schedule": crontab(minute=23, hour=4),
+    },
     "recuperar-analises-de-perfil": {
         "task": "apps.growth.tasks.recover_profile_audits",
         "schedule": 60.0,

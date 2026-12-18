@@ -165,6 +165,33 @@ class BioAndApprovalTests(TestCase):
         self.assertEqual(self.client.get(reverse("growth:bio")).status_code, 200)
         self.assertTrue(BioPage.objects.filter(company=self.company).exists())
 
+    def test_bio_separada_por_conta_do_instagram(self):
+        a1 = make_account(self.company, external_id="1", username="applannerbr")
+        a2 = make_account(self.company, external_id="2", username="salaomaesefilhascarpina")
+        self.client.login(email=self.user.email, password=PASSWORD)
+        r = self.client.get(reverse("growth:bio"))
+        self.assertContains(r, "@salaomaesefilhascarpina")
+        p1 = BioPage.objects.get(company=self.company, social_account=a1)
+        r = self.client.get(reverse("growth:bio") + f"?conta={a2.pk}")
+        p2 = BioPage.objects.get(company=self.company, social_account=a2)
+        self.assertNotEqual(p1.slug, p2.slug)
+        self.assertEqual(r.context["page"], p2)
+        self.client.post(reverse("growth:bio"), {"form": "link", "conta": a2.pk, "label": "Agendar no salão",
+                                                 "url": "https://applanner.com.br", "icon": "calendar-check"})
+        self.assertEqual(list(p2.links.values_list("label", flat=True)), ["Agendar no salão"])
+        self.assertFalse(p1.links.exists())
+        self.assertContains(self.client.get(f"/bio/{p2.slug}/"), "@salaomaesefilhascarpina")
+        # sem ?conta= volta para a última conta escolhida
+        self.assertEqual(self.client.get(reverse("growth:bio")).context["page"], p2)
+
+    def test_bio_antiga_sem_conta_e_aproveitada(self):
+        old = BioPage.objects.create(company=self.company, slug="antiga", title="Antiga")
+        acc = make_account(self.company, username="loja")
+        self.client.login(email=self.user.email, password=PASSWORD)
+        self.assertEqual(self.client.get(reverse("growth:bio")).context["page"], old)
+        old.refresh_from_db()
+        self.assertEqual(old.social_account, acc)
+
     def test_aprovacao_por_link_sem_login(self):
         pub = make_publication(self.company, media=[make_image(self.company)],
                                status=PublicationStatus.AGUARDANDO_APROVACAO)

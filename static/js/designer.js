@@ -828,10 +828,24 @@
         this.storeCurrent();
         return { canvas: { version: 2, pages: this.pages }, name: this.name, is_template: this.isTemplate, format: this.formatKey };
       },
+      async coverThumb() {
+        try {
+          if (this.current === 0) { canvas.discardActiveObject(); canvas.requestRenderAll(); return canvas.toDataURL({ format: "jpeg", quality: 0.75, multiplier: (360 / W) / zoom }); }
+          const sc = new F.StaticCanvas(document.createElement("canvas"), { width: W, height: Hh, backgroundColor: "#FFFFFF" });
+          if (this.pages[0]) await sc.loadFromJSON(this.pages[0]);
+          sc.renderAll();
+          const url = sc.toDataURL({ format: "jpeg", quality: 0.75, multiplier: 360 / W });
+          sc.dispose();
+          return url;
+        } catch (e) { return ""; }
+      },
       async save(silent) {
         this.saving = true;
         try {
-          await axionPost(saveUrl, this.payload());
+          const body = this.payload();
+          const thumb = await this.coverThumb();
+          if (thumb) body.thumbnail = thumb;
+          await axionPost(saveUrl, body);
           this.dirty = false; this.savedAt = new Date();
           if (!silent) axionToast("Projeto salvo.");
         } catch (e) { if (!silent) axionToast(e.message, "error"); }

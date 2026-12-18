@@ -80,6 +80,11 @@ class Membership(TimeStampedModel):
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="memberships")
     role = models.CharField("papel", max_length=20, choices=ROLE_CHOICES)
     is_active = models.BooleanField("ativo", default=True)
+    approval_accounts = models.ManyToManyField(
+        "social_accounts.SocialAccount", blank=True, related_name="approvers",
+        verbose_name="Instagram que pode aprovar",
+        help_text="Deixe tudo desmarcado para aprovar publicações de todas as contas. Vale para aprovadores e "
+                  "clientes: eles só veem e aprovam publicações das contas marcadas.")
 
     class Meta:
         unique_together = [("user", "company")]

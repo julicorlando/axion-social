@@ -22,7 +22,7 @@ from apps.social_accounts.models import SocialAccount
 from . import services
 from .forms import PublicationForm
 from .models import STATUS_COLORS, PostType, Publication, PublicationStatus
-from .selectors import visible_publications
+from .selectors import can_approve_publication, restrict_to_accounts, visible_publications
 from .validation import caption_stats, validate_publication
 
 
@@ -159,7 +159,7 @@ def publication_detail(request, uuid):
         "stats": caption_stats(pub.full_caption),
         "can_edit": user_can(request, "publication.create") and pub.is_editable,
         "can_schedule": user_can(request, "publication.schedule"),
-        "can_approve": user_can(request, "publication.approve"),
+        "can_approve": user_can(request, "publication.approve") and can_approve_publication(request, pub),
     })
 
 
@@ -173,6 +173,8 @@ def publication_action(request, uuid, op):
     if cap is None:
         raise Http404
     if not user_can(request, cap):
+        raise PermissionDenied
+    if cap == "publication.approve" and not can_approve_publication(request, pub):
         raise PermissionDenied
     comment = request.POST.get("comment", "").strip()
     try:
@@ -236,8 +238,8 @@ def reschedule_json(request, uuid):
 
 @company_required("publication.approve")
 def approvals(request):
-    pubs = Publication.objects.filter(company=request.company, status=PublicationStatus.AGUARDANDO_APROVACAO).order_by(
-        "scheduled_at", "created_at")
+    pubs = restrict_to_accounts(request, Publication.objects.filter(
+        company=request.company, status=PublicationStatus.AGUARDANDO_APROVACAO)).order_by("scheduled_at", "created_at")
     return render(request, "publications/approvals.html", {"pubs": pubs.prefetch_related("media_items__asset")})
 
 
@@ -248,8 +250,8 @@ def approvals_bulk(request):
     decision = request.POST.get("decision")
     if decision not in ("APROVADO", "REPROVADO"):
         raise Http404
-    pubs = Publication.objects.filter(company=request.company, status=PublicationStatus.AGUARDANDO_APROVACAO,
-                                      uuid__in=ids)
+    pubs = restrict_to_accounts(request, Publication.objects.filter(
+        company=request.company, status=PublicationStatus.AGUARDANDO_APROVACAO, uuid__in=ids))
     done, failed = 0, 0
     for pub in pubs:
         try:
