@@ -235,3 +235,51 @@ class MercadoPagoTests(TestCase):
         mp.apply_preapproval({"id": sub.preapproval_id, "status": "cancelled"})
         self.profile.refresh_from_db()
         self.assertTrue(self.profile.is_premium)
+
+
+def gif_upload(name="anim.gif", frames=6, size=(1400, 700)):
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    imgs = [Image.new("RGB", size, (i * 40 % 255, 80, 160)) for i in range(frames)]
+    buf = io.BytesIO()
+    imgs[0].save(buf, "GIF", save_all=True, append_images=imgs[1:], duration=90, loop=0)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/gif")
+
+
+class GifAndVerifiedTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        signup(self.client)
+        self.profile = LinkProfile.objects.get()
+
+    def test_gif_animado_no_link_e_na_foto(self):
+        from PIL import Image
+
+        self.client.post(reverse("links:panel"), {"form": "link", "label": "Promo", "url": "https://a.com", "icon": "gift",
+                                                  "image": gif_upload()})
+        item = LinkItem.objects.get()
+        self.assertTrue(item.image.name.endswith(".gif"))
+        with Image.open(item.image.path) as im:
+            self.assertEqual(im.format, "GIF")
+            self.assertEqual(im.n_frames, 6)
+            self.assertLessEqual(max(im.size), 900)
+        self.assertContains(self.client.get("/l/anaclara/"), item.image.url)
+        data = {"form": "perfil", "title": "Ana", "bio": "", "instagram": "", "theme": "noite", "button_style": "pilula",
+                "accent_color": "#7C3AED", "slug": "anaclara", "avatar": gif_upload("foto.gif", 3, (600, 600))}
+        self.client.post(reverse("links:panel"), data)
+        self.profile.refresh_from_db()
+        self.assertTrue(self.profile.avatar.name.endswith(".gif"))
+        with Image.open(self.profile.avatar.path) as im:
+            self.assertEqual(im.n_frames, 3)
+
+    def test_selo_verificado_so_no_premium(self):
+        self.assertNotContains(self.client.get("/l/anaclara/"), "Perfil verificado")
+        self.profile.plan, self.profile.premium_until = LinkProfile.PLAN_PREMIUM, timezone.now() + timedelta(days=30)
+        self.profile.save()
+        self.assertContains(self.client.get("/l/anaclara/"), "Perfil verificado")
+        self.profile.premium_until = timezone.now() - timedelta(days=1)
+        self.profile.save()
+        self.assertNotContains(self.client.get("/l/anaclara/"), "Perfil verificado")

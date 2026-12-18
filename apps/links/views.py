@@ -88,7 +88,8 @@ def panel(request):
     profile = request.user.link_profile
     profile_form = ProfileForm(request.POST if request.POST.get("form") == "perfil" else None,
                                request.FILES if request.POST.get("form") == "perfil" else None, instance=profile)
-    item_form = LinkItemForm(request.POST if request.POST.get("form") == "link" else None)
+    item_form = LinkItemForm(request.POST if request.POST.get("form") == "link" else None,
+                             request.FILES if request.POST.get("form") == "link" else None)
     if request.method == "POST":
         action = request.POST.get("form")
         if action == "perfil" and profile_form.is_valid():

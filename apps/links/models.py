@@ -37,12 +37,20 @@ def validate_web_url(value):
     URLValidator(schemes=["http", "https"])(value)
 
 
+def _ext(filename):
+    return "gif" if str(filename).lower().endswith(".gif") else "jpg"
+
+
 def avatar_upload_to(instance, filename):
-    return f"links/{instance.slug}/avatar-{timezone.now():%Y%m%d%H%M%S}.jpg"
+    return f"links/{instance.slug}/avatar-{timezone.now():%Y%m%d%H%M%S}.{_ext(filename)}"
 
 
 def ad_upload_to(instance, filename):
-    return f"links/anuncios/{timezone.now():%Y/%m}/{timezone.now():%d%H%M%S%f}.jpg"
+    return f"links/anuncios/{timezone.now():%Y/%m}/{timezone.now():%d%H%M%S%f}.{_ext(filename)}"
+
+
+def item_upload_to(instance, filename):
+    return f"links/{instance.profile.slug}/itens/{timezone.now():%Y%m%d%H%M%S%f}.{_ext(filename)}"
 
 
 THEMES = {
@@ -72,7 +80,7 @@ class LinkProfile(TimeStampedModel):
                             help_text="Sua página fica em /l/<endereço>/")
     title = models.CharField("nome na página", max_length=60)
     bio = models.CharField("descrição", max_length=160, blank=True)
-    avatar = models.ImageField("foto", upload_to=avatar_upload_to, blank=True)
+    avatar = models.ImageField("foto", upload_to=avatar_upload_to, blank=True, help_text="JPG, PNG ou GIF animado (até 4 MB).")
     theme = models.CharField("tema", max_length=12, default="noite", choices=[(k, v[0]) for k, v in THEMES.items()])
     button_style = models.CharField("estilo dos botões", max_length=12, default="pilula", choices=BUTTON_STYLES)
     accent_color = models.CharField("cor de destaque", max_length=7, default="#7C3AED", validators=[hex_color])
@@ -99,6 +107,11 @@ class LinkProfile(TimeStampedModel):
         return self.premium_until is None or self.premium_until > timezone.now()
 
     @property
+    def is_verified(self):
+        """Selo de verificado: quem assina o Premium (ou recebeu Premium do master)."""
+        return self.is_premium
+
+    @property
     def show_ads(self):
         return not self.is_premium
 
@@ -118,6 +131,8 @@ class LinkItem(models.Model):
     url = models.CharField("link", max_length=500, validators=[validate_web_url])
     icon = models.CharField("ícone", max_length=30, default="link", choices=ICONS)
     highlight = models.BooleanField("destacar", default=False)
+    image = models.ImageField("imagem ou GIF (opcional)", upload_to=item_upload_to, blank=True,
+                              help_text="Aparece como um card clicável acima do texto. Aceita JPG, PNG e GIF animado.")
     position = models.PositiveSmallIntegerField(default=0)
     active = models.BooleanField(default=True)
     clicks = models.PositiveIntegerField(default=0)
@@ -144,8 +159,8 @@ class LinkAd(TimeStampedModel):
     name = models.CharField("nome interno", max_length=80)
     title = models.CharField("título", max_length=60)
     text = models.CharField("texto", max_length=140, blank=True)
-    image = models.ImageField("imagem", upload_to=ad_upload_to, blank=True,
-                              help_text="Opcional. Recomendado 1200×628 (banner) ou 1080×1080.")
+    image = models.ImageField("imagem ou GIF", upload_to=ad_upload_to, blank=True,
+                              help_text="Opcional. JPG, PNG ou GIF animado. Recomendado 1200×628 (banner) ou 1080×1080.")
     url = models.CharField("link de destino", max_length=500, validators=[validate_web_url])
     cta = models.CharField("texto do botão", max_length=30, default="Saiba mais")
     placement = models.CharField("posição", max_length=8, choices=PLACE_CHOICES, default=PLACE_BETWEEN)

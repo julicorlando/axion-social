@@ -4,23 +4,49 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.files.base import ContentFile
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, ImageSequence, UnidentifiedImageError
 
 from .models import LinkAd, LinkItem, LinkProfile, LinksSettings, validate_link_slug
 
 MAX_IMAGE = 4 * 1024 * 1024
 
 
+MAX_GIF_FRAMES = 400
+
+
+def _clean_gif(im, size):
+    """Mantém a animação do GIF, reduzindo os quadros se passarem do tamanho máximo."""
+    if getattr(im, "n_frames", 1) > MAX_GIF_FRAMES:
+        raise forms.ValidationError(f"GIF com quadros demais (máximo {MAX_GIF_FRAMES}).")
+    frames, durations = [], []
+    for frame in ImageSequence.Iterator(im):
+        fr = frame.convert("RGBA")
+        fr.thumbnail(size)
+        frames.append(fr)
+        durations.append(frame.info.get("duration", im.info.get("duration", 80)) or 80)
+    buf = io.BytesIO()
+    frames[0].save(buf, "GIF", save_all=True, append_images=frames[1:], duration=durations,
+                   loop=im.info.get("loop", 0), disposal=2, optimize=False)
+    if buf.tell() > MAX_IMAGE:
+        raise forms.ValidationError("O GIF ficou grande demais (máximo 4 MB). Use um GIF menor ou mais curto.")
+    return ContentFile(buf.getvalue(), name="imagem.gif")
+
+
 def clean_image(f, size):
-    """Valida e normaliza a imagem enviada (JPEG, sem EXIF, tamanho máximo)."""
+    """Valida e normaliza a imagem enviada. JPG/PNG viram JPEG sem EXIF; GIF animado continua animado."""
     if not f or not hasattr(f, "size"):
         return f
     if f.size > MAX_IMAGE:
         raise forms.ValidationError("Imagem muito grande (máximo 4 MB).")
     try:
-        im = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
-    except (UnidentifiedImageError, OSError) as exc:
-        raise forms.ValidationError("Envie uma imagem JPG ou PNG válida.") from exc
+        im = Image.open(f)
+        if im.format == "GIF":
+            if max(im.size) > 4000:
+                raise forms.ValidationError("GIF com dimensões grandes demais.")
+            return _clean_gif(im, size)
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    except (UnidentifiedImageError, OSError, EOFError) as exc:
+        raise forms.ValidationError("Envie uma imagem JPG, PNG ou GIF válida.") from exc
     im.thumbnail(size)
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=88)
@@ -91,8 +117,11 @@ class ProfileForm(forms.ModelForm):
 class LinkItemForm(forms.ModelForm):
     class Meta:
         model = LinkItem
-        fields = ["label", "url", "icon", "highlight"]
+        fields = ["label", "url", "icon", "highlight", "image"]
         widgets = {"url": forms.URLInput(attrs={"placeholder": "https://"})}
+
+    def clean_image(self):
+        return clean_image(self.cleaned_data.get("image"), (900, 900))
 
     def clean_url(self):
         url = self.cleaned_data["url"].strip()
