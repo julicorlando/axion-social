@@ -139,7 +139,7 @@ def index(request):
     if visitor and new_visitor:
         response.set_signed_cookie("axion_trial", visitor, salt="trial", max_age=DAY, httponly=True,
                                    secure=request.is_secure(), samesite="Lax")
-    response["Referrer-Policy"] = "no-referrer"
+    response["Referrer-Policy"] = "same-origin"
     return response
 
 

@@ -17,6 +17,8 @@ class PublicSalesTests(TestCase):
         cache.clear()
 
     def test_lead(self):
+        response = self.client.get("/avaliacao/")
+        self.assertEqual(response["Referrer-Policy"], "same-origin")
         data = dict(name="Visitante", email="lead@example.com", action="interest")
         self.client.post("/avaliacao/", data)
         self.assertFalse(SalesLead.objects.exists())
