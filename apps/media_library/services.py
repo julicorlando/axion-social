@@ -174,3 +174,59 @@ def resolve_signed_token(token):
     data = signing.loads(token, salt=SIGN_SALT, max_age=settings.SIGNED_MEDIA_URL_MAX_AGE)
     asset = MediaAsset.objects.filter(uuid=data["a"], deleted_at__isnull=True).first()
     return asset, data.get("v", "publish")
+
+
+MAX_URL_IMPORT = 30 * 1024 * 1024
+
+
+def _public_host(host):
+    """Recusa endereços internos (evita que o servidor busque a própria rede)."""
+    import ipaddress
+    import socket
+    try:
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        raise UploadError("Não foi possível encontrar esse endereço.") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if not ip.is_global:
+            raise UploadError("Endereço não permitido.")
+
+
+def fetch_url(url):
+    """Baixa um arquivo público por HTTPS (até 30 MB, sem seguir para redes internas)."""
+    from urllib.parse import urlparse
+
+    import httpx
+
+    for _ in range(4):
+        parts = urlparse(url)
+        if parts.scheme != "https" or not parts.hostname:
+            raise UploadError("Use um link https://.")
+        _public_host(parts.hostname)
+        try:
+            with httpx.stream("GET", url, timeout=20, follow_redirects=False,
+                              headers={"User-Agent": "AxionSocial/1.0"}) as resp:
+                if resp.is_redirect:
+                    url = str(resp.next_request.url) if resp.next_request else ""
+                    continue
+                if resp.status_code != 200:
+                    raise UploadError(f"O link respondeu HTTP {resp.status_code}.")
+                data = bytearray()
+                for chunk in resp.iter_bytes():
+                    data += chunk
+                    if len(data) > MAX_URL_IMPORT:
+                        raise UploadError("Arquivo muito grande (máx. 30 MB por link).")
+                return bytes(data)
+        except httpx.HTTPError as exc:
+            raise UploadError("Não foi possível baixar o arquivo do link.") from exc
+    raise UploadError("Redirecionamentos demais.")
+
+
+def create_asset_from_url(company, url, user, folder=None, category="geral"):
+    from urllib.parse import unquote, urlparse
+
+    name = os.path.basename(unquote(urlparse(url).path)) or "arquivo"
+    detect_kind(name)  # valida a extensão antes de baixar
+    data = fetch_url(url)
+    return create_asset(company, ContentFile(data, name=name), user, folder=folder, category=category)
