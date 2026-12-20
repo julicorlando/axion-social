@@ -17,7 +17,7 @@ from apps.companies.mixins import company_required
 
 from .forms import AssetEditForm, FolderForm
 from .models import MediaAsset, MediaFolder, MediaTag
-from .services import UploadError, create_asset, resolve_signed_token
+from .services import UploadError, create_asset, create_asset_from_url, resolve_signed_token
 
 
 def asset_json(a):
@@ -78,6 +78,13 @@ def upload(request):
                                         category=request.POST.get("category", "geral")))
         except UploadError as exc:
             errors.append(f"{f.name}: {exc}")
+    urls = [u.strip() for u in request.POST.get("urls", "").splitlines() if u.strip()][:20]
+    for url in urls:
+        try:
+            created.append(create_asset_from_url(company, url, request.user, folder=folder,
+                                                 category=request.POST.get("category", "geral")))
+        except UploadError as exc:
+            errors.append(f"{url}: {exc}")
     if created:
         log_action("media.uploaded", request=request, data={"count": len(created)})
     if request.headers.get("Accept", "").startswith("application/json") or request.headers.get("X-Requested-With"):
