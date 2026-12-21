@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ acc.name }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ acc.name|default:acc.act_id }}</h1>
+<p class="muted mb-5">{{ acc.act_id }} · {{ acc.status_label }}</p>
+<form method="post" class="card card-pad max-w-xl">{% csrf_token %}
+  {% include "components/fields.html" %}
+  <div class="mt-4 flex gap-2"><button class="btn-primary">Salvar</button><a href="{% url 'ads:accounts' %}" class="btn-secondary">Voltar</a></div>
+</form>
+{% endblock %}

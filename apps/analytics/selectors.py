@@ -143,3 +143,88 @@ def monthly_comparison(company, months=6, account=None):
         reach.append(agg["r"])
         inter.append(agg["i"])
     return {"labels": labels, "reach": reach, "interactions": inter}
+
+
+TAP_LABELS = {"CALL": "Ligar", "TEXT": "Mensagem (SMS/WhatsApp)", "EMAIL": "E-mail", "DIRECTION": "Como chegar",
+              "BOOK_NOW": "Agendar", "INSTANT_EXPERIENCE": "Experiência instantânea", "UNDEFINED": "Outros"}
+ACTION_LABELS = {"BIO_LINK_CLICKED": "Clique no link da bio", "CALL": "Ligar", "DIRECTION": "Como chegar",
+                 "EMAIL": "E-mail", "TEXT": "Mensagem", "OTHER": "Outros"}
+
+
+def followers_flow(company, start, end, account=None):
+    """Novos seguidores x deixaram de seguir + toques nos botões do perfil, somados no período."""
+    from .models import AccountInsightSnapshot
+
+    qs = AccountInsightSnapshot.objects.filter(company=company, date__gte=start, date__lte=end)
+    if account:
+        qs = qs.filter(social_account=account)
+    new = lost = 0
+    has = False
+    taps = {}
+    for s in qs.only("new_followers", "lost_followers", "profile_link_taps"):
+        if s.new_followers is not None:
+            has = True
+            new += s.new_followers
+            lost += s.lost_followers or 0
+        for k, v in (s.profile_link_taps or {}).items():
+            taps[k] = taps.get(k, 0) + v
+    return {"available": has, "new": new, "lost": lost, "net": new - lost,
+            "taps": sorted(((TAP_LABELS.get(k, k), v) for k, v in taps.items()), key=lambda x: -x[1])}
+
+
+def reels_retention(company, start, end, tz, account=None):
+    from .models import MediaInsight
+
+    qs = MediaInsight.objects.filter(company=company, media_product_type="REELS", posted_at__date__gte=start,
+                                     posted_at__date__lte=end).exclude(avg_watch_time_ms=None)
+    if account:
+        qs = qs.filter(social_account=account)
+    rows = list(qs.order_by("-avg_watch_time_ms")[:20])
+    avg = (sum(r.avg_watch_time_ms for r in rows) / len(rows) / 1000) if rows else None
+    skips = [r.skip_rate for r in rows if r.skip_rate is not None]
+    return {"rows": rows, "avg_watch_s": round(avg, 1) if avg is not None else None,
+            "avg_skip": round(sum(skips) / len(skips), 1) if skips else None}
+
+
+def media_actions(company, start, end, account=None):
+    from .models import MediaInsight
+
+    qs = MediaInsight.objects.filter(company=company, posted_at__date__gte=start, posted_at__date__lte=end)
+    if account:
+        qs = qs.filter(social_account=account)
+    totals, visits, follows = {}, 0, 0
+    top = []
+    for m in qs.only("profile_actions", "profile_visits", "follows", "caption", "permalink", "posted_at"):
+        visits += m.profile_visits or 0
+        follows += m.follows or 0
+        for k, v in (m.profile_actions or {}).items():
+            totals[k] = totals.get(k, 0) + v
+        if m.follows or m.profile_visits:
+            top.append(m)
+    top.sort(key=lambda m: ((m.follows or 0), (m.profile_visits or 0)), reverse=True)
+    return {"visits": visits, "follows": follows, "top": top[:10],
+            "actions": sorted(((ACTION_LABELS.get(k, k), v) for k, v in totals.items()), key=lambda x: -x[1])}
+
+
+def audience(company, account=None):
+    from .models import AudienceSnapshot
+
+    if account is None:
+        from apps.social_accounts.models import SocialAccount
+
+        account = SocialAccount.objects.filter(company=company).order_by("pk").first()
+    if account is None:
+        return None
+    snaps = {(s.metric, s.breakdown): s for s in AudienceSnapshot.objects.filter(social_account=account)}
+    out = {"account": account, "synced_at": max((s.synced_at for s in snaps.values()), default=None), "groups": []}
+    for metric, mlabel in AudienceSnapshot.METRICS:
+        blocks = []
+        for bd, blabel in AudienceSnapshot.BREAKDOWNS:
+            s = snaps.get((metric, bd))
+            items = s.top(8) if s else []
+            if bd == "gender":
+                names = {"F": "Mulheres", "M": "Homens", "U": "Não informado"}
+                items = [{**i, "label": names.get(i["label"], i["label"])} for i in items]
+            blocks.append({"label": blabel, "items": items, "error": s.error if s else ""})
+        out["groups"].append({"label": mlabel, "blocks": blocks})
+    return out

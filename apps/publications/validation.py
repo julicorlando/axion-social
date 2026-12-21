@@ -27,6 +27,39 @@ def caption_stats(text):
     }
 
 
+USERNAME_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
+MAX_COLLABORATORS = 3
+MAX_USER_TAGS = 20
+
+
+def validate_extras(pub):
+    """Collab, pessoas marcadas, Reels de teste, capa e áudio: regras da Content Publishing API."""
+    errors, t = [], pub.post_type
+    collabs = pub.collaborators or []
+    if collabs:
+        if t == PostType.STORY:
+            errors.append("Collab (coautoria) não está disponível para Stories.")
+        if len(collabs) > MAX_COLLABORATORS:
+            errors.append(f"No máximo {MAX_COLLABORATORS} colaboradores por publicação.")
+        bad = [c for c in collabs if not USERNAME_RE.match(str(c))]
+        if bad:
+            errors.append(f"Usuário inválido no collab: {', '.join(map(str, bad))}.")
+    tags = pub.user_tags or []
+    if tags:
+        if len(tags) > MAX_USER_TAGS:
+            errors.append(f"No máximo {MAX_USER_TAGS} pessoas marcadas.")
+        bad = [str(x.get("username")) for x in tags if not USERNAME_RE.match(str(x.get("username", "")))]
+        if bad:
+            errors.append(f"Usuário inválido nas marcações: {', '.join(bad)}.")
+    if pub.trial_strategy and t != PostType.REELS:
+        errors.append("Reels de teste só vale para publicações do tipo Reels.")
+    if pub.audio_name and t != PostType.REELS:
+        errors.append("O nome do áudio só vale para Reels.")
+    if pub.thumb_offset_ms is not None and t != PostType.REELS:
+        errors.append("O quadro da capa só vale para Reels.")
+    return errors
+
+
 def validate_publication(pub, media=None, *, for_publish=False):
     """Retorna lista de erros (strings). Lista vazia = válida."""
     errors = []
@@ -40,6 +73,7 @@ def validate_publication(pub, media=None, *, for_publish=False):
         errors.append(f"Máximo de {MAX_MENTIONS} menções por publicação.")
 
     t = pub.post_type
+    errors += validate_extras(pub)
     images = [m for m in media if m.is_image]
     videos = [m for m in media if m.is_video]
     others = [m for m in media if not (m.is_image or m.is_video)]

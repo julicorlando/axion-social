@@ -38,6 +38,12 @@ def brl(value):
 
 
 @register.filter
+def brl_opt(value):
+    """Como brl, mas None vira "—" (sem dado não é R$ 0,00)."""
+    return "—" if value is None or value == "" else brl(value)
+
+
+@register.filter
 def percent_of(value, total):
     try:
         return min(100, round(float(value) * 100 / float(total)))

@@ -258,6 +258,10 @@ def handle_comment(account, comment):
     """Comentário novo: aplica regras 'comentário → direct' (resposta privada + resposta pública opcional)."""
     if comment.is_own:
         return None
+    from .moderation import moderate
+
+    if moderate(account, comment):
+        return None  # comentário escondido não dispara automações
     for rule in AutoReplyRule.objects.filter(company=account.company, active=True,
                                              trigger=AutoReplyRule.TRIGGER_COMMENT):
         if rule.media_id and rule.media_id != comment.media_id:

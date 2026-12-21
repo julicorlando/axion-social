@@ -90,6 +90,12 @@ def callback(request):
 
 @company_required("social.connect")
 def facebook_callback(request):
+    from .models import OAuthState
+
+    if OAuthState.objects.filter(state=request.GET.get("state") or "-", provider="ads").exists():
+        from apps.ads.views import oauth_callback  # mesma URL de retorno, fluxo de anúncios
+
+        return oauth_callback(request)
     if request.GET.get("error"):
         return _callback_error(request, "Conexão cancelada ou negada no Facebook.")
     try:

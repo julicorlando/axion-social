@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Impulsionar post{% endblock %}
+{% block content %}
+<h1 class="page-title">Impulsionar post</h1>
+<p class="muted mb-5">Vira um anúncio no Instagram (feed, Stories, Reels e Explorar) com o público que você escolher.</p>
+{% include "ads/_nav.html" with active="impulsionar" %}
+{% if not conn %}{% include "ads/_not_connected.html" %}{% else %}
+<div class="grid gap-6 lg:grid-cols-[300px_1fr]">
+  <div class="card self-start overflow-hidden">
+    {% if media.thumbnail_url %}<img src="{{ media.thumbnail_url }}" alt="" class="aspect-[4/5] w-full object-cover" referrerpolicy="no-referrer">{% endif %}
+    <div class="p-4 text-sm"><div class="line-clamp-4">{% if media and media.caption %}{{ media.caption }}{% elif pub %}{{ pub.caption }}{% else %}(sem legenda){% endif %}</div>
+      {% if media %}<div class="mt-2 text-xs text-slate-500">{{ media.posted_at|date:"d/m/Y" }} · alcance orgânico {{ media.reach|metric }}</div>
+      {% if media.permalink %}<a href="{{ media.permalink }}" target="_blank" rel="noopener" class="mt-2 inline-block text-xs text-axion">Ver no Instagram</a>{% endif %}{% endif %}</div>
+  </div>
+  <form method="post" class="card card-pad" id="boostForm">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% if not conn.can_manage %}<div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">A conexão atual não tem <code>ads_management</code>. Reconecte em Contas de anúncio para impulsionar.</div>{% endif %}
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% with f=form.ad_account %}<div><label class="mb-1.5 block">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>{% endwith %}
+      {% with f=form.objective %}<div><label class="mb-1.5 block">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>{% endwith %}
+      {% with f=form.daily_budget %}<div><label class="mb-1.5 block">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>{% endwith %}
+      {% with f=form.days %}<div><label class="mb-1.5 block">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>{% endwith %}
+    </div>
+    <h2 class="mb-2 mt-6 font-bold">Público</h2>
+    <div class="relative"><label class="mb-1.5 block">Cidades <span class="text-xs font-normal text-slate-500">(vazio = Brasil inteiro)</span></label>
+      <input type="text" id="citySearch" placeholder="Digite: Carpina, Recife…" autocomplete="off">
+      <div id="cityResults" class="absolute z-20 mt-1 hidden w-full rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"></div>
+      <div id="cityChips" class="mt-2 flex flex-wrap gap-2"></div>{{ form.cities }}{% for e in form.cities.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
+    <div class="mt-4 grid gap-4 sm:grid-cols-4">
+      {% for f in form %}{% if f.name == "radius_km" or f.name == "age_min" or f.name == "age_max" or f.name == "gender" %}<div><label class="mb-1.5 block">{{ f.label }}</label>{{ f }}{% for e in f.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>{% endif %}{% endfor %}
+    </div>
+    <div class="mt-6 rounded-xl bg-axion-50 p-4 text-sm dark:bg-axion/10">Investimento máximo: <b id="boostTotal">—</b> <span class="text-xs text-slate-500">(orçamento por dia × dias). A Meta cobra só o que for veiculado, no cartão da conta de anúncios.</span></div>
+    <div class="mt-4 space-y-2">
+      <div class="flex items-center gap-2">{{ form.activate }} <label for="{{ form.activate.id_for_label }}">{{ form.activate.label }}</label></div>
+      <div class="flex items-center gap-2">{{ form.confirm }} <label for="{{ form.confirm.id_for_label }}">{{ form.confirm.label }}</label></div>{% for e in form.confirm.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+    </div>
+    <button class="btn-primary mt-5 w-full" {% if not conn.can_manage %}disabled{% endif %}><i data-lucide="rocket" class="h-4 w-4"></i> Criar impulsionamento</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>
+(function(){
+  const form=document.getElementById("boostForm"); if(!form) return;
+  const hidden=form.querySelector("[name=cities]"), search=document.getElementById("citySearch"),
+        box=document.getElementById("cityResults"), chips=document.getElementById("cityChips");
+  const chosen=new Map();
+  const fmt=v=>"R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  function total(){const d=parseFloat((form.daily_budget.value||"0").replace(",","."))||0,n=parseInt(form.days.value||"0")||0;
+    document.getElementById("boostTotal").textContent=d&&n?fmt(d*n):"—";}
+  form.daily_budget.addEventListener("input",total); form.days.addEventListener("input",total); total();
+  function render(){hidden.value=[...chosen.keys()].join(",");chips.innerHTML="";
+    chosen.forEach((label,key)=>{const b=document.createElement("button");b.type="button";b.className="badge bg-axion-50 text-axion-700";
+      b.textContent=label+" ×";b.onclick=()=>{chosen.delete(key);render();};chips.appendChild(b);});}
+  let t; search.addEventListener("input",()=>{clearTimeout(t);const q=search.value.trim();if(q.length<2){box.classList.add("hidden");return;}
+    t=setTimeout(async()=>{const r=await fetch("{% url 'ads:cities' %}?q="+encodeURIComponent(q));const j=await r.json();
+      box.innerHTML="";(j.results||[]).forEach(c=>{const o=document.createElement("button");o.type="button";
+        o.className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800";o.textContent=c.label;
+        o.onclick=()=>{chosen.set(String(c.key),c.label);render();box.classList.add("hidden");search.value="";};box.appendChild(o);});
+      if(j.error){box.innerHTML='<p class="p-3 text-xs text-red-600"></p>';box.firstChild.textContent=j.error;}
+      box.classList.toggle("hidden",!box.children.length);},300);});
+})();
+</script>{% endblock %}

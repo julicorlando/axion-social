@@ -35,6 +35,8 @@ CAPABILITIES = {
     "media.manage": {ADMIN, SOCIAL_MEDIA, DESIGNER},
     "design.manage": {ADMIN, SOCIAL_MEDIA, DESIGNER},
     "analytics.view": {ADMIN, SOCIAL_MEDIA, CLIENT},
+    "ads.view": {ADMIN, SOCIAL_MEDIA, CLIENT},
+    "ads.manage": {ADMIN, SOCIAL_MEDIA},
     "inbox.view": {ADMIN, SOCIAL_MEDIA},
     "inbox.reply": {ADMIN, SOCIAL_MEDIA},
     "ai.use": {ADMIN, SOCIAL_MEDIA, DESIGNER},

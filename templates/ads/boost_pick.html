@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Impulsionar post{% endblock %}
+{% block content %}
+<h1 class="page-title">Impulsionar post</h1>
+<p class="muted mb-5">Escolha um post ou Reels já publicado para transformar em anúncio.</p>
+{% include "ads/_nav.html" with active="impulsionar" %}
+{% if not conn %}{% include "ads/_not_connected.html" %}{% else %}
+<div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+  {% for p in posts %}<a href="{% url 'ads:boost' p.media_id %}" class="card group overflow-hidden hover:ring-2 hover:ring-axion/40">
+    <div class="aspect-[4/5] bg-slate-100 dark:bg-slate-800">{% if p.thumbnail_url %}<img src="{{ p.thumbnail_url }}" alt="" loading="lazy" class="h-full w-full object-cover" referrerpolicy="no-referrer">{% endif %}</div>
+    <div class="p-2 text-xs"><div class="line-clamp-2">{{ p.caption|default:"(sem legenda)" }}</div>
+      <div class="mt-1 flex justify-between text-slate-500"><span>{{ p.media_product_type|default:p.media_type }}</span><span>{{ p.posted_at|date:"d/m" }}</span></div></div></a>
+  {% empty %}<div class="empty-state col-span-full"><p class="muted">Nenhum post sincronizado. Sincronize em Relatórios primeiro.</p></div>{% endfor %}
+</div>{% endif %}
+{% endblock %}

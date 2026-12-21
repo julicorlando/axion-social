@@ -173,6 +173,27 @@ def automations(request, pk=None):
 
 
 @company_required("inbox.reply")
+def moderation(request):
+    from .forms import CommentModerationForm
+    from .models import CommentModeration, InstagramComment
+    from .moderation import reason_to_hide
+
+    cfg, _ = CommentModeration.objects.get_or_create(company=request.company)
+    form = CommentModerationForm(request.POST or None, instance=cfg)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        log_action("inbox.moderation_saved", request=request, obj=cfg)
+        messages.success(request, "Moderação salva.")
+        return redirect("inbox:moderation")
+    recent = InstagramComment.objects.filter(company=request.company, is_own=False).order_by("-received_at")[:60]
+    would_hide = [(c, reason_to_hide(cfg, c.text)) for c in recent]
+    return render(request, "inbox/moderation.html", {
+        "form": form, "cfg": cfg, "preview": [x for x in would_hide if x[1]][:15],
+        "hidden": InstagramComment.objects.filter(company=request.company, is_hidden=True).order_by("-received_at")[:20],
+    })
+
+
+@company_required("inbox.reply")
 def quick_replies(request):
     if request.method == "POST":
         if pk := request.POST.get("delete"):

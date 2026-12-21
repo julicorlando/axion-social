@@ -45,6 +45,10 @@ TOOLS = [
     {"name": "resumo_metricas", "description": "Resumo de métricas reais dos últimos N dias (nulos = indisponível).",
      "inputSchema": {"type": "object", "properties": {"dias": {"type": "integer", "minimum": 1, "maximum": 90}}},
      "scope": "read"},
+    {"name": "resumo_trafego", "description": "Tráfego pago (Meta Ads): investimento, resultados e campanhas dos "
+     "últimos N dias. Somente leitura.",
+     "inputSchema": {"type": "object", "properties": {"dias": {"type": "integer", "minimum": 1, "maximum": 90}}},
+     "scope": "read"},
 ]
 
 
@@ -109,6 +113,18 @@ def call_tool(key, name, args):
         end = timezone.now().date()
         summary = selectors.account_summary(company, end - timedelta(days=days - 1), end)
         return _text(summary)
+    if name == "resumo_trafego":
+        from apps.ads import services as ads
+
+        days = min(max(int(args.get("dias") or 30), 1), 90)
+        end = timezone.now().date()
+        start = end - timedelta(days=days - 1)
+        summ = ads.summary(company, start, end)
+        summ.pop("series", None)
+        camps = [{"nome": c.name, "status": c.status, "objetivo": c.objective_label, "orcamento_diario": c.daily_budget,
+                  "investido": c.p_spend, "resultados": c.p_results, "custo_por_resultado": c.p_cpr}
+                 for c in ads.campaigns_with_metrics(company, start, end)[:30]]
+        return _text({"resumo": summ, "campanhas": camps})
     return _text({"erro": "Não implementado."}, True)
 
 

@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "apps.growth",
     "apps.reposts",
     "apps.links",
+    "apps.ads",
 ]
 
 MIDDLEWARE = [
@@ -251,6 +252,10 @@ FACEBOOK_SCOPES = env.list(
         "business_management",
     ],
 )
+# Tráfego pago (Marketing API): permissões pedidas no "Conectar conta de anúncios".
+META_ADS_SCOPES = env.list("META_ADS_SCOPES", default=["ads_read", "ads_management", "business_management"])
+# Opcional: configuração do Login do Facebook para Empresas só para anúncios.
+META_ADS_LOGIN_CONFIG_ID = env("META_ADS_LOGIN_CONFIG_ID", default="")
 META_WEBHOOK_VERIFY_TOKEN = env("META_WEBHOOK_VERIFY_TOKEN", default="")
 META_HTTP_TIMEOUT = env.float("META_HTTP_TIMEOUT", default=30.0)
 # Validade das URLs assinadas entregues à Meta (containers expiram em 24h)
@@ -309,6 +314,14 @@ CELERY_BEAT_SCHEDULE = {
     "renovar-tokens-instagram": {
         "task": "apps.instagram.tasks.refresh_expiring_tokens",
         "schedule": crontab(minute=17, hour=6),
+    },
+    "sincronizar-anuncios": {
+        "task": "apps.ads.tasks.sync_all_ads",
+        "schedule": crontab(minute=53, hour="*/3"),
+    },
+    "sincronizar-publico": {
+        "task": "apps.analytics.tasks.sync_audience_all",
+        "schedule": crontab(minute=29, hour=5, day_of_week=1),
     },
     "sincronizar-metricas": {
         "task": "apps.analytics.tasks.sync_all_accounts",

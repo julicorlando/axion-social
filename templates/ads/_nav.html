@@ -1,0 +1,5 @@
+<div class="mb-6 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+  <a href="{% url 'ads:dashboard' %}" class="tab {% if active == 'painel' %}active{% endif %}">Painel</a>
+  <a href="{% url 'ads:boost_pick' %}" class="tab {% if active == 'impulsionar' %}active{% endif %}">Impulsionar post</a>
+  <a href="{% url 'ads:accounts' %}" class="tab {% if active == 'contas' %}active{% endif %}">Contas de anúncio</a>
+</div>

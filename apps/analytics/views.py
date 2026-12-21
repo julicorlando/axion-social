@@ -12,7 +12,8 @@ from . import selectors
 from .models import AccountInsightSnapshot
 
 TABS = [("visao-geral", "Visão geral"), ("crescimento", "Crescimento"), ("engajamento", "Engajamento"),
-        ("desempenho", "Desempenho"), ("personalizado", "Relatório personalizado")]
+        ("desempenho", "Desempenho"), ("reels", "Reels e ações"), ("publico", "Público"),
+        ("personalizado", "Relatório personalizado")]
 
 
 def _account(request):
@@ -34,7 +35,13 @@ def report(request, tab="visao-geral"):
         "series": selectors.daily_series(company, start, end, account),
         "media": selectors.media_breakdown(company, start, end, company.timezone, account),
         "monthly": selectors.monthly_comparison(company, account=account),
+        "flow": selectors.followers_flow(company, start, end, account),
     }
+    if tab == "reels":
+        ctx["retention"] = selectors.reels_retention(company, start, end, company.timezone, account)
+        ctx["actions"] = selectors.media_actions(company, start, end, account)
+    if tab == "publico":
+        ctx["audience"] = selectors.audience(company, account)
     if tab == "personalizado" and request.GET.get("exportar") == "csv":
         resp = HttpResponse(content_type="text/csv; charset=utf-8")
         resp["Content-Disposition"] = f'attachment; filename="relatorio-{start}-{end}.csv"'
@@ -52,6 +59,23 @@ def report(request, tab="visao-geral"):
                        [", ".join(s.unavailable_metrics)])
         return resp
     return render(request, "analytics/report.html", ctx)
+
+
+@company_required("analytics.view")
+@require_POST
+def sync_audience_now(request):
+    from .tasks import sync_audience_task
+
+    n = 0
+    for acc in SocialAccount.objects.filter(company=request.company, status=SocialAccount.STATUS_CONNECTED):
+        try:
+            sync_audience_task.delay(acc.pk)
+        except Exception:  # noqa: BLE001
+            sync_audience_task(acc.pk)
+        n += 1
+    messages.info(request, "Atualizando o público. Em alguns instantes os dados aparecem aqui." if n
+                  else "Nenhuma conta conectada.")
+    return redirect(request.POST.get("next") or "analytics:report")
 
 
 @company_required("analytics.view")

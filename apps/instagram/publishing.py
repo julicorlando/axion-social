@@ -57,6 +57,41 @@ def _media_params(asset, post_type, *, carousel_item=False):
     return params
 
 
+def _user_tags_param(pub, asset):
+    """Pessoas marcadas: imagens exigem posição (x, y); vídeos/Reels e Stories aceitam só o @."""
+    tags = [t for t in (pub.user_tags or []) if t.get("username")]
+    if not tags:
+        return None
+    if asset is not None and asset.is_image and pub.post_type != PostType.STORY:
+        n = len(tags)
+        out = []
+        for i, t in enumerate(tags):
+            x = t.get("x") if t.get("x") is not None else round(0.15 + 0.7 * ((i + 0.5) / n), 2)
+            y = t.get("y") if t.get("y") is not None else 0.85
+            out.append({"username": t["username"], "x": min(max(float(x), 0.01), 1.0), "y": min(max(float(y), 0.01), 1.0)})
+        return out
+    return [{"username": t["username"]} for t in tags]
+
+
+def _apply_extras(params, pub, asset=None):
+    """Collab, marcações, Reels de teste, capa por quadro e nome do áudio."""
+    import json
+
+    if pub.collaborators and pub.post_type != PostType.STORY:
+        params["collaborators"] = json.dumps(list(pub.collaborators)[:3])
+    if pub.post_type != PostType.CAROUSEL:
+        tags = _user_tags_param(pub, asset)
+        if tags:
+            params["user_tags"] = json.dumps(tags)
+    if pub.post_type == PostType.REELS:
+        if pub.trial_strategy:
+            params["trial_params"] = json.dumps({"graduation_strategy": pub.trial_strategy})
+        if pub.thumb_offset_ms is not None and "cover_url" not in params:
+            params["thumb_offset"] = str(pub.thumb_offset_ms)
+        if pub.audio_name:
+            params["audio_name"] = pub.audio_name[:100]
+
+
 def check_quota(client, account):
     """Respeita o limite oficial de publicações em 24h."""
     try:
@@ -79,7 +114,12 @@ def create_containers(client, pub, account):
     if pub.post_type == PostType.CAROUSEL:
         children = list(pub.child_container_ids or [])
         for asset in media[len(children):]:
-            res = client.post(f"{account.external_id}/media", **_media_params(asset, pub.post_type, carousel_item=True))
+            item_params = _media_params(asset, pub.post_type, carousel_item=True)
+            if not children and asset.is_image and (tags := _user_tags_param(pub, asset)):
+                import json
+
+                item_params["user_tags"] = json.dumps(tags)  # marcações vão no 1º item do carrossel
+            res = client.post(f"{account.external_id}/media", **item_params)
             children.append(res["id"])
             pub.child_container_ids = children
             pub.container_created_at = pub.container_created_at or timezone.now()
@@ -92,6 +132,7 @@ def create_containers(client, pub, account):
                 reset_containers(pub)
                 raise PublishRetryableError(f"Item do carrossel com status {status}.", retry_in=60)
         params = {"media_type": "CAROUSEL", "children": ",".join(children), "caption": caption}
+        _apply_extras(params, pub)
     else:
         params = _media_params(media[0], pub.post_type)
         if pub.post_type != PostType.STORY:
@@ -102,6 +143,7 @@ def create_containers(client, pub, account):
             params["share_to_feed"] = "true"
             if pub.cover_asset_id and pub.cover_asset.is_image:
                 params["cover_url"] = signed_media_url(pub.cover_asset, "publish")
+        _apply_extras(params, pub, media[0])
     if pub.is_ai_generated:
         params["is_ai_generated"] = "true"
     res = client.post(f"{account.external_id}/media", **params)
@@ -172,6 +214,11 @@ def finalize_published(client, pub, media_id):
     except Exception as exc:  # noqa: BLE001
         logger.info("Sem permalink para %s: %s", media_id, exc)
     pub.save(update_fields=["external_id", "published_at", "permalink"])
+    if not pub.comments_enabled and pub.post_type != PostType.STORY:
+        try:
+            client.post(str(media_id), comment_enabled="false")
+        except Exception as exc:  # noqa: BLE001 — o post já foi publicado
+            logger.warning("Não foi possível desativar comentários de %s: %s", pub.pk, exc)
     if pub.first_comment and pub.post_type != PostType.STORY and not pub.first_comment_id:
         try:
             res = client.post(f"{media_id}/comments", message=pub.first_comment)

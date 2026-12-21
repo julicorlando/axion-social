@@ -169,7 +169,8 @@ def publication_action(request, uuid, op):
     pub = get_object_or_404(visible_publications(request), uuid=uuid)
     cap = {"aprovar": "publication.approve", "reprovar": "publication.approve", "alteracoes": "publication.approve",
            "cancelar": "publication.schedule", "duplicar": "publication.create", "enviar-aprovacao": "publication.create",
-           "excluir": "publication.create", "tentar-novamente": "publication.schedule"}.get(op)
+           "excluir": "publication.create", "tentar-novamente": "publication.schedule",
+           "comentarios": "publication.schedule"}.get(op)
     if cap is None:
         raise Http404
     if not user_can(request, cap):
@@ -197,6 +198,9 @@ def publication_action(request, uuid, op):
             when = max(pub.scheduled_at or timezone.now(), timezone.now())
             services.schedule(pub, request.user, when)
             messages.success(request, "Publicação reagendada para nova tentativa.")
+        elif op == "comentarios":
+            services.toggle_comments(pub, request.user)
+            messages.success(request, "Comentários ativados." if pub.comments_enabled else "Comentários desativados.")
         elif op == "duplicar":
             new = services.duplicate(pub, request.user)
             messages.success(request, "Publicação duplicada.")
