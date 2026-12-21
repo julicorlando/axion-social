@@ -31,7 +31,8 @@ def comparison(current, previous):
     rows = []
     if previous:
         for key, label in (("followers", "Seguidores"), ("per_week", "Posts/semana"),
-                           ("engagement_rate", "Engajamento (%)"), ("captions_with_cta_pct", "Legendas com CTA (%)")):
+                           ("engagement_rate", "Engajamento (%)"), ("median_engagement", "Interações por post (mediana)"),
+                           ("captions_with_cta_pct", "Legendas com CTA (%)")):
             old, new = previous.metrics.get(key), current.metrics.get(key)
             if isinstance(old, (int, float)) and isinstance(new, (int, float)):
                 rows.append((label, old, new, round(new - old, 2)))

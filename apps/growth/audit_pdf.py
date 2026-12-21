@@ -52,6 +52,39 @@ def build(audit, include_pitch=False):
                            ("INNERGRID", (0, 0), (-1, -1), .5, colors.HexColor("#E2E8F0")),
                            ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7)]))
     story += [t, Paragraph("Dados públicos obtidos pela API oficial do Instagram (últimas publicações).", small)]
+    if m.get("score_areas"):
+        story.append(Paragraph("Nota por área", h2))
+        at = Table([[Paragraph(f"<font size=8 color='#64748B'>{escape(x['area'])}</font><br/>"
+                               f"<b><font size=12>{x['score']}/{x['max']}</font></b>", body) for x in m["score_areas"]]],
+                   colWidths=[34.8 * mm] * len(m["score_areas"]))
+        at.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), .5, colors.HexColor("#E2E8F0")),
+                                ("INNERGRID", (0, 0), (-1, -1), .5, colors.HexColor("#E2E8F0")),
+                                ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+        story.append(at)
+    if m.get("action_plan"):
+        story.append(Paragraph(f"Plano de ação priorizado (até +{m.get('recoverable_points', 0)} pontos)", h2))
+        story.append(ListFlowable([ListItem(Paragraph(
+            f"<b>{escape(_clean(i['action']))}</b> <font color='#64748B'>({escape(_clean(i['title']))} · "
+            f"+{i['points']} pts)</font>", body), leftIndent=10) for i in m["action_plan"]],
+            bulletType="1", leftIndent=14))
+    works = []
+    if m.get("best_format"):
+        works.append(f"Formato campeão: {m['best_format']}")
+    if m.get("best_weekdays"):
+        works.append("Melhores dias: " + ", ".join(d["label"] for d in m["best_weekdays"]))
+    if m.get("best_hours"):
+        works.append("Melhores horários: " + ", ".join(d["label"] for d in m["best_hours"]))
+    if m.get("best_caption_band"):
+        works.append(f"Legenda que mais rende: {m['best_caption_band']}")
+    for key, label in (("cta_effect_pct", "Posts com chamada para ação x sem"), ("question_effect_pct",
+                       "Posts com pergunta x sem"), ("hashtag_effect_pct", "Posts com hashtag x sem"),
+                       ("engagement_trend_pct", "Tendência de interações (30 dias)")):
+        if m.get(key) is not None:
+            works.append(f"{label}: {'+' if m[key] > 0 else ''}{m[key]}%")
+    if works:
+        story.append(Paragraph("O que funciona neste perfil", h2))
+        story.append(ListFlowable([ListItem(Paragraph(escape(w), body), leftIndent=10) for w in works],
+                                  bulletType="bullet", leftIndent=12))
     story.append(Paragraph("Pontos analisados", h2))
     rows = []
     for f in audit.findings:
