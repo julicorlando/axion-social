@@ -8,7 +8,7 @@ from apps.accounts.models import User
 from apps.companies.models import Company
 from apps.social_accounts.models import SocialAccount
 
-from .models import SalesLead
+from .models import ProfileConsultation, SalesLead
 
 
 @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
@@ -48,3 +48,31 @@ class PublicSalesTests(TestCase):
         self.assertContains(self.client.post("/avaliacao/", dict(data, profile="novo")), "Limite gratuito")
         graph.assert_called_once()
         self.assertFalse(SalesLead.objects.exists())
+        rec = ProfileConsultation.objects.get()
+        self.assertEqual(rec.username, "teste")
+        self.assertTrue(rec.ok)
+        self.assertEqual(rec.followers, 150)
+        # pediu contato depois, no mesmo navegador: liga a consulta ao interessado
+        self.client.post("/avaliacao/", dict(name="Dono", email="dono@example.com", action="interest", consent="on"))
+        rec.refresh_from_db()
+        self.assertEqual(rec.lead.email, "dono@example.com")
+        master = User.objects.create_user("master@example.com", is_master=True, email_verified=True)
+        self.client.force_login(master)
+        page = self.client.get("/master/interessados/?aba=consultas")
+        self.assertContains(page, "@teste")
+        self.assertContains(page, "Também pediu contato")
+        self.client.post("/master/interessados/?aba=consultas", {"kind": "consulta", "lead": rec.pk, "status": "contato"})
+        rec.refresh_from_db()
+        self.assertEqual(rec.status, "contato")
+        self.assertContains(self.client.get("/master/interessados/"), "Consultou: @teste")
+
+    @patch("apps.core.sales.GraphClient.for_account")
+    def test_consulta_sem_resultado_tambem_entra(self, graph):
+        graph.return_value.get.return_value = {}
+        company = Company.objects.create(trade_name="Axion", slug="axion")
+        SocialAccount.objects.create(pk=1, company=company, username="applannerbr", external_id="1",
+                                     access_token="test", status=SocialAccount.STATUS_CONNECTED)
+        self.client.post("/avaliacao/", dict(action="trial", profile="perfilprivado", agree="on"))
+        rec = ProfileConsultation.objects.get()
+        self.assertFalse(rec.ok)
+        self.assertEqual(rec.username, "perfilprivado")
