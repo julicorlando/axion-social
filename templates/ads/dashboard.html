@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load axion static %}
+{% block title %}Tráfego pago{% endblock %}
+{% block content %}
+<div class="mb-5 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+  <div><h1 class="page-title">Tráfego pago</h1><p class="muted">{{ start|date:"d/m/Y" }} a {{ end|date:"d/m/Y" }} · dados reais da Meta Marketing API</p></div>
+  {% if conn %}<div class="flex flex-wrap items-end gap-2">
+    <form method="get" class="flex flex-wrap items-end gap-2">
+      <div><label class="mb-1 block text-xs">Período</label><select name="periodo" class="!py-2 min-w-40">{% for k, v in periods.items %}{% if k != "personalizado" %}<option value="{{ k }}" {% if k == period_key %}selected{% endif %}>{{ v.0 }}</option>{% endif %}{% endfor %}</select></div>
+      {% if ad_accounts|length > 1 %}<div><label class="mb-1 block text-xs">Conta de anúncios</label><select name="conta_anuncio" class="!py-2"><option value="">Todas</option>{% for a in ad_accounts %}<option value="{{ a.pk }}" {% if ad_account and ad_account.pk == a.pk %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></div>{% endif %}
+      <button class="btn-secondary !py-2"><i data-lucide="filter" class="h-4 w-4"></i> Aplicar</button></form>
+    <form method="post" action="{% url 'ads:sync' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn-secondary !py-2"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Sincronizar</button></form>
+    {% if can_manage %}<a href="{% url 'ads:boost_pick' %}" class="btn-primary !py-2"><i data-lucide="rocket" class="h-4 w-4"></i> Impulsionar post</a>{% endif %}</div>{% endif %}
+</div>
+{% include "ads/_nav.html" with active="painel" %}
+{% if not conn %}{% include "ads/_not_connected.html" %}{% else %}
+{% if conn.last_error %}<div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">A Meta recusou o acesso: {{ conn.last_error }} — <a class="underline" href="{% url 'ads:accounts' %}">reconecte a conta</a>.</div>{% endif %}
+<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  {% include "components/stat.html" with label="Investido" icon="wallet" value=summary.spend|brl %}
+  {% include "components/stat.html" with label="Resultados" icon="target" value=summary.results|metric %}
+  {% include "components/stat.html" with label="Custo por resultado" icon="calculator" value=summary.cpr|brl_opt %}
+  {% include "components/stat.html" with label="Alcance" icon="radar" value=summary.reach|metric %}
+  {% include "components/stat.html" with label="Impressões" icon="eye" value=summary.impressions|metric %}
+  {% include "components/stat.html" with label="Cliques" icon="mouse-pointer-click" value=summary.clicks|metric %}
+  {% include "components/stat.html" with label="CTR" icon="percent" value=summary.ctr|metric:"%" %}
+  {% include "components/stat.html" with label="CPM" icon="badge-dollar-sign" value=summary.cpm|brl_opt hint="custo por mil impressões" %}
+</div>
+<div class="card card-pad mb-6"><h2 class="mb-4 font-bold">Investimento e resultados por dia</h2><div class="h-64"><canvas id="chAds"></canvas></div></div>
+<div class="card"><div class="flex items-center justify-between p-5"><h2 class="font-bold">Campanhas</h2><span class="muted">{{ ad_campaigns|length }} campanha(s)</span></div><div class="overflow-x-auto"><table class="table">
+  <thead><tr><th>Campanha</th><th>Status</th><th>Objetivo</th><th>Orçamento/dia</th><th>Investido</th><th>Resultados</th><th>Custo/result.</th><th>CTR</th>{% if can_manage %}<th></th>{% endif %}</tr></thead><tbody>
+  {% for c in ad_campaigns %}<tr>
+    <td class="max-w-xs"><div class="line-clamp-1 font-medium">{{ c.name }}</div><div class="text-xs text-slate-500">{{ c.ad_account.name }}{% if c.created_by_axion %} · criada no Axion{% endif %}</div></td>
+    <td>{% if c.status == "ACTIVE" %}<span class="badge bg-emerald-50 text-emerald-700">Ativa</span>{% elif c.status == "PAUSED" %}<span class="badge bg-slate-100 text-slate-600 dark:bg-slate-800">Pausada</span>{% else %}<span class="badge bg-slate-100 text-slate-600 dark:bg-slate-800">{{ c.status|default:"—" }}</span>{% endif %}
+      {% if c.effective_status and c.effective_status != c.status %}<div class="mt-1 text-[11px] text-slate-500">{{ c.effective_status }}</div>{% endif %}</td>
+    <td class="text-xs">{{ c.objective_label }}</td>
+    <td>{% if can_manage and c.status != "DELETED" and not c.lifetime_budget %}<form method="post" action="{% url 'ads:campaign_budget' c.pk %}" class="flex items-center gap-1">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="text" inputmode="decimal" name="daily_budget" value="{{ c.daily_budget|default_if_none:'' }}" class="!w-24 !py-1.5" placeholder="R$"><button class="btn-ghost btn-sm" title="Salvar orçamento"><i data-lucide="check" class="h-4 w-4"></i></button></form>{% elif c.lifetime_budget %}{{ c.lifetime_budget|brl }} total{% else %}{{ c.daily_budget|brl }}{% endif %}</td>
+    <td>{{ c.p_spend|brl_opt }}</td><td>{{ c.p_results|metric }}</td><td>{{ c.p_cpr|brl_opt }}</td><td>{{ c.p_ctr|metric:"%" }}</td>
+    {% if can_manage %}<td><form method="post" action="{% url 'ads:campaign_status' c.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      {% if c.status == "ACTIVE" %}<button name="active" value="0" class="btn-secondary btn-sm"><i data-lucide="pause" class="h-4 w-4"></i> Pausar</button>{% elif c.status == "PAUSED" %}<button name="active" value="1" class="btn-secondary btn-sm" data-confirm="Ativar esta campanha? Ela volta a gastar o orçamento definido."><i data-lucide="play" class="h-4 w-4"></i> Ativar</button>{% endif %}</form></td>{% endif %}
+  </tr>{% empty %}<tr><td colspan="9" class="muted">Nenhuma campanha ainda. Clique em Sincronizar ou impulsione um post.</td></tr>{% endfor %}</tbody></table></div></div>
+{{ summary.series|json_script:"d-ads" }}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/chart.min.js' %}"></script>
+<script>(function(){const el=document.getElementById("d-ads");if(!el)return;const s=JSON.parse(el.textContent);
+axionChart("chAds","bar",s.map(d=>d.date),[{label:"Investido (R$)",data:s.map(d=>d.spend)},{label:"Resultados",data:s.map(d=>d.results),color:"#10B981",type:"line",yAxisID:"y1"}],
+{scales:{y1:{position:"right",grid:{display:false},beginAtZero:true},x:{grid:{display:false}}}});})();</script>{% endblock %}

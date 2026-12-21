@@ -45,11 +45,18 @@ MENU = [
         ("Automações", "inbox:automations", "bot", "inbox.reply"),
         ("Respostas rápidas", "inbox:quick_replies", "zap", "inbox.reply"),
     ]),
+    ("Tráfego pago", [
+        ("Painel de anúncios", "ads:dashboard", "badge-dollar-sign", "ads.view"),
+        ("Impulsionar post", "ads:boost_pick", "rocket", "ads.manage"),
+        ("Contas de anúncio", "ads:accounts", "wallet", "ads.view"),
+    ]),
     ("Relatórios", [
         ("Visão geral", "analytics:report", "chart-no-axes-combined", "analytics.view"),
         ("Crescimento", ("analytics:report_tab", "crescimento"), "trending-up", "analytics.view"),
         ("Engajamento", ("analytics:report_tab", "engajamento"), "heart", "analytics.view"),
         ("Desempenho", ("analytics:report_tab", "desempenho"), "gauge", "analytics.view"),
+        ("Reels e ações", ("analytics:report_tab", "reels"), "timer", "analytics.view"),
+        ("Público", ("analytics:report_tab", "publico"), "users-round", "analytics.view"),
         ("Relatórios personalizados", ("analytics:report_tab", "personalizado"), "file-chart-column", "analytics.view"),
         ("Melhor horário", "growth:best_time", "clock-3", "analytics.view"),
         ("Concorrentes", "growth:competitors", "swords", "analytics.view"),

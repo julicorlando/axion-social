@@ -15,6 +15,7 @@
     {% if can_edit and pub.status in 'RASCUNHO,AGUARDANDO_APROVACAO,FALHOU,CANCELADO,APROVADO' %}<form method="post" action="{% url 'growth:approval_link' pub.uuid %}">{% csrf_token %}<button class="btn-secondary" title="Link para o cliente aprovar sem login"><i data-lucide="link" class="h-4 w-4"></i> Link de aprovação</button></form>{% endif %}
     <form method="post" action="{% url 'publications:action' pub.uuid 'duplicar' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="copy" class="h-4 w-4"></i> Duplicar</button></form>
     {% if pub.permalink %}<a href="{{ pub.permalink }}" target="_blank" rel="noopener" class="btn-primary"><i data-lucide="external-link" class="h-4 w-4"></i> Ver no Instagram</a>{% endif %}
+    {% if pub.status == "PUBLICADO" and pub.external_id and pub.post_type != "STORY" %}<a href="{% url 'ads:boost' pub.external_id %}" class="btn-secondary"><i data-lucide="rocket" class="h-4 w-4"></i> Impulsionar</a>{% endif %}
     {% if pub.status == "PUBLICADO" and pub.external_id and pub.post_type != "STORY" %}<form method="post" action="{% url 'publications:action' pub.uuid 'comentarios' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="{% if pub.comments_enabled %}message-square-off{% else %}message-square{% endif %}" class="h-4 w-4"></i> {% if pub.comments_enabled %}Desativar comentários{% else %}Ativar comentários{% endif %}</button></form>{% endif %}
   </div>
 </div>

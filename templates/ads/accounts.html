@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load axion %}
+{% block title %}Contas de anúncio{% endblock %}
+{% block content %}
+<h1 class="page-title">Contas de anúncio</h1>
+<p class="muted mb-5">Conecte o Facebook com acesso às contas de anúncio (Gerenciador de Anúncios) para ver e controlar o tráfego pago no Axion.</p>
+{% include "ads/_nav.html" with active="contas" %}
+<div class="grid gap-6 lg:grid-cols-[380px_1fr]">
+  <div class="card card-pad self-start">
+    {% if conn %}
+      <div class="flex items-center gap-2"><i data-lucide="circle-check" class="h-5 w-5 text-emerald-600"></i><b>Conectado</b></div>
+      <p class="mt-2 text-sm">Pelo Facebook de <b>{{ conn.fb_user_name|default:"—" }}</b></p>
+      <p class="mt-1 text-xs text-slate-500">Permissões: {{ conn.granted_scopes|join:", " }}</p>
+      {% if not conn.can_manage %}<p class="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Só leitura: sem <code>ads_management</code> não dá para pausar, mudar orçamento ou impulsionar.</p>{% endif %}
+      {% if conn.last_error %}<p class="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-700">{{ conn.last_error }}</p>{% endif %}
+      {% if conn.expires_at %}<p class="mt-1 text-xs text-slate-500">Acesso válido até {{ conn.expires_at|date:"d/m/Y" }}. Reconecte antes disso.</p>{% endif %}
+      <div class="mt-4 flex flex-wrap gap-2"><a href="{% url 'ads:connect' %}" class="btn-secondary btn-sm"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Reconectar</a>
+        <form method="post" action="{% url 'ads:sync' %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'ads:accounts' %}"><button class="btn-secondary btn-sm"><i data-lucide="download" class="h-4 w-4"></i> Buscar contas e métricas</button></form>
+        <form method="post" action="{% url 'ads:disconnect' %}">{% csrf_token %}<button class="btn-ghost btn-sm text-red-600" data-confirm="Desconectar a conta de anúncios? As campanhas continuam rodando na Meta.">Desconectar</button></form></div>
+    {% else %}
+      <h2 class="font-bold">Conectar</h2>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Você entra com o Facebook que administra o Gerenciador de Anúncios e escolhe quais contas o Axion pode acessar.</p>
+      <a href="{% url 'ads:connect' %}" class="btn-primary mt-4 w-full"><i data-lucide="facebook" class="h-4 w-4"></i> Conectar conta de anúncios</a>
+      <p class="mt-3 text-xs text-slate-500">Permissões pedidas: {{ scopes|join:", " }}. Enquanto a Meta não aprovar <code>ads_read</code>/<code>ads_management</code> no App Review, só quem tem função no app (administrador, desenvolvedor ou testador) consegue conectar.</p>
+    {% endif %}
+  </div>
+  <div class="space-y-3">
+    {% for a in accounts %}<div class="card card-pad flex flex-wrap items-center gap-3">
+      <div class="flex-1"><div class="font-bold">{{ a.name|default:a.act_id }}</div>
+        <div class="text-xs text-slate-500">{{ a.act_id }} · {{ a.currency }} · {{ a.status_label }} · total gasto {{ a.amount_spent|brl }}</div>
+        <div class="mt-1 text-xs">{% if a.social_account %}Anúncios aparecem como <b>@{{ a.social_account.username }}</b>{% else %}<span class="text-amber-600">Escolha o Instagram dos anúncios</span>{% endif %}{% if a.last_synced_at %} · sincronizada {{ a.last_synced_at|date:"d/m H:i" }}{% endif %}</div>
+        {% if a.last_error %}<div class="mt-1 text-xs text-red-600">{{ a.last_error }}</div>{% endif %}</div>
+      {% if a.is_active %}<span class="badge bg-emerald-50 text-emerald-700">Em uso</span>{% else %}<span class="badge bg-slate-100 text-slate-600 dark:bg-slate-800">Não usada</span>{% endif %}
+      <a href="{% url 'ads:account_edit' a.pk %}" class="btn-secondary btn-sm">Configurar</a></div>
+    {% empty %}{% if conn %}<div class="empty-state"><p class="muted">Nenhuma conta de anúncio encontrada para este Facebook.</p></div>{% endif %}{% endfor %}
+  </div>
+</div>
+{% endblock %}
