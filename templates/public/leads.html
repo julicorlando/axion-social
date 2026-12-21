@@ -2,20 +2,50 @@
 {% block title %}Interessados{% endblock %}
 {% block content %}
 <h1 class="page-title">Interessados no Axion Social</h1>
-<nav class="my-5 flex flex-wrap gap-4"><a href="?">Todos</a>{% for key,label in states.items %}<a {% if key == status %}class="font-bold text-axion"{% endif %} href="?status={{ key }}">{{ label }}</a>{% endfor %}</nav>
+<p class="muted mt-1">{{ counts.contatos }} pedido(s) de contato · {{ counts.consultas }} consulta(s) de {{ counts.perfis }} perfil(is) na página inicial</p>
+<div class="my-5 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+  <a href="?aba=contatos" class="tab {% if tab == 'contatos' %}active{% endif %}">Pedidos de contato ({{ counts.contatos }})</a>
+  <a href="?aba=consultas" class="tab {% if tab == 'consultas' %}active{% endif %}">Consultaram o perfil ({{ counts.consultas }})</a>
+</div>
+<div class="mb-5 flex flex-wrap items-center gap-4">
+  <nav class="flex flex-wrap gap-4"><a {% if not status %}class="font-bold text-axion"{% endif %} href="?aba={{ tab }}">Todos</a>{% for key,label in states.items %}<a {% if key == status %}class="font-bold text-axion"{% endif %} href="?aba={{ tab }}&status={{ key }}">{{ label }}</a>{% endfor %}</nav>
+  {% if tab == "consultas" %}<form method="get" class="ml-auto flex gap-2"><input type="hidden" name="aba" value="consultas"><input type="search" name="q" value="{{ q }}" placeholder="Buscar @" class="!py-2"><button class="btn-secondary !py-2">Buscar</button></form>{% endif %}
+</div>
 <div class="grid gap-4">
+{% if tab == "consultas" %}
+{% for c in page %}
+<article class="card card-pad flex flex-wrap items-center justify-between gap-4">
+  <div class="min-w-0 break-words">
+    <h2 class="font-bold"><a href="https://instagram.com/{{ c.username }}" target="_blank" rel="noopener" class="hover:text-axion">@{{ c.username }}</a>
+      {% if c.ok %}<span class="badge ml-1 bg-emerald-50 text-emerald-700">Nota {{ c.score }}</span>{% else %}<span class="badge ml-1 bg-slate-100 text-slate-600 dark:bg-slate-800">Não avaliado</span>{% endif %}</h2>
+    {% if c.ok %}<p class="text-sm">{{ c.followers|default:0 }} seguidores · {{ c.posts_30d|default:0 }} post(s) em 30 dias · engajamento {{ c.engagement_rate|default:0|floatformat:2 }}%</p>
+    {% else %}<p class="text-sm text-slate-500">Perfil privado, pessoal ou inexistente — a Meta não devolveu dados.</p>{% endif %}
+    <p class="muted text-xs">{{ c.created_at|date:"d/m/Y H:i" }} · {{ c.device }} · navegador {{ c.browser_id }} · rede {{ c.network_id }}</p>
+    {% if c.lead %}<p class="mt-1 text-xs">Também pediu contato: <b>{{ c.lead.name }}</b> · <a href="mailto:{{ c.lead.email }}">{{ c.lead.email }}</a> {{ c.lead.phone }}</p>{% endif %}
+  </div>
+  <form method="post" class="flex items-center gap-2">{% csrf_token %}
+    <input type="hidden" name="kind" value="consulta"><input type="hidden" name="lead" value="{{ c.pk }}">
+    <select aria-label="Situação de @{{ c.username }}" name="status">{% for key,label in states.items %}<option value="{{ key }}" {% if key == c.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button class="btn-primary">Salvar</button></form>
+</article>
+{% empty %}<p>Nenhuma consulta nesta lista.</p>{% endfor %}
+{% else %}
 {% for lead in page %}
 <article class="card card-pad flex flex-wrap justify-between gap-4">
 <div class="min-w-0 break-words"><h2 class="font-bold">{{ lead.name }}</h2>
 <p><a href="mailto:{{ lead.email }}">{{ lead.email }}</a> {{ lead.phone }} {% if lead.instagram %}· @{{ lead.instagram }}{% endif %}</p>
 <p class="muted text-xs">{{ lead.created_at|date:"d/m/Y H:i" }} · {{ lead.device }}</p>
-{% if lead.ids %}<p class="muted text-xs">Navegador {{ lead.ids.0 }} · Rede {{ lead.ids.1 }} (24 h)</p>{% endif %}</div>
+{% if lead.ids %}<p class="muted text-xs">Navegador {{ lead.ids.0 }} · Rede {{ lead.ids.1 }} (24 h)</p>{% endif %}
+{% with cs=lead.consultations.all %}{% if cs %}<p class="mt-1 text-xs">Consultou: {% for c in cs %}@{{ c.username }}{% if c.ok %} (nota {{ c.score }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}{% endwith %}</div>
 <form method="post" class="flex items-center gap-2">{% csrf_token %}
 <input type="hidden" name="lead" value="{{ lead.pk }}">
 <select aria-label="Situação de {{ lead.name }}" name="status">{% for key,label in states.items %}<option value="{{ key }}" {% if key == lead.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
 <button class="btn-primary">Salvar</button></form></article>
 {% empty %}<p>Nenhum interessado nesta lista.</p>{% endfor %}
+{% endif %}
 </div>
-{% if page.has_previous %}<a href="?status={{ status|urlencode }}&page={{ page.previous_page_number }}">Anterior</a>{% endif %}
-{% if page.has_next %}<a href="?status={{ status|urlencode }}&page={{ page.next_page_number }}">Próxima</a>{% endif %}
+<div class="mt-4 flex gap-4">
+{% if page.has_previous %}<a href="?aba={{ tab }}&status={{ status|urlencode }}&q={{ q|urlencode }}&page={{ page.previous_page_number }}">Anterior</a>{% endif %}
+{% if page.has_next %}<a href="?aba={{ tab }}&status={{ status|urlencode }}&q={{ q|urlencode }}&page={{ page.next_page_number }}">Próxima</a>{% endif %}
+</div>
 {% endblock %}

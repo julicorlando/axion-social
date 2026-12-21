@@ -50,7 +50,7 @@
         </label>
         <label class="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
           <input required type="checkbox" name="agree">
-          <span>Autorizo a consulta pública e o uso por 24 horas de cookie, tipo de dispositivo e identificador protegido da rede para limitar abusos. <a class="underline" href="{% url 'core:privacy' %}">Privacidade</a></span>
+          <span>Autorizo a consulta pública do perfil e o registro dela (o @ consultado, o resultado e o tipo de dispositivo), que a Axion pode usar para oferecer seus serviços ao perfil. Cookie e identificador protegido da rede são usados por 24 horas para limitar abusos. <a class="underline" href="{% url 'core:privacy' %}">Privacidade</a></span>
         </label>
         {% if error %}<p role="alert" class="text-sm text-red-700">{{ error }}</p>{% endif %}
         <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy ? 'Consultando perfil…' : 'Avaliar grátis'">Avaliar grátis</button>

@@ -9,7 +9,7 @@ Os textos ficam editáveis em Configurações globais › Textos jurídicos.
 CONTROLADOR = "JULIO ORLANDO DA SILVA - ME (nome fantasia: Axion Web Digital), CNPJ 63.358.036/0001-61"
 ENDERECO = "Rua José Jacinto da Silva, s/n, Senzala, Carpina/PE"
 EMAIL = "contato@applanner.com.br"
-VERSAO = "Versão 1.0 · vigente desde 21/12/2026"
+VERSAO = "Versão 1.1 · vigente desde 21/12/2026"
 
 PRIVACY = f"""*{VERSAO}*
 
@@ -49,6 +49,7 @@ Somente quando o próprio titular ou administrador da conta profissional autoriz
 - **Registros de acesso à aplicação:** data, hora e endereço IP, guardados conforme o art. 15 do Marco Civil da Internet.
 - **Registros de auditoria:** ações realizadas na plataforma (quem publicou, aprovou, excluiu ou alterou algo).
 - **Cliques no Axion Links e no Link na bio:** contagem de cliques, data e hora, de forma agregada.
+- **Avaliação gratuita de perfil (página inicial):** o @ do perfil profissional consultado, o resultado da avaliação (nota, seguidores e engajamento, dados públicos fornecidos pela Meta), data e hora, tipo de dispositivo e identificadores protegidos (hash) do navegador e da rede.
 
 ### 3.4 Dados de pagamento
 Os pagamentos do plano Premium do Axion Links são processados pelo **Mercado Pago**. A Axion **não recebe nem armazena** números de cartão; recebemos apenas o status da assinatura, o valor, as datas e o e-mail do pagador.
@@ -61,6 +62,7 @@ Os pagamentos do plano Premium do Axion Links são processados pelo **Mercado Pa
 - Segurança, prevenção a fraudes e abusos, auditoria e defesa em processos — **legítimo interesse** e **exercício regular de direitos** (art. 7º, VI e IX).
 - Enviar avisos sobre o serviço (publicações com erro, aprovações pendentes, cobranças) — **execução de contrato**.
 - Enviar novidades e comunicações de marketing — **consentimento** (art. 7º, I), que pode ser retirado a qualquer momento.
+- Registrar as avaliações gratuitas de perfil feitas na página inicial e oferecer os serviços da Axion aos perfis profissionais consultados — **legítimo interesse** (art. 7º, IX), com dados públicos de perfis comerciais. Quem quiser não receber contato pode pedir pelo canal de privacidade.
 - Repostar conteúdo de clientes que marcaram a empresa — **consentimento** do autor, pedido por mensagem antes de qualquer repost.
 - Exibir anúncios internos no plano Grátis do Axion Links — **execução de contrato** (o plano gratuito é oferecido com anúncios). Esses anúncios são definidos pela Axion e **não usam rastreamento nem perfil comportamental** do visitante.
 
@@ -85,6 +87,7 @@ Alguns parceiros (como a Meta e provedores de nuvem e de inteligência artificia
 - **Mídias da biblioteca:** apagadas automaticamente 10 dias após o uso em publicação.
 - **Tokens da Meta:** apagados imediatamente quando a conta é desconectada ou quando o acesso é removido no Instagram/Facebook.
 - **Registros de acesso:** 6 meses (Marco Civil, art. 15), ou mais se houver ordem judicial.
+- **Avaliações gratuitas de perfil:** 12 meses.
 - **Dados fiscais e de cobrança:** 5 anos (legislação tributária).
 - **Cópias de segurança (backups):** sobrescritas em ciclos de até 30 dias.
 

@@ -16,7 +16,7 @@ from apps.instagram.client import GraphClient, MetaAPIError, MetaTimeoutError
 from apps.links.models import LinksSettings
 from apps.social_accounts.models import SocialAccount
 
-from .models import SalesLead
+from .models import ProfileConsultation, SalesLead
 from .utils import client_ip, user_agent
 
 DAY = 86400
@@ -73,6 +73,16 @@ def evaluate(username):
     return result
 
 
+def record_consultation(request, name, device, ip, report):
+    rec = ProfileConsultation(username=name[:30], ok=bool(report), device=device_type(request),
+                              browser_id=device[:12], network_id=ip[:12])
+    if report:
+        rec.score, rec.followers = report.get("score"), report.get("followers")
+        rec.posts_30d, rec.engagement_rate = report.get("posts"), report.get("rate")
+    rec.save()
+    return rec
+
+
 def device_type(request):
     ua = user_agent(request)
     os = next((x for x in ("Android", "iPhone", "iPad", "Windows", "Macintosh", "Linux") if x in ua), "Outro")
@@ -104,6 +114,7 @@ def index(request):
                 lead.visit = secrets.token_hex(16)
                 lead.save()
                 cache.set("visit:" + lead.visit, (device[:12], ip[:12]), DAY)
+                ProfileConsultation.objects.filter(browser_id=device[:12], lead__isnull=True).update(lead=lead)
                 ctx.update(sent=True, form=Interest())
         elif action == "trial":
             if not request.POST.get("agree") or ".." in name or not re.fullmatch(
@@ -126,6 +137,7 @@ def index(request):
                             report = evaluate(name)
                         except (MetaAPIError, MetaTimeoutError, ValueError, TypeError):
                             report = None
+                        record_consultation(request, name, device, ip, report)
                         if report:
                             cache.set(key, report, DAY)
                             limited("network:" + ip, 5, DAY)
@@ -148,17 +160,28 @@ def index(request):
 def leads(request):
     if not request.user.is_master:
         raise PermissionDenied
+    tab = "consultas" if request.GET.get("aba") == "consultas" else "contatos"
     if request.method == "POST":
-        lead = get_object_or_404(SalesLead, pk=request.POST.get("lead"))
+        model = ProfileConsultation if request.POST.get("kind") == "consulta" else SalesLead
+        obj = get_object_or_404(model, pk=request.POST.get("lead"))
         if request.POST.get("status") in STATES:
-            lead.status = request.POST["status"]
-            lead.save(update_fields=["status", "updated_at"])
-        return redirect("core:leads")
-    qs = SalesLead.objects.order_by("-created_at")
+            obj.status = request.POST["status"]
+            obj.save(update_fields=["status", "updated_at"])
+        return redirect(request.get_full_path())
     status = request.GET.get("status")
+    if tab == "consultas":
+        qs = ProfileConsultation.objects.select_related("lead")
+        if request.GET.get("q"):
+            qs = qs.filter(username__icontains=request.GET["q"].strip().lstrip("@"))
+    else:
+        qs = SalesLead.objects.prefetch_related("consultations").order_by("-created_at")
     if status in STATES:
         qs = qs.filter(status=status)
     page = Paginator(qs, 30).get_page(request.GET.get("page"))
-    for lead in page:
-        lead.ids = cache.get("visit:" + lead.visit)
-    return render(request, "public/leads.html", {"page": page, "states": STATES, "status": status or ""})
+    if tab == "contatos":
+        for lead in page:
+            lead.ids = cache.get("visit:" + lead.visit)
+    counts = {"contatos": SalesLead.objects.count(), "consultas": ProfileConsultation.objects.count(),
+              "perfis": ProfileConsultation.objects.values("username").distinct().count()}
+    return render(request, "public/leads.html", {"page": page, "states": STATES, "status": status or "", "tab": tab,
+                                                 "counts": counts, "q": request.GET.get("q", "")})
