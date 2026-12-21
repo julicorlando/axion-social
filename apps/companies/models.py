@@ -120,3 +120,23 @@ class Invitation(TimeStampedModel):
     @property
     def is_valid(self):
         return self.accepted_at is None and self.expires_at > timezone.now()
+
+
+class CompanyDeletionRecord(models.Model):
+    """Comprovante mínimo de exclusão de empresa (LGPD art. 16: guarda só o exigido por lei — dados fiscais)."""
+
+    company_name = models.CharField(max_length=200)
+    document = models.CharField("CPF/CNPJ", max_length=20, blank=True)
+    requested_by_email = models.EmailField(blank=True)
+    requested_by_master = models.BooleanField(default=False)
+    reason = models.CharField(max_length=300, blank=True)
+    counts = models.JSONField(default=dict, blank=True)
+    fiscal = models.JSONField("faturas (guarda fiscal de 5 anos)", default=list, blank=True)
+    deleted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-deleted_at"]
+        verbose_name = "registro de exclusão de empresa"
+
+    def __str__(self):
+        return f"{self.company_name} ({self.deleted_at:%d/%m/%Y})"

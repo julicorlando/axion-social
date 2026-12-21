@@ -7,7 +7,7 @@ Os textos ficam editáveis em Configurações globais › Textos jurídicos.
 """
 
 CONTROLADOR = "JULIO ORLANDO DA SILVA - ME (nome fantasia: Axion Web Digital), CNPJ 63.358.036/0001-61"
-ENDERECO = "Rua José Jacinto da Silva, s/n"
+ENDERECO = "Rua José Jacinto da Silva, s/n, Senzala, Carpina/PE"
 EMAIL = "contato@applanner.com.br"
 VERSAO = "Versão 1.0 · vigente desde 21/12/2026"
 
@@ -234,14 +234,14 @@ Você pode pedir a exclusão dos seus dados do Axion Social a qualquer momento, 
 ## Como pedir a exclusão
 
 1. **Pelo Instagram ou Facebook:** abra Configurações › Segurança › Aplicativos e sites (no Facebook: Configurações › Aplicativos e sites), encontre o **Axion Social** e escolha **Remover**. Se marcar a opção de excluir os dados, recebemos o pedido automaticamente, apagamos o token de acesso e os dados da conta, e a Meta mostra um código de confirmação para você acompanhar o pedido.
-2. **Pela plataforma:** o administrador da empresa pode desconectar a conta do Instagram em Configurações › Redes sociais, e o token de acesso é apagado na hora. Cada usuário pode desativar ou excluir o próprio cadastro em **Minha conta › Desativar ou excluir conta**. Para excluir todos os dados de uma empresa, envie o pedido pelo e-mail abaixo.
+2. **Pela plataforma:** o administrador da empresa pode desconectar a conta do Instagram em Configurações › Redes sociais, e o token de acesso é apagado na hora. Cada usuário pode desativar ou excluir o próprio cadastro em **Minha conta › Desativar ou excluir conta**. Para excluir **todos os dados de uma empresa** (contas conectadas, publicações, mídias, mensagens, métricas, anúncios e usuários que só pertencem a ela), o administrador usa **Minha empresa › Excluir empresa e todos os dados**.
 3. **Axion Links:** no painel do Axion Links, use **Desativar ou excluir conta**. Se tiver o plano Premium, cancele antes a assinatura em Premium › Cancelar assinatura, para evitar novas cobranças.
 4. **Por e-mail:** escreva para **{EMAIL}** com o assunto "Exclusão de dados", informando seu nome, o e-mail do cadastro e/ou o @ do Instagram. Podemos pedir uma confirmação de identidade para proteger você.
 
 ## O que é apagado e em quanto tempo
 
-- **Imediatamente:** tokens de acesso da Meta e da conta de anúncios.
-- **Em até 30 dias:** dados de cadastro, conteúdos, mídias, comentários, mensagens, métricas e demais dados vinculados à conta.
+- **Imediatamente:** tokens de acesso da Meta e da conta de anúncios. Na exclusão da empresa pela plataforma, todos os dados e arquivos são apagados na hora.
+- **Em até 30 dias (pedidos por e-mail ou pela Meta):** dados de cadastro, conteúdos, mídias, comentários, mensagens, métricas e demais dados vinculados à conta.
 - **Cópias de segurança:** eliminadas no ciclo seguinte de sobrescrita, em até 30 dias.
 
 ## O que pode ser mantido por obrigação legal

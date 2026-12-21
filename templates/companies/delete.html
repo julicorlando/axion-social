@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Excluir empresa{% endblock %}
+{% block content %}
+<h1 class="page-title">Excluir empresa e todos os dados</h1>
+<p class="muted mb-6">{{ company }}</p>
+<div class="card card-pad max-w-2xl border-red-200 dark:border-red-900">
+  <div class="rounded-xl bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-300">
+    <b>Esta ação é definitiva e não pode ser desfeita.</b> Serão apagados agora:
+    <ul class="mt-2 list-disc space-y-1 pl-5">
+      <li>{{ info.contas }} conta(s) de Instagram conectada(s) e os acessos à Meta (inclusive a conta de anúncios);</li>
+      <li>{{ info.publicacoes }} publicação(ões), {{ info.midias }} mídia(s) e todos os arquivos;</li>
+      <li>comentários, mensagens, automações, métricas, relatórios, campanhas, artes e o Link na bio;</li>
+      <li>{{ info.membros }} acesso(s) da equipe, e {{ info.usuarios_excluidos }} cadastro(s) de usuários que só participam desta empresa.</li>
+    </ul>
+    <p class="mt-2">Campanhas de anúncios já criadas continuam na Meta: pause-as no Gerenciador de Anúncios se não quiser mais gastar. Por obrigação legal guardamos apenas um registro mínimo com nome, CPF/CNPJ e faturas, por 5 anos.</p>
+  </div>
+  {% if error %}<p class="field-error mt-4">{{ error }}</p>{% endif %}
+  <form method="post" class="mt-5 space-y-4">{% csrf_token %}
+    <div><label class="mb-1.5 block">Digite o nome da empresa: <b>{{ company }}</b></label><input type="text" name="name" autocomplete="off" required></div>
+    <div><label class="mb-1.5 block">Digite <b>EXCLUIR</b> para confirmar</label><input type="text" name="confirm" autocomplete="off" required></div>
+    {% if is_master %}<div><label class="mb-1.5 block">Motivo (opcional)</label><input type="text" name="reason" maxlength="300" placeholder="Ex.: pedido do titular por e-mail em 21/12/2026"></div>{% endif %}
+    <div class="flex gap-2"><button class="btn-primary !bg-red-600 !bg-none"><i data-lucide="trash-2" class="h-4 w-4"></i> Excluir definitivamente</button><a href="{% url back %}" class="btn-secondary">Cancelar</a></div>
+  </form>
+</div>
+{% endblock %}
