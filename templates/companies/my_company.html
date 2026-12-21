@@ -6,4 +6,7 @@
   <fieldset {% if not can_edit %}disabled{% endif %}>{% include "components/fields.html" with cols=2 %}</fieldset>
   {% if can_edit %}<div class="mt-6 flex justify-end"><button class="btn-primary">Salvar</button></div>{% endif %}
 </form>
+{% if can_edit %}<div class="card card-pad mt-6 max-w-4xl"><h2 class="font-bold text-red-600">Zona de perigo</h2>
+  <p class="muted mt-1">Exclui a empresa e todos os dados dela de forma definitiva (direito de exclusão da LGPD).</p>
+  <a href="{% url 'companies:delete_mine' %}" class="btn-secondary btn-sm mt-3 !text-red-600"><i data-lucide="trash-2" class="h-4 w-4"></i> Excluir empresa e todos os dados</a></div>{% endif %}
 {% endblock %}

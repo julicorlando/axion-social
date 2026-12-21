@@ -31,7 +31,7 @@ class Command(BaseCommand):
         for slug, title, content in [("privacidade", "Política de privacidade", PRIVACY),
                                      ("termos", "Termos de uso", TERMS),
                                      ("exclusao-de-dados", "Instruções de exclusão de dados", DELETION)]:
-            LegalPage.objects.get_or_create(slug=slug, defaults={"title": title, "content": content, "is_draft": True})
+            LegalPage.objects.get_or_create(slug=slug, defaults={"title": title, "content": content, "is_draft": False})
         company, created = Company.objects.get_or_create(slug="applanner", defaults={
             "trade_name": "ApPlanner", "segment": "Tecnologia / Aplicativo de agendamento",
             "website": "https://applanner.com.br", "timezone": "America/Recife",

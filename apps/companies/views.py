@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -175,6 +176,43 @@ def master_company_status(request, pk, action):
     log_action(f"master.company_{action}", request=request, company=company, obj=company)
     messages.success(request, f"Empresa {company} {'suspensa' if action == 'suspender' else 'reativada'}.")
     return redirect("companies:master_list")
+
+
+def _purge_view(request, company, *, back, is_master=False):
+    from django.contrib.auth import logout
+
+    from . import deletion
+
+    info = deletion.preview(company)
+    error = ""
+    if request.method == "POST":
+        typed_name = (request.POST.get("name") or "").strip().casefold()
+        if request.POST.get("confirm") != "EXCLUIR" or typed_name != str(company).strip().casefold():
+            error = "Digite o nome da empresa e a palavra EXCLUIR exatamente como pedido."
+        else:
+            user = request.user
+            self_deleted = not user.is_master and user.memberships.count() == 1
+            record = deletion.purge_company(company, requested_by=user, reason=request.POST.get("reason", ""))
+            if self_deleted:
+                logout(request)
+            messages.success(request, f"{record.company_name} e todos os dados foram excluídos definitivamente.")
+            if is_master:
+                return redirect("companies:master_list")
+            return redirect("core:landing") if self_deleted else redirect("companies:none")
+    return render(request, "companies/delete.html", {"company": company, "info": info, "error": error,
+                                                     "back": back, "is_master": is_master})
+
+
+@company_required()
+def delete_my_company(request):
+    if not (request.user.is_master or (request.membership and request.membership.role == "ADMINISTRADOR")):
+        raise PermissionDenied("Apenas administradores podem excluir a empresa.")
+    return _purge_view(request, request.company, back="companies:mine")
+
+
+@_master
+def master_company_delete(request, pk):
+    return _purge_view(request, get_object_or_404(Company, pk=pk), back="companies:master_list", is_master=True)
 
 
 @_master

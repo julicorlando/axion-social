@@ -315,6 +315,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.instagram.tasks.refresh_expiring_tokens",
         "schedule": crontab(minute=17, hour=6),
     },
+    "expirar-registros-de-exclusao": {
+        "task": "apps.companies.tasks.purge_old_deletion_records",
+        "schedule": crontab(minute=37, hour=4, day_of_month=1),
+    },
     "sincronizar-anuncios": {
         "task": "apps.ads.tasks.sync_all_ads",
         "schedule": crontab(minute=53, hour="*/3"),
