@@ -28,8 +28,12 @@ if not SECRET_KEY:
 
 # Domínio público da plataforma, usado nas URLs enviadas à Meta.
 SITE_URL = env("SITE_URL", default="http://localhost:8000").rstrip("/")
-ALLOWED_HOSTS = list(dict.fromkeys((env("ALLOWED_HOSTS") or []) + ["localhost", "127.0.0.1"]))  # localhost: healthcheck interno
-CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS") or [SITE_URL]
+# Domínios adicionais que também abrem a plataforma (o canônico continua sendo SITE_URL).
+EXTRA_DOMAINS = env.list("EXTRA_DOMAINS", default=["axionsocial.dev.br", "www.axionsocial.dev.br"])
+ALLOWED_HOSTS = list(dict.fromkeys((env("ALLOWED_HOSTS") or []) + EXTRA_DOMAINS
+                                   + ["localhost", "127.0.0.1"]))  # localhost: healthcheck interno
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys((env("CSRF_TRUSTED_ORIGINS") or [SITE_URL])
+                                          + [f"https://{d}" for d in EXTRA_DOMAINS]))
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -77,6 +81,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "apps.core.middleware.CanonicalOAuthMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.accounts.middleware.SessionTrackingMiddleware",
