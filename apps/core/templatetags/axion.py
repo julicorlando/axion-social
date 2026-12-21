@@ -71,6 +71,9 @@ def simple_markdown(text):
         line = escape(raw.rstrip())
         line = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", line)
         line = re.sub(r"\*(.+?)\*", r"<em>\1</em>", line)
+        # [texto](/caminho) ou [texto](https://...) — só links relativos ou https
+        line = re.sub(r"\[([^\]]+)\]\((/[^)\s]*|https://[^)\s]+)\)",
+                      r'<a href="\2" class="text-axion underline">\1</a>', line)
         ul, ol = re.match(r"^[-•]\s+(.*)", line), re.match(r"^\d+\.\s+(.*)", line)
         if not ul and in_ul:
             out.append("</ul>")
