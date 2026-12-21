@@ -11,7 +11,7 @@ from apps.instagram.client import GraphClient, MetaAPIError
 from apps.instagram.oauth import handle_api_error_on_account, sync_profile
 from apps.publications.models import Publication
 
-from .models import AccountInsightSnapshot, MediaInsight
+from .models import AccountInsightSnapshot, AudienceSnapshot, MediaInsight
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +49,68 @@ def _fetch_metrics(client, path, metrics, **params):
     return values, unavailable
 
 
+REELS_EXTRA = ["ig_reels_avg_watch_time", "ig_reels_video_view_total_time", "reels_skip_rate"]
+FEED_EXTRA = ["profile_visits", "follows"]
+
+
+def _breakdown(client, path, metric, breakdown, **params):
+    """Valores de uma métrica quebrada por dimensão: {"FOLLOWER": 10, ...}. {} se indisponível."""
+    try:
+        data = client.get(path, metric=metric, breakdown=breakdown, metric_type="total_value", **params)
+    except MetaAPIError as exc:
+        if exc.is_auth_error:
+            raise
+        return None
+    out = {}
+    for item in data.get("data", []):
+        for bd in (item.get("total_value") or {}).get("breakdowns", []):
+            for r in bd.get("results", []):
+                key = "|".join(str(v) for v in r.get("dimension_values", [])) or "?"
+                out[key] = out.get(key, 0) + (r.get("value") or 0)
+    return out
+
+
+def _account_extras(client, account, since, until):
+    path = f"{account.external_id}/insights"
+    extras = {}
+    fu = _breakdown(client, path, "follows_and_unfollows", "follow_type", period="day", since=since, until=until)
+    if fu is not None:
+        extras["new_followers"] = fu.get("FOLLOWER", 0)
+        extras["lost_followers"] = fu.get("NON_FOLLOWER", 0)
+    taps = _breakdown(client, path, "profile_links_taps", "contact_button_type", period="day", since=since, until=until)
+    if taps is not None:
+        extras["profile_link_taps"] = {k: v for k, v in taps.items() if v}
+    return extras
+
+
+def sync_audience(account):
+    """Demografia (cidades, idade, gênero, países) de seguidores e de quem interagiu. Precisa de 100+ seguidores."""
+    if not account.is_usable or not has_insights(account):
+        return 0
+    client = GraphClient.for_account(account)
+    n = 0
+    for metric, _ in AudienceSnapshot.METRICS:
+        for breakdown, _ in AudienceSnapshot.BREAKDOWNS:
+            error, data = "", {}
+            try:
+                res = client.get(f"{account.external_id}/insights", metric=metric, period="lifetime",
+                                 timeframe="this_month", breakdown=breakdown, metric_type="total_value")
+                for item in res.get("data", []):
+                    for bd in (item.get("total_value") or {}).get("breakdowns", []):
+                        for r in bd.get("results", []):
+                            key = "|".join(str(v) for v in r.get("dimension_values", []))
+                            data[key] = data.get(key, 0) + (r.get("value") or 0)
+            except MetaAPIError as exc:
+                if exc.is_auth_error:
+                    raise
+                error = str(exc)[:300]
+            AudienceSnapshot.objects.update_or_create(
+                social_account=account, metric=metric, breakdown=breakdown,
+                defaults={"company": account.company, "data": data, "error": error, "synced_at": timezone.now()})
+            n += 1
+    return n
+
+
 def sync_account(account, day=None, with_media=True):
     if not account.is_usable:
         return None
@@ -61,14 +123,16 @@ def sync_account(account, day=None, with_media=True):
         if has_insights(account):
             values, unavailable = _fetch_metrics(client, f"{account.external_id}/insights", ACCOUNT_METRICS,
                                                  period="day", metric_type="total_value", since=since, until=until)
+            values.update(_account_extras(client, account, since, until))
         else:
             values, unavailable = {}, list(ACCOUNT_METRICS)
+        extra_fields = {k: values[k] for k in ("new_followers", "lost_followers", "profile_link_taps") if k in values}
         snap, _ = AccountInsightSnapshot.objects.update_or_create(
             social_account=account, date=day,
             defaults={"company": account.company, "followers_count": account.followers_count,
                       "follows_count": account.follows_count, "media_count": account.media_count,
                       "unavailable_metrics": unavailable, "synced_at": timezone.now(),
-                      **{k: values.get(k) for k in ACCOUNT_METRICS}},
+                      **{k: values.get(k) for k in ACCOUNT_METRICS}, **extra_fields},
         )
         # snapshot do dia atual com seguidores (para a curva de crescimento)
         AccountInsightSnapshot.objects.update_or_create(
@@ -109,9 +173,16 @@ def sync_media(account, client=None, limit=30, max_items=500, insights_days=30):
     recent = timezone.now() - timedelta(days=insights_days)
     for item in items:
         posted = parse_datetime((item.get("timestamp") or "").replace("+0000", "+00:00"))
-        values = {}
+        values, actions = {}, None
+        product = item.get("media_product_type", "")
         if insights_ok and posted and posted >= recent:
             values, _ = _fetch_metrics(client, f"{item['id']}/insights", MEDIA_METRICS)
+            if product == "REELS":
+                extra, _ = _fetch_metrics(client, f"{item['id']}/insights", REELS_EXTRA)
+            else:
+                extra, _ = _fetch_metrics(client, f"{item['id']}/insights", FEED_EXTRA)
+                actions = _breakdown(client, f"{item['id']}/insights", "profile_activity", "action_type")
+            values.update(extra)
         pub = Publication.objects.filter(social_account=account, external_id=item["id"]).first()
         defaults = {
             "company": account.company, "publication": pub, "media_type": item.get("media_type", ""),
@@ -126,6 +197,13 @@ def sync_media(account, client=None, limit=30, max_items=500, insights_days=30):
                            ("total_interactions", "total_interactions")):
             if values.get(key) is not None:
                 defaults[field] = values[key]
+        for field, key in (("avg_watch_time_ms", "ig_reels_avg_watch_time"),
+                           ("watch_time_total_ms", "ig_reels_video_view_total_time"), ("skip_rate", "reels_skip_rate"),
+                           ("profile_visits", "profile_visits"), ("follows", "follows")):
+            if values.get(key) is not None:
+                defaults[field] = values[key]
+        if actions:
+            defaults["profile_actions"] = {k: v for k, v in actions.items() if v}
         MediaInsight.objects.update_or_create(social_account=account, media_id=item["id"], defaults=defaults)
     return len(items)
 

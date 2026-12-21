@@ -66,6 +66,20 @@
       <label class="flex items-center gap-2 font-normal">{{ form.is_ai_generated }} Sinalizar como conteúdo gerado por IA no Instagram</label>
     </div>
 
+    <div class="card card-pad space-y-4">
+      <div class="flex items-center gap-2 font-semibold"><i data-lucide="sparkles" class="h-4 w-4 text-axion"></i> Alcance extra</div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div x-show="type !== 'STORY'"><label class="mb-1.5 block" for="id_collaborators_text">{{ form.collaborators_text.label }}</label>{{ form.collaborators_text }}<p class="mt-1 text-xs text-slate-500">{{ form.collaborators_text.help_text }}</p>{% for e in form.collaborators_text.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
+        <div><label class="mb-1.5 block" for="id_user_tags_text">{{ form.user_tags_text.label }}</label>{{ form.user_tags_text }}<p class="mt-1 text-xs text-slate-500">Aparecem marcadas na foto ou no vídeo.</p></div>
+      </div>
+      <div x-show="type === 'REELS'" class="grid gap-4 sm:grid-cols-3">
+        <div class="sm:col-span-3"><label class="mb-1.5 block" for="id_trial_strategy">{{ form.trial_strategy.label }}</label>{{ form.trial_strategy }}<p class="mt-1 text-xs text-slate-500">{{ form.trial_strategy.help_text }} Bom para testar um corte novo sem afetar o seu feed.</p></div>
+        <div><label class="mb-1.5 block" for="id_thumb_offset">{{ form.thumb_offset.label }}</label>{{ form.thumb_offset }}<p class="mt-1 text-xs text-slate-500">{{ form.thumb_offset.help_text }}</p></div>
+        <div class="sm:col-span-2"><label class="mb-1.5 block" for="id_audio_name">{{ form.audio_name.label }}</label>{{ form.audio_name }}<p class="mt-1 text-xs text-slate-500">Ex.: "Penteados Mães e Filhas". Só pode ser definido uma vez.</p></div>
+      </div>
+      <label x-show="type !== 'STORY'" class="flex items-center gap-2 font-normal">{{ form.comments_enabled }} Permitir comentários nesta publicação</label>
+    </div>
+
     <div class="card card-pad grid gap-4 sm:grid-cols-3">
       <div><label class="mb-1.5 block" for="id_date">Data</label>{{ form.date }}</div>
       <div><label class="mb-1.5 block" for="id_time">Hora</label>{{ form.time }}</div>

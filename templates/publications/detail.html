@@ -15,6 +15,7 @@
     {% if can_edit and pub.status in 'RASCUNHO,AGUARDANDO_APROVACAO,FALHOU,CANCELADO,APROVADO' %}<form method="post" action="{% url 'growth:approval_link' pub.uuid %}">{% csrf_token %}<button class="btn-secondary" title="Link para o cliente aprovar sem login"><i data-lucide="link" class="h-4 w-4"></i> Link de aprovação</button></form>{% endif %}
     <form method="post" action="{% url 'publications:action' pub.uuid 'duplicar' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="copy" class="h-4 w-4"></i> Duplicar</button></form>
     {% if pub.permalink %}<a href="{{ pub.permalink }}" target="_blank" rel="noopener" class="btn-primary"><i data-lucide="external-link" class="h-4 w-4"></i> Ver no Instagram</a>{% endif %}
+    {% if pub.status == "PUBLICADO" and pub.external_id and pub.post_type != "STORY" %}<form method="post" action="{% url 'publications:action' pub.uuid 'comentarios' %}">{% csrf_token %}<button class="btn-secondary"><i data-lucide="{% if pub.comments_enabled %}message-square-off{% else %}message-square{% endif %}" class="h-4 w-4"></i> {% if pub.comments_enabled %}Desativar comentários{% else %}Ativar comentários{% endif %}</button></form>{% endif %}
   </div>
 </div>
 
@@ -75,7 +76,14 @@
       {% if pub.post_type != 'STORY' %}<div class="whitespace-pre-line p-3 text-sm"><strong>{{ pub.social_account.username|default:"sua_conta" }}</strong> {{ pub.caption }}{% if pub.hashtags %}
 
 <span class="text-azul">{{ pub.hashtags }}</span>{% endif %}</div>
-      {% if pub.first_comment %}<div class="border-t border-slate-100 p-3 text-xs dark:border-slate-800"><span class="muted">Primeiro comentário:</span> {{ pub.first_comment }}</div>{% endif %}{% endif %}
+      {% if pub.first_comment %}<div class="border-t border-slate-100 p-3 text-xs dark:border-slate-800"><span class="muted">Primeiro comentário:</span> {{ pub.first_comment }}</div>{% endif %}
+      {% if pub.collaborators or pub.user_tags or pub.trial_strategy or pub.audio_name or not pub.comments_enabled %}<div class="space-y-1 border-t border-slate-100 p-3 text-xs dark:border-slate-800">
+        {% if pub.collaborators %}<div><span class="muted">Collab:</span> {% for u in pub.collaborators %}@{{ u }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+        {% if pub.user_tags %}<div><span class="muted">Marcados:</span> {% for t in pub.user_tags %}@{{ t.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+        {% if pub.trial_strategy %}<div><span class="muted">Reels de teste:</span> {{ pub.get_trial_strategy_display }}</div>{% endif %}
+        {% if pub.audio_name %}<div><span class="muted">Áudio:</span> {{ pub.audio_name }}</div>{% endif %}
+        {% if not pub.comments_enabled %}<div class="text-amber-600">Comentários desativados</div>{% endif %}
+      </div>{% endif %}{% endif %}
     </div>
     {% if pub.status in 'RASCUNHO,CANCELADO' and can_edit %}<form method="post" action="{% url 'publications:action' pub.uuid 'excluir' %}" class="mt-3" data-confirm="Excluir definitivamente esta publicação?">{% csrf_token %}<button class="btn-ghost w-full text-red-600"><i data-lucide="trash-2" class="h-4 w-4"></i> Excluir</button></form>{% endif %}
   </aside>

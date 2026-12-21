@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Moderação de comentários{% endblock %}
+{% block content %}
+<h1 class="page-title">Moderação de comentários</h1>
+<p class="muted mb-6 max-w-3xl">O Axion esconde automaticamente comentários ofensivos, de golpe ou spam assim que chegam. Comentário escondido continua visível só para quem escreveu e para os amigos dele, e você pode mostrar de novo em <a class="text-axion" href="{% url 'inbox:comments' %}">Comentários</a>.</p>
+<div class="grid gap-6 lg:grid-cols-[420px_1fr]">
+  <form method="post" class="card card-pad self-start">{% csrf_token %}
+    <div class="mb-4 flex items-center justify-between"><h2 class="font-bold">Regras</h2><span class="badge {% if cfg.active %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800{% endif %}">{% if cfg.active %}Ativa{% else %}Desligada{% endif %} · {{ cfg.hidden_count }} escondido(s)</span></div>
+    {% include "components/fields.html" %}
+    <button class="btn-primary mt-4 w-full">Salvar</button>
+  </form>
+  <div class="space-y-6">
+    <div class="card card-pad"><h2 class="mb-1 font-bold">Teste com os comentários recentes</h2><p class="muted mb-3">Comentários dos últimos dias que seriam escondidos com as regras atuais.</p>
+      {% for c, reason in preview %}<div class="border-b border-slate-100 py-2 text-sm last:border-0 dark:border-slate-800"><b>@{{ c.username }}</b> {{ c.text|truncatechars:140 }}<div class="text-xs text-amber-600">{{ reason }}</div></div>
+      {% empty %}<p class="text-sm text-slate-500">Nenhum comentário recente seria escondido.</p>{% endfor %}</div>
+    <div class="card card-pad"><h2 class="mb-3 font-bold">Escondidos recentemente</h2>
+      {% for c in hidden %}<div class="flex items-start gap-3 border-b border-slate-100 py-2 text-sm last:border-0 dark:border-slate-800"><div class="flex-1"><b>@{{ c.username }}</b> {{ c.text|truncatechars:140 }}<div class="text-xs text-slate-500">{{ c.received_at|date:"d/m H:i" }}</div></div>
+        <form method="post" action="{% url 'inbox:hide' c.pk %}">{% csrf_token %}<button class="btn-ghost btn-sm">Mostrar</button></form></div>
+      {% empty %}<p class="text-sm text-slate-500">Nada escondido ainda.</p>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

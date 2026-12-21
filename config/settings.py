@@ -310,6 +310,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.instagram.tasks.refresh_expiring_tokens",
         "schedule": crontab(minute=17, hour=6),
     },
+    "sincronizar-publico": {
+        "task": "apps.analytics.tasks.sync_audience_all",
+        "schedule": crontab(minute=29, hour=5, day_of_week=1),
+    },
     "sincronizar-metricas": {
         "task": "apps.analytics.tasks.sync_all_accounts",
         "schedule": crontab(minute=41),

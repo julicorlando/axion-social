@@ -17,6 +17,7 @@ urlpatterns = [
     path("mensagens/<int:pk>/", views.direct_messages, name="conversation"),
     path("mensagens/<int:pk>/responder/", views.message_reply, name="message_reply"),
     path("automacoes/", views.automations, name="automations"),
+    path("moderacao/", views.moderation, name="moderation"),
     path("automacoes/<int:pk>/", views.automations, name="automation_edit"),
     path("respostas-rapidas/", views.quick_replies, name="quick_replies"),
 ]

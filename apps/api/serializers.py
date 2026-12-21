@@ -36,12 +36,33 @@ class PublicationSerializer(serializers.ModelSerializer):
         model = Publication
         fields = ["id", "uuid", "title", "caption", "hashtags", "first_comment", "alt_text", "post_type", "social_account",
                   "campaign", "scheduled_at", "timezone", "status", "status_display", "external_id", "permalink",
-                  "published_at", "last_error", "is_ai_generated", "media", "media_ids", "created_at", "updated_at"]
+                  "published_at", "last_error", "is_ai_generated", "collaborators", "user_tags", "trial_strategy",
+                  "thumb_offset_ms", "audio_name", "comments_enabled", "media", "media_ids", "created_at", "updated_at"]
         read_only_fields = ["uuid", "status", "external_id", "permalink", "published_at", "last_error", "scheduled_at"]
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_media(self, obj):
         return [{"id": a.pk, "kind": a.kind, "name": str(a)} for a in obj.ordered_media()]
+
+    def validate_collaborators(self, value):
+        users = [str(u).strip().lstrip("@").lower() for u in (value or []) if str(u).strip()]
+        if len(users) > 3:
+            raise serializers.ValidationError("No máximo 3 colaboradores.")
+        return users
+
+    def validate_user_tags(self, value):
+        out = []
+        for t in value or []:
+            if isinstance(t, str):
+                t = {"username": t}
+            if not isinstance(t, dict) or not t.get("username"):
+                raise serializers.ValidationError("Use uma lista de @ ou de objetos {username, x, y}.")
+            item = {"username": str(t["username"]).strip().lstrip("@").lower()}
+            for k in ("x", "y"):
+                if t.get(k) is not None:
+                    item[k] = float(t[k])
+            out.append(item)
+        return out[:20]
 
     def validate_social_account(self, value):
         if value and value.company_id != self.context["company"].id:

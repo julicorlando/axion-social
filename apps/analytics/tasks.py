@@ -52,3 +52,24 @@ def backfill_account_task(account_id, days=30):
 
     acc = SocialAccount.objects.filter(pk=account_id).first()
     return backfill_account(acc, days) if acc else 0
+
+
+@shared_task
+def sync_audience_task(account_id):
+    from .services import sync_audience
+
+    acc = SocialAccount.objects.filter(pk=account_id).first()
+    return sync_audience(acc) if acc else 0
+
+
+@shared_task
+def sync_audience_all():
+    from .services import sync_audience
+
+    n = 0
+    for acc in _connected():
+        try:
+            n += sync_audience(acc)
+        except Exception:  # noqa: BLE001
+            continue
+    return n

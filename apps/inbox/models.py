@@ -133,3 +133,26 @@ class AutoReplyLog(models.Model):
     class Meta:
         unique_together = [("rule", "source_id")]
         ordering = ["-created_at"]
+
+
+class CommentModeration(TimeStampedModel):
+    """Moderação automática: esconde comentários que batem com as regras (o autor não percebe)."""
+
+    company = models.OneToOneField("companies.Company", on_delete=models.CASCADE, related_name="comment_moderation")
+    active = models.BooleanField("moderação automática ativa", default=False)
+    blocked_words = models.TextField(
+        "palavras e expressões proibidas", blank=True,
+        help_text="Uma por linha (ou separadas por vírgula). Maiúsculas e acentos não importam.")
+    hide_links = models.BooleanField("esconder comentários com links", default=True)
+    hide_phones = models.BooleanField("esconder comentários com telefone/WhatsApp", default=False)
+    hide_mentions_spam = models.BooleanField("esconder comentários com 3 ou mais @ (spam de marcação)", default=True)
+    notify = models.BooleanField("avisar a equipe quando esconder", default=True)
+    hidden_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "moderação de comentários"
+
+    def words(self):
+        import re
+
+        return [w.strip() for w in re.split(r"[\n,;]+", self.blocked_words or "") if w.strip()]

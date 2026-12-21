@@ -63,6 +63,18 @@ class Publication(TimeStampedModel):
                               default=PublicationStatus.RASCUNHO, db_index=True)
     created_by = models.ForeignKey("accounts.User", null=True, on_delete=models.SET_NULL, related_name="+")
     is_ai_generated = models.BooleanField("conteúdo gerado por IA", default=False)
+    # Recursos extras da Content Publishing API
+    collaborators = models.JSONField("colaboradores (collab)", default=list, blank=True,
+                                     help_text="Até 3 @ convidados como coautores (feed, carrossel e Reels).")
+    user_tags = models.JSONField("pessoas marcadas", default=list, blank=True)
+    trial_strategy = models.CharField(
+        "Reels de teste", max_length=16, blank=True,
+        choices=[("", "Não, publicar normalmente"), ("MANUAL", "Sim, eu decido no app se vai para o perfil"),
+                 ("SS_PERFORMANCE", "Sim, vai para o perfil sozinho se tiver bom desempenho")],
+        help_text="O Reels é mostrado primeiro só para quem não segue a conta.")
+    thumb_offset_ms = models.PositiveIntegerField("quadro da capa (ms)", null=True, blank=True)
+    audio_name = models.CharField("nome do áudio original", max_length=100, blank=True)
+    comments_enabled = models.BooleanField("permitir comentários", default=True)
 
     # Controle de publicação
     attempts = models.PositiveIntegerField(default=0)

@@ -8,9 +8,11 @@ from apps.audit.services import log_action
 from .models import (
     RESCHEDULABLE_STATUSES,
     ApprovalComment,
+    PostType,
     Publication,
     PublicationEvent,
     PublicationMedia,
+    PublicationStatus,
 )
 from .models import PublicationStatus as S
 from .validation import validate_publication
@@ -135,9 +137,28 @@ def duplicate(pub, user):
         title=f"{pub.title} (cópia)"[:150], caption=pub.caption, hashtags=pub.hashtags,
         first_comment=pub.first_comment, alt_text=pub.alt_text, post_type=pub.post_type, timezone=pub.timezone,
         responsible=pub.responsible, internal_notes=pub.internal_notes, created_by=user,
-        is_ai_generated=pub.is_ai_generated,
+        is_ai_generated=pub.is_ai_generated, collaborators=pub.collaborators, user_tags=pub.user_tags,
+        trial_strategy=pub.trial_strategy, thumb_offset_ms=pub.thumb_offset_ms, audio_name=pub.audio_name,
+        comments_enabled=pub.comments_enabled,
     )
     for item in pub.media_items.all():
         PublicationMedia.objects.create(publication=new, asset=item.asset, position=item.position)
     record(new, "duplicada", user, message=f"Cópia de #{pub.pk}")
     return new
+
+
+def toggle_comments(pub, user):
+    """Ativa/desativa os comentários de uma publicação já publicada (comment_enabled)."""
+    from apps.instagram.client import GraphClient, MetaAPIError
+
+    if pub.status != PublicationStatus.PUBLICADO or not pub.external_id or pub.post_type == PostType.STORY:
+        raise PublicationError("Só é possível mudar os comentários de posts já publicados no feed ou Reels.")
+    new = not pub.comments_enabled
+    try:
+        GraphClient.for_account(pub.social_account).post(pub.external_id, comment_enabled="true" if new else "false")
+    except MetaAPIError as exc:
+        raise PublicationError(f"A Meta recusou: {exc}") from exc
+    pub.comments_enabled = new
+    pub.save(update_fields=["comments_enabled", "updated_at"])
+    record(pub, "comentarios_" + ("ativados" if new else "desativados"), user)
+    return pub

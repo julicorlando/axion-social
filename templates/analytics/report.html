@@ -15,6 +15,12 @@
   {% include "components/stat.html" with label="Visualizações" icon="eye" value=summary.views|metric %}
   {% include "components/stat.html" with label="Visitas ao perfil" icon="user-round" value=summary.profile_views|metric %}
 </div>
+{% if flow.available %}<div class="mb-6 grid gap-4 lg:grid-cols-[1fr_1fr_1fr_2fr]">
+  {% include "components/stat.html" with label="Novos seguidores" icon="user-plus" value=flow.new|metric %}
+  {% include "components/stat.html" with label="Deixaram de seguir" icon="user-minus" value=flow.lost|metric %}
+  {% include "components/stat.html" with label="Saldo" icon="scale" value=flow.net|metric %}
+  <div class="card card-pad"><p class="muted">Toques nos botões do perfil</p>{% for label, v in flow.taps %}<div class="mt-1 flex justify-between text-sm"><span>{{ label }}</span><b>{{ v }}</b></div>{% empty %}<p class="mt-1 text-sm text-slate-500">Nenhum toque no período.</p>{% endfor %}</div>
+</div>{% endif %}
 <div class="card card-pad mb-6"><h2 class="mb-4 font-bold">Seguidores por dia</h2><div class="h-72"><canvas id="chFollowers"></canvas></div></div>
 {% endif %}
 {% if tab == "visao-geral" or tab == "engajamento" %}
@@ -39,6 +45,34 @@
   {% for m in media.top %}<tr><td class="max-w-xs"><a href="{{ m.permalink }}" target="_blank" rel="noopener" class="line-clamp-1 hover:text-axion">{{ m.caption|default:"(sem legenda)"|truncatechars:60 }}</a></td><td class="text-xs">{{ m.posted_at|date:"d/m/Y" }}</td>
     <td>{{ m.reach|metric }}</td><td>{{ m.views|metric }}</td><td>{{ m.likes|metric }}</td><td>{{ m.comments|metric }}</td><td>{{ m.shares|metric }}</td><td>{{ m.saves|metric }}</td></tr>
   {% empty %}<tr><td colspan="8" class="muted">Sem publicações com métricas no período.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% if tab == "reels" %}
+<div class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+  {% include "components/stat.html" with label="Tempo médio assistido (Reels)" icon="timer" value=retention.avg_watch_s|metric:" s" %}
+  {% include "components/stat.html" with label="Taxa de pulo média" icon="skip-forward" value=retention.avg_skip|metric:"%" %}
+  {% include "components/stat.html" with label="Visitas ao perfil vindas de posts" icon="user-round" value=actions.visits|metric %}
+  {% include "components/stat.html" with label="Seguidores gerados por posts" icon="user-plus" value=actions.follows|metric %}
+</div>
+<div class="grid gap-6 lg:grid-cols-[2fr_1fr]">
+  <div class="card"><h2 class="p-5 font-bold">Retenção dos Reels</h2><div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Reels</th><th>Data</th><th>Tempo médio</th><th>Pularam (%)</th><th>Tempo total</th><th>Visualizações</th></tr></thead><tbody>
+    {% for m in retention.rows %}<tr><td class="max-w-xs"><a href="{{ m.permalink }}" target="_blank" rel="noopener" class="line-clamp-1 hover:text-axion">{{ m.caption|default:"(sem legenda)"|truncatechars:50 }}</a></td><td class="text-xs">{{ m.posted_at|date:"d/m" }}</td>
+      <td>{% widthratio m.avg_watch_time_ms 1000 1 %} s</td><td>{{ m.skip_rate|metric:"%" }}</td><td>{% if m.watch_time_total_ms %}{% widthratio m.watch_time_total_ms 60000 1 %} min{% else %}—{% endif %}</td><td>{{ m.views|metric }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Sem dados de retenção no período. Sincronize as métricas (Reels dos últimos 30 dias).</td></tr>{% endfor %}</tbody></table></div>
+    <p class="muted px-5 pb-5">Taxa de pulo = quem passou o Reels nos 3 primeiros segundos. Abaixo de 50% é um bom sinal de gancho.</p></div>
+  <div class="space-y-6"><div class="card card-pad"><h2 class="mb-3 font-bold">O que fizeram no perfil depois do post</h2>{% for label, v in actions.actions %}<div class="flex justify-between border-b border-slate-100 py-1.5 text-sm last:border-0 dark:border-slate-800"><span>{{ label }}</span><b>{{ v }}</b></div>{% empty %}<p class="text-sm text-slate-500">Sem ações registradas.</p>{% endfor %}</div>
+    <div class="card card-pad"><h2 class="mb-3 font-bold">Posts que mais trouxeram seguidores</h2>{% for m in actions.top %}<a href="{{ m.permalink }}" target="_blank" rel="noopener" class="block border-b border-slate-100 py-1.5 text-sm last:border-0 hover:text-axion dark:border-slate-800">{{ m.caption|default:"(sem legenda)"|truncatechars:40 }}<span class="float-right text-xs text-slate-500">+{{ m.follows|default:0 }} · {{ m.profile_visits|default:0 }} visitas</span></a>{% empty %}<p class="text-sm text-slate-500">Ainda sem dados.</p>{% endfor %}</div></div>
+</div>
+{% endif %}
+{% if tab == "publico" %}
+{% if audience %}
+<div class="mb-4 flex flex-wrap items-center gap-3"><p class="muted">@{{ audience.account.username }} · {% if audience.synced_at %}atualizado em {{ audience.synced_at|date:"d/m H:i" }}{% else %}ainda não sincronizado{% endif %}. A Meta só mostra dados de contas com 100+ seguidores.</p>
+  <form method="post" action="{% url 'analytics:sync_audience' %}" class="ml-auto">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn-secondary btn-sm"><i data-lucide="refresh-cw" class="h-4 w-4"></i> Atualizar público</button></form></div>
+{% for g in audience.groups %}<h2 class="mb-3 mt-6 font-bold">{{ g.label }} (este mês)</h2>
+<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{% for b in g.blocks %}<div class="card card-pad"><h3 class="mb-3 text-sm font-semibold">{{ b.label }}</h3>
+  {% for i in b.items %}<div class="mb-2"><div class="flex justify-between text-xs"><span class="truncate">{{ i.label }}</span><span>{{ i.pct }}%</span></div><div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-1.5 rounded-full bg-axion" style="width: {{ i.pct }}%"></div></div></div>
+  {% empty %}<p class="text-xs text-slate-500">{% if b.error %}Indisponível pela Meta no momento.{% else %}Sem dados ainda.{% endif %}</p>{% endfor %}</div>{% endfor %}</div>{% endfor %}
+{% else %}<div class="empty-state"><p class="muted">Conecte uma conta do Instagram para ver o público.</p></div>{% endif %}
 {% endif %}
 {% if tab == "personalizado" %}
 <div class="card card-pad"><h2 class="font-bold">Relatório personalizado</h2><p class="muted mt-1">Escolha período e conta nos filtros acima e exporte os dados diários em CSV (abre no Excel e no Google Planilhas). Métricas indisponíveis ficam em branco.</p>
