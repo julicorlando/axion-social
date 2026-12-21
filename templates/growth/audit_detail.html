@@ -60,6 +60,10 @@
   <div class="card card-pad"><div class="text-xs text-slate-500">Legendas com chamada</div><div class="text-2xl font-bold">{{ m.captions_with_cta_pct }}%</div><div class="text-xs text-slate-500">{{ m.avg_hashtags }} hashtags/post</div></div>
 </div>
 
+{% if m.score_areas %}<div class="card card-pad mb-6"><h2 class="mb-3 font-bold">Nota por área</h2>
+  <div class="grid gap-3 sm:grid-cols-5">{% for x in m.score_areas %}<div><div class="flex justify-between text-sm"><span>{{ x.area }}</span><b>{{ x.score }}/{{ x.max }}</b></div>
+    <div class="mt-1 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div class="h-2 rounded-full {% if x.pct >= 70 %}bg-emerald-500{% elif x.pct >= 45 %}bg-amber-500{% else %}bg-red-500{% endif %}" style="width: {{ x.pct }}%"></div></div></div>{% endfor %}</div>
+</div>{% endif %}
 <div class="grid gap-6 xl:grid-cols-[1fr_380px]">
   <div class="min-w-0 space-y-6">
     <div class="card card-pad">
@@ -84,6 +88,21 @@
         <button type="button" class="btn-secondary btn-sm" @click="navigator.clipboard.writeText($refs.p.innerText);ok=true"><span x-text="ok?'Copiado':'Copiar'"></span></button></div>
       <div x-ref="p" class="text-sm leading-relaxed">{{ pitch|markdown }}</div>
       <p class="mt-2 text-xs text-slate-500">Só para você: não vai no PDF do cliente.</p>
+    </div>{% endif %}
+    {% if m.score_areas %}<div class="card card-pad"><h2 class="mb-2 font-bold">Insights do perfil</h2>
+      <dl class="space-y-1.5 text-sm">
+        {% if m.engagement_rate_median is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Engajamento típico (mediana)</dt><dd><b>{{ m.engagement_rate_median }}%</b></dd></div>{% endif %}
+        {% if m.engagement_trend_pct is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Tendência (30 dias x anteriores)</dt><dd><b class="{% if m.engagement_trend_pct < 0 %}text-red-600{% else %}text-emerald-600{% endif %}">{% if m.engagement_trend_pct > 0 %}+{% endif %}{{ m.engagement_trend_pct }}%</b></dd></div>{% endif %}
+        {% if m.best_format %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Melhor formato</dt><dd><b>{{ m.best_format }}</b>{% if m.best_format_lift_pct %} ({% if m.best_format_lift_pct > 0 %}+{% endif %}{{ m.best_format_lift_pct }}%){% endif %}</dd></div>{% endif %}
+        {% if m.best_weekdays %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Melhores dias</dt><dd>{% for d in m.best_weekdays %}{{ d.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+        {% if m.best_hours %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Melhores horários</dt><dd>{% for d in m.best_hours %}{{ d.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+        {% if m.comments_per_100_likes is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Comentários a cada 100 curtidas</dt><dd><b>{{ m.comments_per_100_likes }}</b></dd></div>{% endif %}
+        {% if m.top3_share_pct is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Peso dos 3 melhores posts</dt><dd><b>{{ m.top3_share_pct }}%</b> das interações</dd></div>{% endif %}
+        {% if m.hashtag_effect_pct is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Posts com hashtag x sem</dt><dd><b>{% if m.hashtag_effect_pct > 0 %}+{% endif %}{{ m.hashtag_effect_pct }}%</b> interações</dd></div>{% endif %}
+        <div class="flex justify-between gap-2"><dt class="text-slate-500">Legendas com pergunta</dt><dd><b>{{ m.captions_with_question_pct|default:0 }}%</b></dd></div>
+        {% if m.follow_ratio is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Segue / seguidores</dt><dd><b>{{ m.follow_ratio }}</b></dd></div>{% endif %}
+      </dl>
+      <p class="mt-2 text-xs text-slate-500">Engajamento calculado sobre {{ m.engagement_sample }} post(s) com mais de 48 h{% if m.hidden_likes %}, sem os {{ m.hidden_likes }} com curtidas ocultas{% endif %}.</p>
     </div>{% endif %}
     <div class="card card-pad"><h2 class="mb-2 font-bold">Formatos usados</h2>
       {% for k, v in m.formats.items %}<div class="flex justify-between border-b border-slate-100 py-1.5 text-sm dark:border-slate-800"><span>{{ k }}</span><span><b>{{ v }}</b> posts{% for fk, fv in m.format_engagement.items %}{% if fk == k %} · {{ fv }} interações/post{% endif %}{% endfor %}</span></div>{% endfor %}

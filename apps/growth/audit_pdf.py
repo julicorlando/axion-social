@@ -52,6 +52,15 @@ def build(audit, include_pitch=False):
                            ("INNERGRID", (0, 0), (-1, -1), .5, colors.HexColor("#E2E8F0")),
                            ("TOPPADDING", (0, 0), (-1, -1), 7), ("BOTTOMPADDING", (0, 0), (-1, -1), 7)]))
     story += [t, Paragraph("Dados públicos obtidos pela API oficial do Instagram (últimas publicações).", small)]
+    if m.get("score_areas"):
+        story.append(Paragraph("Nota por área", h2))
+        at = Table([[Paragraph(f"<font size=8 color='#64748B'>{escape(x['area'])}</font><br/>"
+                               f"<b><font size=12>{x['score']}/{x['max']}</font></b>", body) for x in m["score_areas"]]],
+                   colWidths=[34.8 * mm] * len(m["score_areas"]))
+        at.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), .5, colors.HexColor("#E2E8F0")),
+                                ("INNERGRID", (0, 0), (-1, -1), .5, colors.HexColor("#E2E8F0")),
+                                ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+        story.append(at)
     story.append(Paragraph("Pontos analisados", h2))
     rows = []
     for f in audit.findings:

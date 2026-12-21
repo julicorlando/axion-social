@@ -21,10 +21,16 @@ from .models import ProfileAudit
 
 FIELDS = ("business_discovery.username({u}){{username,name,biography,website,profile_picture_url,followers_count,"
           "follows_count,media_count,media.limit(50){{id,caption,like_count,comments_count,timestamp,media_type,"
-          "media_url,thumbnail_url,permalink}}}}")
+          "media_product_type,media_url,thumbnail_url,permalink}}}}")
 CTA_WORDS = ("agende", "agendar", "chame", "clique", "link", "whatsapp", "comente", "reserve", "peça", "compre",
-             "garanta", "marque", "fale", "ligue", "orçamento", "direct", "dm", "saiba mais", "acesse")
-FORMAT_LABELS = {"IMAGE": "Imagem", "CAROUSEL_ALBUM": "Carrossel", "VIDEO": "Vídeo/Reels"}
+             "garanta", "marque", "fale", "ligue", "orçamento", "direct", "dm", "saiba mais", "acesse", "salve",
+             "compartilhe", "envie", "aproveite", "venha", "conheça", "inscreva")
+CTA_RE = re.compile(r"(?<!\w)(" + "|".join(re.escape(w) for w in CTA_WORDS) + r")(?!\w)", re.IGNORECASE)
+FORMAT_LABELS = {"IMAGE": "Imagem", "CAROUSEL_ALBUM": "Carrossel", "VIDEO": "Vídeo/Reels", "REELS": "Vídeo/Reels"}
+WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+MATURE_HOURS = 48  # posts mais novos ainda estão acumulando curtidas e distorcem a média
+AREAS = (("Constância", 25), ("Engajamento", 25), ("Conteúdo", 20), ("Conversão", 15), ("Perfil", 15))
 
 
 class AuditError(Exception):
@@ -52,69 +58,126 @@ def fetch_profile(company, username):
     return bd
 
 
+def _fmt(m):
+    if m.get("media_product_type") == "REELS":
+        return "Vídeo/Reels"
+    return FORMAT_LABELS.get(m.get("media_type", "IMAGE"), m.get("media_type") or "Imagem")
+
+
+def _avg(vals):
+    vals = [v for v in vals if v is not None]
+    return round(mean(vals), 1) if vals else None
+
+
+def _best_slot(posts, key, labels=None, min_posts=2):
+    """Dia/horário com maior engajamento médio (precisa de pelo menos 2 posts no grupo)."""
+    groups = {}
+    for p in posts:
+        groups.setdefault(key(p), []).append(p["_eng"])
+    ranked = sorted(((mean(v), k, len(v)) for k, v in groups.items() if len(v) >= min_posts), reverse=True)
+    return [{"label": labels[k] if labels else f"{k}h", "avg": round(a, 1), "posts": n} for a, k, n in ranked[:3]]
+
+
 def compute(bd):
     """Métricas objetivas a partir dos dados públicos."""
     followers = bd.get("followers_count") or 0
     media = (bd.get("media") or {}).get("data", [])
     now = timezone.now()
+    tz = timezone.get_current_timezone()
     for m in media:
         m["_dt"] = _dt(m.get("timestamp"))
+        m["_hidden"] = m.get("like_count") is None  # curtidas ocultas pelo dono do perfil
         m["_eng"] = (m.get("like_count") or 0) + (m.get("comments_count") or 0)
+        m["_fmt"] = _fmt(m)
     dated = [m for m in media if m["_dt"]]
     last30 = [m for m in dated if m["_dt"] >= now - timedelta(days=30)]
     last90 = [m for m in dated if m["_dt"] >= now - timedelta(days=90)]
     gaps = [(a["_dt"] - b["_dt"]).days for a, b in zip(dated, dated[1:], strict=False)]
-    base = last90 or media
+    pool = last90 or media
+    # base de engajamento: posts com mais de 48 h e com curtidas visíveis
+    base = [m for m in pool if not m["_hidden"] and (not m["_dt"] or m["_dt"] <= now - timedelta(hours=MATURE_HOURS))]
+    base = base or [m for m in pool if not m["_hidden"]] or pool
     engs = [m["_eng"] for m in base]
     likes = [m.get("like_count") for m in base if m.get("like_count") is not None]
     comments = [m.get("comments_count") or 0 for m in base]
-    fmt = Counter(m.get("media_type", "IMAGE") for m in base)
-    fmt_eng = {}
-    for k in fmt:
-        vals = [m["_eng"] for m in base if m.get("media_type") == k]
-        fmt_eng[FORMAT_LABELS.get(k, k)] = round(mean(vals), 1) if vals else None
-    caps = [m.get("caption") or "" for m in base]
+    fmt = Counter(m["_fmt"] for m in pool)
+    fmt_eng = {k: _avg([m["_eng"] for m in base if m["_fmt"] == k]) for k in fmt}
+    caps = [m.get("caption") or "" for m in pool]
     hashtags = [len(re.findall(r"#\w+", c)) for c in caps]
-    with_cta = sum(1 for c in caps if any(w in c.lower() for w in CTA_WORDS))
-    weekdays = Counter(m["_dt"].astimezone(timezone.get_current_timezone()).weekday() for m in base if m["_dt"])
-    hours = Counter(m["_dt"].astimezone(timezone.get_current_timezone()).hour for m in base if m["_dt"])
+    with_cta = sum(1 for c in caps if CTA_RE.search(c))
+    with_q = sum(1 for c in caps if "?" in c)
+    with_emoji = sum(1 for c in caps if EMOJI_RE.search(c))
+    first_lines = [len(c.strip().split("\n")[0]) for c in caps if c.strip()]
+    weekdays = Counter(m["_dt"].astimezone(tz).weekday() for m in pool if m["_dt"])
+    hours = Counter(m["_dt"].astimezone(tz).hour for m in pool if m["_dt"])
+    dated_base = [m for m in base if m["_dt"]]
     top = sorted(media, key=lambda m: m["_eng"], reverse=True)[:6]
     worst = sorted(base, key=lambda m: m["_eng"])[:3]
     bio = bd.get("biography") or ""
     all_tags = Counter(t.lower() for c in caps for t in re.findall(r"#\w+", c))
     avg_eng = mean(engs) if engs else 0
+    med_eng = median(engs) if engs else 0
+    # tendência: últimos 30 dias x 31–90 dias
+    recent = [m["_eng"] for m in base if m["_dt"] and m["_dt"] >= now - timedelta(days=30)]
+    older = [m["_eng"] for m in base if m["_dt"] and m["_dt"] < now - timedelta(days=30)]
+    trend = round((mean(recent) - mean(older)) * 100 / mean(older)) if recent and older and mean(older) else None
+    # dependência de poucos posts virais
+    total_eng = sum(engs)
+    top3_share = round(sum(sorted(engs, reverse=True)[:3]) * 100 / total_eng) if total_eng and len(engs) >= 6 else None
+    with_tags = [m["_eng"] for m in base if re.search(r"#\w+", m.get("caption") or "")]
+    no_tags = [m["_eng"] for m in base if not re.search(r"#\w+", m.get("caption") or "")]
+    best_fmt = max(((v, k) for k, v in fmt_eng.items() if v is not None
+                    and sum(1 for m in base if m["_fmt"] == k) >= 2), default=(None, None))
+    follows = bd.get("follows_count")
     return {
-        "followers": followers, "follows": bd.get("follows_count"), "media_count": bd.get("media_count"),
-        "analyzed": len(media), "posts_30d": len(last30), "posts_90d": len(last90),
+        "followers": followers, "follows": follows, "media_count": bd.get("media_count"),
+        "analyzed": len(media), "engagement_sample": len(base), "hidden_likes": sum(1 for m in pool if m["_hidden"]),
+        "posts_30d": len(last30), "posts_90d": len(last90),
         "per_week": round(len(last90) / 13, 1) if last90 else 0,
         "days_since_last": (now - dated[0]["_dt"]).days if dated else None,
         "max_gap": max(gaps) if gaps else None, "median_gap": median(gaps) if gaps else None,
         "avg_likes": round(mean(likes), 1) if likes else None,
         "avg_comments": round(mean(comments), 1) if comments else None,
-        "avg_engagement": round(avg_eng, 1),
+        "avg_engagement": round(avg_eng, 1), "median_engagement": round(med_eng, 1),
         "engagement_rate": round(avg_eng * 100 / followers, 2) if followers else None,
-        "formats": {FORMAT_LABELS.get(k, k): v for k, v in fmt.most_common()}, "format_engagement": fmt_eng,
+        "engagement_rate_median": round(med_eng * 100 / followers, 2) if followers else None,
+        "engagement_trend_pct": trend, "top3_share_pct": top3_share,
+        "comments_per_100_likes": round(sum(comments) * 100 / sum(likes), 1) if likes and sum(likes) else None,
+        "formats": dict(fmt.most_common()), "format_engagement": fmt_eng,
+        "best_format": best_fmt[1], "best_format_lift_pct": (round((best_fmt[0] - avg_eng) * 100 / avg_eng)
+                                                             if best_fmt[0] and avg_eng else None),
         "caption_avg_chars": round(mean(len(c) for c in caps)) if caps else 0,
         "captions_with_cta_pct": round(with_cta * 100 / len(caps)) if caps else 0,
+        "captions_with_question_pct": round(with_q * 100 / len(caps)) if caps else 0,
+        "captions_with_emoji_pct": round(with_emoji * 100 / len(caps)) if caps else 0,
+        "first_line_avg_chars": round(mean(first_lines)) if first_lines else 0,
         "avg_hashtags": round(mean(hashtags), 1) if hashtags else 0,
+        "hashtag_effect_pct": (round((mean(with_tags) - mean(no_tags)) * 100 / mean(no_tags))
+                               if len(with_tags) >= 3 and len(no_tags) >= 3 and mean(no_tags) else None),
         "top_hashtags": [t for t, _ in all_tags.most_common(8)],
-        "weekdays": {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"][d]: n for d, n in sorted(weekdays.items())},
+        "weekdays": {WEEKDAYS[d]: n for d, n in sorted(weekdays.items())},
         "top_hours": [h for h, _ in hours.most_common(3)],
+        "best_weekdays": _best_slot(dated_base, lambda m: m["_dt"].astimezone(tz).weekday(), WEEKDAYS),
+        "best_hours": _best_slot(dated_base, lambda m: m["_dt"].astimezone(tz).hour),
+        "follow_ratio": round(follows / followers, 2) if follows is not None and followers else None,
         "bio_chars": len(bio), "has_website": bool(bd.get("website")),
-        "bio_has_cta": any(w in bio.lower() for w in CTA_WORDS),
+        "bio_has_cta": bool(CTA_RE.search(bio)) or "👇" in bio,
         "bio_has_contact": bool(re.search(r"\(?\d{2}\)?\s?9?\d{4}-?\d{4}|whats|📞|📲|@\w+\.\w+", bio.lower())),
+        "bio_has_location": bool(re.search(r"📍|rua |av\.|avenida|centro|\b[A-ZÀ-Ú][a-zà-ú]+\s?[-/]\s?[A-Z]{2}\b", bio)),
         "top_posts": [_post(m) for m in top], "worst_posts": [_post(m) for m in worst],
     }
 
 
 def _post(m):
-    return {"permalink": m.get("permalink"), "type": FORMAT_LABELS.get(m.get("media_type"), m.get("media_type")),
+    return {"permalink": m.get("permalink"), "type": _fmt(m),
             "likes": m.get("like_count"), "comments": m.get("comments_count"), "date": m.get("timestamp", "")[:10],
             "image": m.get("thumbnail_url") or m.get("media_url") or "", "caption": (m.get("caption") or "")[:220]}
 
 
 def _engagement_reference(followers):
     """Faixas de referência de mercado (aproximadas) para taxa de engajamento por post."""
+    if followers < 1000:
+        return 4.0
     if followers < 5000:
         return 3.0
     if followers < 20000:
@@ -125,83 +188,143 @@ def _engagement_reference(followers):
 
 
 def diagnose(m):
-    """Achados objetivos (severidade: alta, media, ok) e nota de 0 a 100."""
+    """Achados objetivos (severidade: alta, media, ok) e nota de 0 a 100, ponderada por área.
+
+    As notas por área ficam em m["score_areas"] (Constância 25, Engajamento 25, Conteúdo 20, Conversão 15, Perfil 15).
+    """
     f = []
+    lost = {a: 0.0 for a, _ in AREAS}  # fração perdida em cada área (0 a 1)
 
-    def add(sev, area, title, detail, action):
+    def add(sev, area, title, detail, action, penalty=0.0):
         f.append({"severity": sev, "area": area, "title": title, "detail": detail, "action": action})
+        key = area if area in lost else {"Formatos": "Conteúdo", "Alcance": "Conteúdo"}.get(area, "Perfil")
+        lost[key] = min(1.0, lost[key] + penalty)
 
-    score = 100
+    # Constância
     if m["days_since_last"] is None or m["days_since_last"] > 21:
-        add("alta", "Constância", "Perfil parado",
-            f"Última publicação há {m['days_since_last'] or '?'} dias.",
-            "Retomar com calendário fixo de 3 a 4 posts por semana.")
-        score -= 25
+        add("alta", "Constância", "Perfil parado", f"Última publicação há {m['days_since_last'] or '?'} dias.",
+            "Retomar com calendário fixo de 3 a 4 posts por semana.", 0.9)
     elif m["per_week"] < 2:
         add("alta", "Constância", "Frequência baixa", f"Média de {m['per_week']} posts por semana nos últimos 90 dias.",
-            "Subir para pelo menos 3 publicações semanais + stories diários.")
-        score -= 15
+            "Subir para pelo menos 3 publicações semanais + stories diários.", 0.55)
+    elif m["per_week"] < 3:
+        add("media", "Constância", "Frequência pode subir", f"{m['per_week']} posts por semana.",
+            "Chegar a 3 ou 4 posts por semana mantendo a qualidade.", 0.2)
     else:
         add("ok", "Constância", "Frequência adequada", f"{m['per_week']} posts por semana.", "Manter o ritmo.")
     if m["max_gap"] and m["max_gap"] > 14:
         add("media", "Constância", "Longos períodos sem postar", f"Maior intervalo: {m['max_gap']} dias.",
-            "Agendar conteúdo com antecedência para não sumir do feed.")
-        score -= 7
+            "Agendar conteúdo com antecedência para não sumir do feed.", 0.25)
+
+    # Engajamento
     ref = _engagement_reference(m["followers"])
-    er = m["engagement_rate"]
+    er = m.get("engagement_rate_median") or m["engagement_rate"]
     if er is not None:
+        detail = (f"{er}% por post (mediana; referência de mercado para o porte: ~{ref}%)."
+                  if m.get("engagement_rate_median") is not None else f"{er}% por post (referência ~{ref}%).")
         if er < ref / 2:
-            add("alta", "Engajamento", "Engajamento muito baixo",
-                f"{er}% por post (referência de mercado para o porte: ~{ref}%).",
-                "Conteúdo mais útil e conversacional, carrosséis educativos e chamadas para comentar.")
-            score -= 20
+            add("alta", "Engajamento", "Engajamento muito baixo", detail,
+                "Conteúdo mais útil e conversacional, carrosséis educativos e chamadas para comentar.", 0.7)
         elif er < ref:
-            add("media", "Engajamento", "Engajamento abaixo da referência",
-                f"{er}% por post (referência ~{ref}%).", "Testar formatos e ganchos nos primeiros segundos/slide.")
-            score -= 10
+            add("media", "Engajamento", "Engajamento abaixo da referência", detail,
+                "Testar formatos e ganchos nos primeiros segundos/slide.", 0.35)
         else:
-            add("ok", "Engajamento", "Bom engajamento", f"{er}% por post (referência ~{ref}%).",
+            add("ok", "Engajamento", "Bom engajamento", detail,
                 "Aproveitar a audiência ativa com ofertas e chamadas de agendamento.")
+    trend = m.get("engagement_trend_pct")
+    if trend is not None:
+        if trend <= -30:
+            add("alta", "Engajamento", "Engajamento em queda",
+                f"Os posts dos últimos 30 dias têm {abs(trend)}% menos interações que os dos 2 meses anteriores.",
+                "Rever o que mudou (formato, tema, horário) e voltar ao que funcionava nos melhores posts.", 0.3)
+        elif trend >= 20:
+            add("ok", "Engajamento", "Engajamento crescendo",
+                f"+{trend}% de interações por post nos últimos 30 dias.", "Dobrar a aposta no que está funcionando.")
+    share = m.get("top3_share_pct")
+    if share is not None and share >= 60:
+        add("media", "Engajamento", "Resultado concentrado em poucos posts",
+            f"Os 3 melhores posts somam {share}% de todas as interações.",
+            "Transformar o tema dos posts campeões em série e repetir o formato.", 0.15)
+    cpl = m.get("comments_per_100_likes")
+    if cpl is not None and cpl < 1.5 and m["followers"] >= 300:
+        add("media", "Engajamento", "Pouca conversa nos comentários",
+            f"{cpl} comentários a cada 100 curtidas.",
+            "Fazer perguntas na legenda e responder todos os comentários na primeira hora.", 0.15)
+
+    # Conteúdo e formatos
     fmts = m["formats"]
     total = sum(fmts.values()) or 1
     if fmts.get("Vídeo/Reels", 0) / total < 0.25:
         add("alta", "Formatos", "Pouco uso de Reels", f"{fmts.get('Vídeo/Reels', 0)} de {total} posts são vídeos.",
-            "Incluir 2 Reels por semana: bastidores, antes e depois, dicas rápidas.")
-        score -= 12
+            "Incluir 2 Reels por semana: bastidores, antes e depois, dicas rápidas.", 0.4)
     if fmts.get("Carrossel", 0) / total < 0.2:
         add("media", "Formatos", "Poucos carrosséis", f"{fmts.get('Carrossel', 0)} de {total} posts são carrosséis.",
-            "Carrosséis educativos geram salvamentos e compartilhamentos.")
-        score -= 6
+            "Carrosséis educativos geram salvamentos e compartilhamentos.", 0.2)
+    if m.get("best_format") and (m.get("best_format_lift_pct") or 0) >= 25:
+        add("ok", "Formatos", f"{m['best_format']} é o formato campeão",
+            f"Rende {m['best_format_lift_pct']}% mais interações que a média do perfil.",
+            f"Aumentar a proporção de {m['best_format'].lower()} no calendário.")
+    if m["caption_avg_chars"] < 80:
+        add("media", "Conteúdo", "Legendas muito curtas", f"Média de {m['caption_avg_chars']} caracteres.",
+            "Legendas com gancho, valor e chamada para ação.", 0.2)
+    if m.get("first_line_avg_chars", 0) > 125:
+        add("media", "Conteúdo", "Gancho da legenda longo demais",
+            f"A primeira linha tem em média {m['first_line_avg_chars']} caracteres e é cortada no feed.",
+            "Abrir a legenda com uma frase curta e curiosa (até ~90 caracteres).", 0.1)
+    if m["avg_hashtags"] == 0:
+        add("media", "Alcance", "Sem hashtags", "Nenhuma hashtag nas publicações analisadas.",
+            "Usar de 3 a 8 hashtags de nicho e de localização.", 0.15)
+    elif m["avg_hashtags"] > 15:
+        add("media", "Alcance", "Excesso de hashtags", f"Média de {m['avg_hashtags']} por post.",
+            "Reduzir para hashtags relevantes de nicho e cidade.", 0.1)
+
+    # Conversão
     if m["captions_with_cta_pct"] < 40:
         add("alta", "Conversão", "Legendas sem chamada para ação",
             f"Só {m['captions_with_cta_pct']}% das legendas pedem uma ação.",
-            "Terminar cada post com uma chamada clara: agendar, chamar no direct, comentar.")
-        score -= 10
-    if m["caption_avg_chars"] < 80:
-        add("media", "Conteúdo", "Legendas muito curtas", f"Média de {m['caption_avg_chars']} caracteres.",
-            "Legendas com gancho, valor e chamada para ação.")
-        score -= 5
-    if m["avg_hashtags"] == 0:
-        add("media", "Alcance", "Sem hashtags", "Nenhuma hashtag nas publicações analisadas.",
-            "Usar de 3 a 8 hashtags de nicho e de localização.")
-        score -= 4
-    elif m["avg_hashtags"] > 15:
-        add("media", "Alcance", "Excesso de hashtags", f"Média de {m['avg_hashtags']} por post.",
-            "Reduzir para hashtags relevantes de nicho e cidade.")
-        score -= 3
+            "Terminar cada post com uma chamada clara: agendar, chamar no direct, comentar.", 0.6)
+    elif m["captions_with_cta_pct"] < 70:
+        add("media", "Conversão", "Chamada para ação em parte dos posts",
+            f"{m['captions_with_cta_pct']}% das legendas pedem uma ação.",
+            "Padronizar uma chamada no final de toda legenda.", 0.25)
+    if m.get("captions_with_question_pct", 100) < 15:
+        add("media", "Conversão", "Poucas perguntas ao público",
+            f"Só {m.get('captions_with_question_pct', 0)}% das legendas fazem uma pergunta.",
+            "Perguntas simples (\"qual você escolheria?\") aumentam comentários e alcance.", 0.2)
+
+    # Perfil
     if not m["has_website"]:
         add("alta", "Perfil", "Sem link na bio", "O perfil não tem site/link cadastrado.",
-            "Colocar link de agendamento ou WhatsApp na bio (página de links).")
-        score -= 10
+            "Colocar link de agendamento ou WhatsApp na bio (página de links).", 0.45)
     if not m["bio_has_cta"]:
         add("media", "Perfil", "Bio sem chamada para ação", "A bio não diz o que o visitante deve fazer.",
-            "Bio com proposta de valor, cidade e chamada: “Agende pelo link 👇”.")
-        score -= 5
+            "Bio com proposta de valor, cidade e chamada: “Agende pelo link 👇”.", 0.25)
     if m["bio_chars"] < 40:
         add("media", "Perfil", "Bio pouco informativa", f"Bio com {m['bio_chars']} caracteres.",
-            "Explicar o que faz, para quem, onde e como contratar.")
-        score -= 4
-    return f, max(0, min(100, score))
+            "Explicar o que faz, para quem, onde e como contratar.", 0.2)
+    if not m.get("bio_has_contact") and not m["has_website"]:
+        add("media", "Perfil", "Sem contato visível", "Nem link nem telefone/WhatsApp na bio.",
+            "Deixar um caminho direto para falar com a empresa.", 0.15)
+    ratio = m.get("follow_ratio")
+    if ratio is not None and ratio > 1.5 and m["followers"] < 5000:
+        add("media", "Perfil", "Segue muito mais do que é seguido",
+            f"Segue {m['follows']} perfis para {m['followers']} seguidores.",
+            "Parar com o seguir-para-ser-seguido; isso passa pouca autoridade.", 0.1)
+
+    # Avisos de qualidade dos dados (não mexem na nota)
+    if m.get("hidden_likes"):
+        add("ok", "Dados", "Curtidas ocultas em alguns posts",
+            f"{m['hidden_likes']} post(s) escondem as curtidas e ficaram fora da média de engajamento.",
+            "Para avaliar melhor, compare também os comentários.")
+    if m["analyzed"] < 6:
+        add("media", "Dados", "Poucas publicações para analisar", f"Só {m['analyzed']} publicações disponíveis.",
+            "A nota fica mais confiável com pelo menos 9 posts publicados.")
+
+    areas = {a: round(w * (1 - lost[a])) for a, w in AREAS}
+    m["score_areas"] = [{"area": a, "score": areas[a], "max": w, "pct": round(areas[a] * 100 / w)} for a, w in AREAS]
+    order = {"alta": 0, "media": 1, "ok": 2}
+    f.sort(key=lambda x: order.get(x["severity"], 3))
+    return f, max(0, min(100, sum(areas.values())))
 
 
 PROMPT = """Você é um consultor sênior de marketing no Instagram. Analise o perfil @{username} para eu (agência)
@@ -232,7 +355,8 @@ Escreva em português do Brasil, em Markdown, com exatamente estas seções (use
 ## Plano de 90 dias
 ## Como abordar o cliente
 (mensagem curta de WhatsApp/direct pronta para enviar + 3 argumentos de venda + resposta para a objeção “está caro”)
-Seja conciso, use até 550 palavras e complete todas as seções. Use somente os números fornecidos; não invente métricas, preços ou resultados garantidos."""
+Use os indicadores best_format, best_weekdays, best_hours, engagement_trend_pct, top3_share_pct, hashtag_effect_pct
+e score_areas quando existirem, citando o número. Seja conciso, use até 550 palavras e complete todas as seções. Use somente os números fornecidos; não invente métricas, preços ou resultados garantidos."""
 
 
 class AuditStopped(Exception):
@@ -269,7 +393,7 @@ def run_audit(audit: ProfileAudit):
                                                 "followers_count", "follows_count", "media_count")}
         audit.metrics, audit.findings, audit.score = metrics, findings, score
         persist()
-    compact = {k: v for k, v in metrics.items() if k not in ("top_posts", "worst_posts")}
+    compact = {k: v for k, v in metrics.items() if k not in ("top_posts", "worst_posts", "weekdays", "top_hours")}
     compact["melhores_posts"] = [{k: p[k] for k in ("type", "likes", "comments", "caption")}
                                  for p in metrics["top_posts"][:3]]
     caps = [p["caption"] for p in metrics["top_posts"]][:6]
