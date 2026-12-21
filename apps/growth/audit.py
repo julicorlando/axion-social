@@ -30,6 +30,7 @@ FORMAT_LABELS = {"IMAGE": "Imagem", "CAROUSEL_ALBUM": "Carrossel", "VIDEO": "Ví
 WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
 EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 MATURE_HOURS = 48  # posts mais novos ainda estão acumulando curtidas e distorcem a média
+CAPTION_BANDS = (("Curta (até 80 caracteres)", 0, 80), ("Média (80 a 300)", 80, 300), ("Longa (300+)", 300, 10 ** 6))
 AREAS = (("Constância", 25), ("Engajamento", 25), ("Conteúdo", 20), ("Conversão", 15), ("Perfil", 15))
 
 
@@ -129,6 +130,24 @@ def compute(bd):
     best_fmt = max(((v, k) for k, v in fmt_eng.items() if v is not None
                     and sum(1 for m in base if m["_fmt"] == k) >= 2), default=(None, None))
     follows = bd.get("follows_count")
+
+    def lift(pred):
+        yes = [m["_eng"] for m in base if pred(m.get("caption") or "")]
+        no = [m["_eng"] for m in base if not pred(m.get("caption") or "")]
+        if len(yes) >= 3 and len(no) >= 3 and mean(no):
+            return round((mean(yes) - mean(no)) * 100 / mean(no))
+        return None
+
+    bands = {}
+    for label, lo, hi in CAPTION_BANDS:
+        vals = [m["_eng"] for m in base if lo <= len(m.get("caption") or "") < hi]
+        if vals:
+            bands[label] = {"avg": round(mean(vals), 1), "posts": len(vals)}
+    best_band = max(((v["avg"], k) for k, v in bands.items() if v["posts"] >= 3), default=(None, None))[1]
+    timeline = [{"d": m["_dt"].astimezone(tz).strftime("%d/%m"), "e": m["_eng"], "f": m["_fmt"]}
+                for m in sorted(dated_base, key=lambda m: m["_dt"])][-30:]
+    ref = _engagement_reference(followers)
+    potential = round(ref * followers / 100) if followers else None
     return {
         "followers": followers, "follows": follows, "media_count": bd.get("media_count"),
         "analyzed": len(media), "engagement_sample": len(base), "hidden_likes": sum(1 for m in pool if m["_hidden"]),
@@ -165,6 +184,11 @@ def compute(bd):
         "bio_has_contact": bool(re.search(r"\(?\d{2}\)?\s?9?\d{4}-?\d{4}|whats|📞|📲|@\w+\.\w+", bio.lower())),
         "bio_has_location": bool(re.search(r"📍|rua |av\.|avenida|centro|\b[A-ZÀ-Ú][a-zà-ú]+\s?[-/]\s?[A-Z]{2}\b", bio)),
         "top_posts": [_post(m) for m in top], "worst_posts": [_post(m) for m in worst],
+        "cta_effect_pct": lift(lambda c: bool(CTA_RE.search(c))), "question_effect_pct": lift(lambda c: "?" in c),
+        "caption_bands": bands, "best_caption_band": best_band, "timeline": timeline,
+        "reference_rate": ref, "potential_interactions": potential,
+        "potential_gap_pct": (round((potential - med_eng) * 100 / med_eng)
+                              if potential and med_eng and potential > med_eng else None),
     }
 
 
@@ -194,11 +218,14 @@ def diagnose(m):
     """
     f = []
     lost = {a: 0.0 for a, _ in AREAS}  # fração perdida em cada área (0 a 1)
+    weight = dict(AREAS)
 
     def add(sev, area, title, detail, action, penalty=0.0):
-        f.append({"severity": sev, "area": area, "title": title, "detail": detail, "action": action})
         key = area if area in lost else {"Formatos": "Conteúdo", "Alcance": "Conteúdo"}.get(area, "Perfil")
+        before = round(weight[key] * (1 - lost[key]))
         lost[key] = min(1.0, lost[key] + penalty)
+        f.append({"severity": sev, "area": area, "title": title, "detail": detail, "action": action,
+                  "points": before - round(weight[key] * (1 - lost[key]))})
 
     # Constância
     if m["days_since_last"] is None or m["days_since_last"] > 21:
@@ -311,6 +338,28 @@ def diagnose(m):
             f"Segue {m['follows']} perfis para {m['followers']} seguidores.",
             "Parar com o seguir-para-ser-seguido; isso passa pouca autoridade.", 0.1)
 
+    # Efeitos medidos no próprio perfil (comparação entre posts)
+    cta = m.get("cta_effect_pct")
+    if cta is not None and cta >= 20:
+        add("ok", "Conversão", "Chamada para ação funciona neste perfil",
+            f"Posts com chamada para ação têm {cta}% mais interações que os sem chamada.",
+            "Colocar chamada no fim de todas as legendas.")
+    q = m.get("question_effect_pct")
+    if q is not None and q >= 20:
+        add("ok", "Conversão", "Perguntas puxam engajamento",
+            f"Posts com pergunta na legenda têm {q}% mais interações.", "Fechar mais legendas com uma pergunta simples.")
+    band = m.get("best_caption_band")
+    if band:
+        add("ok", "Conteúdo", f"Legenda que mais rende: {band.split(' (')[0].lower()}",
+            f"Legendas no tamanho \"{band}\" têm a melhor média de interações do perfil.",
+            "Usar esse tamanho de legenda como padrão nos próximos posts.")
+    gap = m.get("potential_gap_pct")
+    if gap and gap >= 50:
+        add("media", "Engajamento", "Espaço para crescer em interações",
+            f"Na referência de mercado, o perfil teria cerca de {m['potential_interactions']} interações por post "
+            f"({gap}% acima da mediana atual).",
+            "Aplicar o plano de ação e medir de novo em 30 dias.")
+
     # Avisos de qualidade dos dados (não mexem na nota)
     if m.get("hidden_likes"):
         add("ok", "Dados", "Curtidas ocultas em alguns posts",
@@ -323,8 +372,23 @@ def diagnose(m):
     areas = {a: round(w * (1 - lost[a])) for a, w in AREAS}
     m["score_areas"] = [{"area": a, "score": areas[a], "max": w, "pct": round(areas[a] * 100 / w)} for a, w in AREAS]
     order = {"alta": 0, "media": 1, "ok": 2}
-    f.sort(key=lambda x: order.get(x["severity"], 3))
-    return f, max(0, min(100, sum(areas.values())))
+    f.sort(key=lambda x: (order.get(x["severity"], 3), -x.get("points", 0)))
+    score = max(0, min(100, sum(areas.values())))
+    m["score_label"] = score_label(score)
+    m["action_plan"] = [{"title": x["title"], "action": x["action"], "area": x["area"], "points": x["points"]}
+                        for x in sorted((x for x in f if x.get("points", 0) > 0), key=lambda x: -x["points"])[:5]]
+    m["recoverable_points"] = sum(x["points"] for x in m["action_plan"])
+    return f, score
+
+
+def score_label(score):
+    if score >= 80:
+        return "Excelente"
+    if score >= 65:
+        return "Bom"
+    if score >= 45:
+        return "Regular"
+    return "Crítico"
 
 
 PROMPT = """Você é um consultor sênior de marketing no Instagram. Analise o perfil @{username} para eu (agência)
@@ -355,8 +419,9 @@ Escreva em português do Brasil, em Markdown, com exatamente estas seções (use
 ## Plano de 90 dias
 ## Como abordar o cliente
 (mensagem curta de WhatsApp/direct pronta para enviar + 3 argumentos de venda + resposta para a objeção “está caro”)
-Use os indicadores best_format, best_weekdays, best_hours, engagement_trend_pct, top3_share_pct, hashtag_effect_pct
-e score_areas quando existirem, citando o número. Seja conciso, use até 550 palavras e complete todas as seções. Use somente os números fornecidos; não invente métricas, preços ou resultados garantidos."""
+Use os indicadores best_format, best_weekdays, best_hours, engagement_trend_pct, top3_share_pct, hashtag_effect_pct,
+cta_effect_pct, question_effect_pct, best_caption_band, potential_interactions, score_areas e action_plan quando
+existirem, citando o número. O plano de 90 dias deve começar pelos itens de action_plan (maior pontuação primeiro). Seja conciso, use até 550 palavras e complete todas as seções. Use somente os números fornecidos; não invente métricas, preços ou resultados garantidos."""
 
 
 class AuditStopped(Exception):
@@ -393,7 +458,8 @@ def run_audit(audit: ProfileAudit):
                                                 "followers_count", "follows_count", "media_count")}
         audit.metrics, audit.findings, audit.score = metrics, findings, score
         persist()
-    compact = {k: v for k, v in metrics.items() if k not in ("top_posts", "worst_posts", "weekdays", "top_hours")}
+    compact = {k: v for k, v in metrics.items()
+               if k not in ("top_posts", "worst_posts", "weekdays", "top_hours", "timeline")}
     compact["melhores_posts"] = [{k: p[k] for k in ("type", "likes", "comments", "caption")}
                                  for p in metrics["top_posts"][:3]]
     caps = [p["caption"] for p in metrics["top_posts"]][:6]

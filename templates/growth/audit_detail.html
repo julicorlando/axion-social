@@ -52,10 +52,10 @@
 <div class="card card-pad border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{{ a.error }}<form method="post">{% csrf_token %}<button class="btn-secondary mt-3" name="rerun_ai" value="1">Tentar novamente</button></form></div>
 {% else %}
 <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-  <div class="card card-pad lg:col-span-1 text-center"><div class="text-xs text-slate-500">Nota do perfil</div><div class="text-4xl font-extrabold {% if a.score >= 70 %}text-emerald-600{% elif a.score >= 45 %}text-amber-600{% else %}text-red-600{% endif %}">{{ a.score }}</div><div class="text-xs text-slate-500">de 100 · {{ high }} prioridade{{ high|pluralize }} alta{{ high|pluralize }}</div></div>
+  <div class="card card-pad lg:col-span-1 text-center"><div class="text-xs text-slate-500">Nota do perfil</div><div class="text-4xl font-extrabold {% if a.score >= 70 %}text-emerald-600{% elif a.score >= 45 %}text-amber-600{% else %}text-red-600{% endif %}">{{ a.score }}</div><div class="text-xs text-slate-500">de 100{% if m.score_label %} · <b>{{ m.score_label }}</b>{% endif %} · {{ high }} prioridade{{ high|pluralize }} alta{{ high|pluralize }}</div></div>
   <div class="card card-pad"><div class="text-xs text-slate-500">Seguidores</div><div class="text-2xl font-bold">{{ m.followers }}</div></div>
   <div class="card card-pad"><div class="text-xs text-slate-500">Posts por semana</div><div class="text-2xl font-bold">{{ m.per_week }}</div><div class="text-xs text-slate-500">últimos 90 dias</div></div>
-  <div class="card card-pad"><div class="text-xs text-slate-500">Engajamento por post</div><div class="text-2xl font-bold">{% if m.engagement_rate is not None %}{{ m.engagement_rate }}%{% else %}—{% endif %}</div><div class="text-xs text-slate-500">{{ m.avg_likes|default:"—" }} curtidas · {{ m.avg_comments|default:"—" }} coment.</div></div>
+  <div class="card card-pad"><div class="text-xs text-slate-500">Engajamento por post</div><div class="text-2xl font-bold">{% if m.engagement_rate is not None %}{{ m.engagement_rate }}%{% else %}—{% endif %}</div><div class="text-xs text-slate-500">{{ m.avg_likes|default:"—" }} curtidas · {{ m.avg_comments|default:"—" }} coment.{% if m.reference_rate %} · ref. ~{{ m.reference_rate }}%{% endif %}</div></div>
   <div class="card card-pad"><div class="text-xs text-slate-500">Última publicação</div><div class="text-2xl font-bold">{% if m.days_since_last is not None %}{{ m.days_since_last }}d{% else %}—{% endif %}</div><div class="text-xs text-slate-500">maior pausa: {{ m.max_gap|default:"—" }} dias</div></div>
   <div class="card card-pad"><div class="text-xs text-slate-500">Legendas com chamada</div><div class="text-2xl font-bold">{{ m.captions_with_cta_pct }}%</div><div class="text-xs text-slate-500">{{ m.avg_hashtags }} hashtags/post</div></div>
 </div>
@@ -66,12 +66,23 @@
 </div>{% endif %}
 <div class="grid gap-6 xl:grid-cols-[1fr_380px]">
   <div class="min-w-0 space-y-6">
+    {% if m.action_plan %}<div class="card card-pad border-axion/30">
+      <h2 class="font-bold"><i data-lucide="list-checks" class="inline h-4 w-4 text-axion"></i> Plano de ação priorizado</h2>
+      <p class="muted mb-3 text-sm">Corrigindo estes {{ m.action_plan|length }} pontos, a nota pode subir até <b>+{{ m.recoverable_points }}</b> pontos.</p>
+      <ol class="space-y-2">{% for it in m.action_plan %}<li class="flex gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-900">
+        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-axion text-xs font-bold text-white">{{ forloop.counter }}</span>
+        <div class="min-w-0 flex-1"><div class="font-semibold">{{ it.action }}</div><div class="text-xs text-slate-500">{{ it.title }} · {{ it.area }}</div></div>
+        <span class="badge h-fit bg-emerald-50 text-emerald-700">+{{ it.points }} pts</span></li>{% endfor %}</ol>
+    </div>{% endif %}
+    {% if m.timeline %}<div class="card card-pad"><h2 class="mb-1 font-bold">Interações por publicação</h2>
+      <p class="muted mb-3 text-sm">Curtidas + comentários de cada post, em ordem de data{% if m.engagement_trend_pct is not None %} · tendência: <b class="{% if m.engagement_trend_pct >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">{% if m.engagement_trend_pct > 0 %}+{% endif %}{{ m.engagement_trend_pct }}%</b> nos últimos 30 dias{% endif %}.</p>
+      <div class="h-56"><canvas id="chTimeline"></canvas></div>{{ m.timeline|json_script:"d-timeline" }}</div>{% endif %}
     <div class="card card-pad">
       <h2 class="mb-3 font-bold">Diagnóstico rápido</h2>
       <div class="space-y-2">{% for f in findings %}
         <div class="flex gap-3 rounded-xl border p-3 {% if f.severity == 'alta' %}border-red-200 bg-red-50/60 dark:border-red-900 dark:bg-red-950/20{% elif f.severity == 'media' %}border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20{% else %}border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/20{% endif %}">
           <i data-lucide="{% if f.severity == 'alta' %}circle-alert{% elif f.severity == 'media' %}triangle-alert{% else %}circle-check{% endif %}" class="mt-0.5 h-5 w-5 shrink-0 {% if f.severity == 'alta' %}text-red-600{% elif f.severity == 'media' %}text-amber-600{% else %}text-emerald-600{% endif %}"></i>
-          <div><div class="font-semibold">{{ f.title }} <span class="text-xs font-normal text-slate-500">· {{ f.area }}</span></div><div class="text-sm">{{ f.detail }}</div><div class="mt-1 text-sm text-slate-600 dark:text-slate-300">➜ {{ f.action }}</div></div>
+          <div class="min-w-0 flex-1"><div class="font-semibold">{{ f.title }} <span class="text-xs font-normal text-slate-500">· {{ f.area }}</span>{% if f.points %} <span class="badge ml-1 bg-white/70 text-xs text-slate-600 dark:bg-slate-900">−{{ f.points }} pts</span>{% endif %}</div><div class="text-sm">{{ f.detail }}</div><div class="mt-1 text-sm text-slate-600 dark:text-slate-300">➜ {{ f.action }}</div></div>
         </div>{% endfor %}</div>
       <p class="mt-3 text-xs text-slate-500">Referências de engajamento são médias de mercado aproximadas; os números do perfil vêm da API oficial ({{ m.analyzed }} publicações analisadas).</p>
     </div>
@@ -99,6 +110,10 @@
         {% if m.comments_per_100_likes is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Comentários a cada 100 curtidas</dt><dd><b>{{ m.comments_per_100_likes }}</b></dd></div>{% endif %}
         {% if m.top3_share_pct is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Peso dos 3 melhores posts</dt><dd><b>{{ m.top3_share_pct }}%</b> das interações</dd></div>{% endif %}
         {% if m.hashtag_effect_pct is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Posts com hashtag x sem</dt><dd><b>{% if m.hashtag_effect_pct > 0 %}+{% endif %}{{ m.hashtag_effect_pct }}%</b> interações</dd></div>{% endif %}
+        {% if m.cta_effect_pct is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Posts com chamada x sem</dt><dd><b class="{% if m.cta_effect_pct < 0 %}text-red-600{% else %}text-emerald-600{% endif %}">{% if m.cta_effect_pct > 0 %}+{% endif %}{{ m.cta_effect_pct }}%</b> interações</dd></div>{% endif %}
+        {% if m.question_effect_pct is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Posts com pergunta x sem</dt><dd><b class="{% if m.question_effect_pct < 0 %}text-red-600{% else %}text-emerald-600{% endif %}">{% if m.question_effect_pct > 0 %}+{% endif %}{{ m.question_effect_pct }}%</b> interações</dd></div>{% endif %}
+        {% if m.best_caption_band %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Legenda que mais rende</dt><dd><b>{{ m.best_caption_band }}</b></dd></div>{% endif %}
+        {% if m.potential_interactions %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Potencial (referência de mercado)</dt><dd>~<b>{{ m.potential_interactions }}</b> interações/post</dd></div>{% endif %}
         <div class="flex justify-between gap-2"><dt class="text-slate-500">Legendas com pergunta</dt><dd><b>{{ m.captions_with_question_pct|default:0 }}%</b></dd></div>
         {% if m.follow_ratio is not None %}<div class="flex justify-between gap-2"><dt class="text-slate-500">Segue / seguidores</dt><dd><b>{{ m.follow_ratio }}</b></dd></div>{% endif %}
       </dl>
@@ -113,8 +128,15 @@
         {% if t.image %}<img src="{{ t.image }}" class="aspect-square w-full object-cover" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="aspect-square"></div>{% endif %}
         <span class="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[10px] text-white">❤ {{ t.likes|default:0 }} · 💬 {{ t.comments|default:0 }}</span></a>{% endfor %}</div>
     </div>
+    {% if m.worst_posts %}<div class="card card-pad"><h2 class="mb-1 font-bold">Publicações com menor resultado</h2><p class="muted mb-3 text-xs">Evite repetir o tema ou o formato sem ajustar o gancho.</p>
+      <div class="grid grid-cols-3 gap-2">{% for t in m.worst_posts %}<a href="{{ t.permalink }}" target="_blank" rel="noopener" class="relative overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800" title="{{ t.caption }}">
+        {% if t.image %}<img src="{{ t.image }}" class="aspect-square w-full object-cover opacity-80" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="aspect-square"></div>{% endif %}
+        <span class="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-[10px] text-white">❤ {{ t.likes|default:0 }} · 💬 {{ t.comments|default:0 }}</span></a>{% endfor %}</div></div>{% endif %}
   </aside>
 </div>
 {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'vendor/chart.min.js' %}"></script>
+<script>(function(){const el=document.getElementById("d-timeline");if(!el||!window.axionChart)return;const t=JSON.parse(el.textContent);
+axionChart("chTimeline","bar",t.map(p=>p.d),[{label:"Interações",data:t.map(p=>p.e)}],{plugins:{tooltip:{callbacks:{afterLabel:(c)=>t[c.dataIndex].f}}},scales:{x:{grid:{display:false}}}});})();</script>{% endblock %}
