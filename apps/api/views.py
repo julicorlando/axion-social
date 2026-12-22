@@ -1,15 +1,22 @@
+from pathlib import Path
+
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
-from rest_framework import mixins, status, viewsets
+from PIL import Image
+from rest_framework.parsers import MultiPartParser
+from rest_framework import serializers, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from apps.campaigns.models import Campaign
 from apps.media_library.models import MediaAsset
+from apps.media_library.services import UploadError, create_asset
 from apps.publications import services
 from apps.publications.models import Publication, PublicationStatus
 from apps.social_accounts.models import SocialAccount
 
+from .authentication import ApiKeyAuthentication
+from .permissions import HasCompanyContext
 from .serializers import (
     CampaignSerializer,
     MediaAssetSerializer,
@@ -53,8 +60,50 @@ class CampaignViewSet(CompanyScopedMixin, viewsets.ModelViewSet):
         serializer.save(company=self.company, created_by=self.request.user)
 
 
+class MediaUploadSerializer(serializers.Serializer):
+    file = serializers.FileField(write_only=True)
+    title = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+
+    def validate_file(self, value):
+        ext = Path(value.name).suffix.lower()
+        if ext not in (".jpg", ".jpeg", ".png", ".mp4"):
+            raise serializers.ValidationError("Envie uma imagem JPEG, PNG ou um vídeo MP4.")
+        if ext == ".mp4":
+            header = value.read(12)
+            value.seek(0)
+            if header[4:8] != b"ftyp":
+                raise serializers.ValidationError("Cabeçalho MP4 inválido.")
+        else:
+            try:
+                with Image.open(value) as image:
+                    if image.format != ("PNG" if ext == ".png" else "JPEG"):
+                        raise serializers.ValidationError("A extensão não corresponde à imagem.")
+            except (OSError, Image.DecompressionBombError, ValueError) as exc:
+                raise serializers.ValidationError("Imagem inválida.") from exc
+            finally:
+                value.seek(0)
+        return value
+
+
 class MediaAssetViewSet(CompanyScopedMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = MediaAssetSerializer
+
+    @extend_schema(
+        request={"multipart/form-data": MediaUploadSerializer},
+        responses={201: MediaAssetSerializer},
+        description="Envie um arquivo JPEG, PNG ou MP4 com uma chave de escrita. Use o id retornado em media_ids.",
+    )
+    @action(detail=False, methods=["post"], parser_classes=[MultiPartParser],
+            authentication_classes=[ApiKeyAuthentication], permission_classes=[HasCompanyContext])
+    def upload(self, request):
+        data = MediaUploadSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            asset = create_asset(self.company, data.validated_data["file"], request.user,
+                                 title=data.validated_data["title"])
+        except UploadError as exc:
+            raise serializers.ValidationError({"file": [str(exc)]}) from exc
+        return Response(self.get_serializer(asset).data, status=status.HTTP_201_CREATED)
 
     def get_queryset(self):
         return self.scoped(MediaAsset).filter(deleted_at__isnull=True)
