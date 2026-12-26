@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import tempfile
+from pathlib import Path
 
 import httpx
 from django.conf import settings
@@ -85,7 +86,7 @@ def _openai_config(company):
 # Voz e trilha ----------------------------------------------------------------
 
 def speak(company, text, path):
-    """Narração em português. Usa a OpenAI se configurada; senão voz neural gratuita (edge-tts). None se falhar."""
+    """Narração em português: OpenAI se configurada; senão voz do próprio servidor (Piper); por último edge-tts."""
     text = (text or "").strip()
     if not text:
         return None
@@ -102,6 +103,17 @@ def speak(company, text, path):
                 return _duration(path) or None
         except httpx.HTTPError as exc:
             logger.info("TTS OpenAI falhou: %s", exc)
+    from . import local_ai
+
+    wav = f"{path}.local.wav"
+    if local_ai.speak(text, wav):
+        try:
+            _run(["ffmpeg", "-y", "-i", wav, "-ar", "44100", "-ac", "2", path], timeout=120)
+            return _duration(path) or None
+        except MediaError as exc:
+            logger.info("Conversão da voz local falhou: %s", exc)
+        finally:
+            Path(wav).unlink(missing_ok=True)
     try:
         import edge_tts
 
@@ -128,10 +140,12 @@ def music(path, seconds):
 
 
 def transcribe(company, audio_path):
-    """Palavras com tempo [(início, fim, palavra)] via Whisper (OpenAI). None se não houver provedor."""
+    """Palavras com tempo [(início, fim, palavra)]: Whisper da OpenAI se configurada; senão Whisper no servidor."""
     cfg = _openai_config(company)
     if not cfg:
-        return None
+        from . import local_ai
+
+        return local_ai.transcribe(audio_path)
     base = (cfg.base_url or "https://api.openai.com").rstrip("/")
     try:
         with open(audio_path, "rb") as fh:

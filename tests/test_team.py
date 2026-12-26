@@ -184,3 +184,40 @@ class MidiaDoTimeTests(TestCase):
         self.assertEqual(caps[0][2], "Oi tudo bem?")
         self.assertTrue(all(len(c[2].split()) <= 4 for c in caps))
         Publication  # noqa: B018 — import usado nos outros testes
+
+
+class IALocalTests(TestCase):
+    """Whisper e Piper no próprio servidor quando não há OpenAI."""
+
+    def test_legenda_e_voz_locais(self):
+        import wave
+        from types import SimpleNamespace
+
+        from apps.team import local_ai
+
+        company = make_company()
+        seg = SimpleNamespace(words=[SimpleNamespace(word=" Oi", start=0.0, end=0.4),
+                                     SimpleNamespace(word=" gente", start=0.4, end=0.9)])
+        fake_model = SimpleNamespace(transcribe=lambda *a, **k: (iter([seg]), None))
+        with mock.patch.object(local_ai, "_whisper_model", return_value=fake_model):
+            self.assertEqual(media.transcribe(company, "/tmp/x.mp3"), [(0.0, 0.4, "Oi"), (0.4, 0.9, "gente")])
+
+        def synth(text, wf):
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            wf.writeframes(b"\x00\x10" * 22050)
+
+        with mock.patch.object(local_ai, "_piper_voice", return_value=SimpleNamespace(synthesize_wav=synth)):
+            dur = media.speak(company, "Olá, tudo bem?", "/tmp/axion-voz-teste.mp3")
+        self.assertAlmostEqual(dur, 1.0, delta=0.15)
+        with override_settings(TEAM_LOCAL_AI=False):
+            self.assertIsNone(local_ai.transcribe("/tmp/x.mp3"))
+            self.assertFalse(local_ai.speak("oi", "/tmp/x.wav"))
+        wave  # noqa: B018
+
+    def test_cara_da_ti_mostra_servidor(self):
+        company = make_company()
+        user = make_user("ti@e.com", company)
+        self.client.force_login(user)
+        self.assertContains(self.client.get(reverse("team:ti")), "Whisper rodando no próprio servidor")

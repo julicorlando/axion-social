@@ -262,6 +262,12 @@ FACEBOOK_SCOPES = env.list(
 TEAM_TTS_VOICE = env("TEAM_TTS_VOICE", default="pt-BR-FranciscaNeural")
 TEAM_TTS_MODEL = env("TEAM_TTS_MODEL", default="gpt-4o-mini-tts")
 TEAM_TTS_OPENAI_VOICE = env("TEAM_TTS_OPENAI_VOICE", default="nova")
+# IA de áudio no próprio servidor (Whisper para legendas, Piper para voz). Modelos baixados na 1ª vez.
+TEAM_LOCAL_AI = env.bool("TEAM_LOCAL_AI", default=True)
+TEAM_MODELS_DIR = env("TEAM_MODELS_DIR", default=str(MEDIA_ROOT / "_modelos_ia"))
+TEAM_WHISPER_MODEL = env("TEAM_WHISPER_MODEL", default="small")
+TEAM_PIPER_VOICE = env("TEAM_PIPER_VOICE", default="pt_BR-faber-medium")
+TEAM_LOCAL_THREADS = env.int("TEAM_LOCAL_THREADS", default=2)
 YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")
 # Tráfego pago (Marketing API): permissões pedidas no "Conectar conta de anúncios".
 META_ADS_SCOPES = env.list("META_ADS_SCOPES", default=["ads_read", "ads_management", "business_management"])

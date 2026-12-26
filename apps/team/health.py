@@ -33,10 +33,21 @@ def checks(company):
     if left is not None:
         add(left > 20, "Créditos de IA do mês", f"{left} restantes.", "Aumente o plano ou o limite.")
     has_openai = any(p.provider == "openai" and p.api_key for p in providers)
-    add(True, "Narração do Motion", "Voz da OpenAI." if has_openai else "Voz neural gratuita (Microsoft Edge).")
-    add(has_openai, "Legenda automática do Editor",
-        "Transcrição pela OpenAI (Whisper)." if has_openai else "Sem transcrição: os vídeos saem sem legenda da fala.",
-        "Cadastre uma chave da OpenAI em Integrações de IA.")
+    from . import local_ai
+
+    loc = local_ai.status()
+    if has_openai:
+        add(True, "Narração do Motion", "Voz da OpenAI.")
+        add(True, "Legenda automática do Editor", "Transcrição pela OpenAI (Whisper).")
+    elif loc["enabled"]:
+        add(True, "Narração do Motion", "Voz do próprio servidor (Piper)." + (
+            "" if loc["voice_ready"] else " A voz é baixada no primeiro vídeo (~60 MB)."))
+        add(True, "Legenda automática do Editor", "Whisper rodando no próprio servidor." + (
+            "" if loc["whisper_ready"] else " O modelo é baixado na primeira edição (~500 MB)."))
+    else:
+        add(True, "Narração do Motion", "Voz neural gratuita (Microsoft Edge).")
+        add(False, "Legenda automática do Editor", "Sem transcrição: os vídeos saem sem legenda da fala.",
+            "Ative TEAM_LOCAL_AI ou cadastre uma chave da OpenAI.")
     n_comp = Competitor.objects.filter(company=company).count()
     add(n_comp >= 3, "Concorrentes para o Espião", f"{n_comp} cadastrado(s).",
         "Cadastre pelo menos 3 em Central estratégica › Concorrentes.")
