@@ -61,7 +61,7 @@ Responda SOMENTE com JSON: {{"resposta": "..."}}"""
 Escreva uma resposta de acolhimento curta (até 220 caracteres), no jeito da marca, agradecendo o contato e
 perguntando como pode ajudar ou convidando para o próximo passo descrito na ficha. Não cite preços.
 Responda SOMENTE com JSON: {"resposta": "..."}"""
-    text = _clean(brain.ask(company, user, "time_comercial", prompt, max_tokens=400).get("resposta"))
+    text = _clean(brain.ask(company, user, "time_comercial", prompt, max_tokens=400, account=conv.social_account).get("resposta"))
     if not text:
         raise brain.TeamError("O Comercial não conseguiu escrever a resposta. Tente de novo.")
     SalesDraft.objects.filter(conversation=conv, status=SalesDraft.Status.PRONTA).delete()
@@ -71,9 +71,9 @@ Responda SOMENTE com JSON: {"resposta": "..."}"""
 def draft_comment(comment, user=None):
     company = comment.company
     if private_ok(company):
-        text = brain.suggest_reply(company, user, comment.text, comment.username)
+        text = brain.suggest_reply(company, user, comment.text, comment.username, account=comment.social_account)
     else:
-        text = brain.suggest_reply(company, user, "", "")
+        text = brain.suggest_reply(company, user, "", "", account=comment.social_account)
     text = _clean(text)
     if not text:
         raise brain.TeamError("O Comercial não conseguiu escrever a resposta. Tente de novo.")

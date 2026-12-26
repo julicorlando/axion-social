@@ -67,13 +67,12 @@ def sales_draft_task(conversation_id):
     from apps.inbox.models import Conversation
 
     from . import brain, sales
-    from .models import BusinessBrief
 
     conv = Conversation.objects.select_related("company").filter(pk=conversation_id).first()
     if conv is None:
         return
-    brief = BusinessBrief.objects.filter(company=conv.company).first()
-    if brief is None or not brief.auto_drafts:
+    brief = brain.brief_of(conv.company, conv.social_account)
+    if not brief.auto_drafts:
         return
     try:
         sales.draft_conversation(conv)

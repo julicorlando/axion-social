@@ -346,3 +346,71 @@ class ComercialEPaginaTests(TestCase):
         self.assertContains(page, reverse("ads:boost", args=["1799"]) + "?objective=OUTCOME_TRAFFIC")
         r = self.client.get(reverse("ads:boost", args=["1799"]) + "?objective=OUTCOME_TRAFFIC&daily_budget=15&days=7")
         self.assertEqual(r.context["form"]["objective"].value(), "OUTCOME_TRAFFIC")
+
+
+class FichaPorContaTests(TestCase):
+    def setUp(self):
+        self.company = make_company()
+        self.user = make_user("dono@e.com", self.company)
+        self.loja = make_account(self.company, external_id="1", username="loja")
+        self.salao = make_account(self.company, external_id="2", username="salao")
+        self.client.force_login(self.user)
+
+    def _post(self, conta, sells):
+        return self.client.post(reverse("team:brief"), {"conta": conta, "sells": sells, "buyers": "WhatsApp",
+                                                        "assets": "fotos", "voice_tone": "leve", "forbidden": "-"})
+
+    def test_ficha_geral_e_por_conta(self):
+        self._post("", "Roupas")
+        self._post(str(self.salao.pk), "Penteados")
+        self.assertEqual(brain.brief_of(self.company).sells, "Roupas")
+        self.assertEqual(brain.brief_of(self.company, self.loja).sells, "Roupas")  # sem ficha própria: geral
+        self.assertEqual(brain.brief_of(self.company, self.salao).sells, "Penteados")
+        page = self.client.get(reverse("team:brief"))
+        self.assertContains(page, "@salao · ficha própria")
+        self.assertContains(page, "@loja · usa a geral")
+        r = self.client.get(reverse("team:brief") + f"?conta={self.loja.pk}&copiar=1")
+        self.assertContains(r, "Roupas")  # começa copiando a geral
+
+        # a campanha da conta usa a ficha dela
+        camp = TeamCampaign.objects.create(company=self.company, title="Natal", goal="agenda",
+                                           social_account=self.salao)
+        seen = {}
+
+        def fake_run(company, user, feature, prompt, **k):
+            seen["prompt"] = prompt
+            return HOOKS
+
+        with mock.patch("apps.artificial_intelligence.services.run", side_effect=fake_run):
+            brain.write_hooks(camp, self.user)
+        self.assertIn("Penteados", seen["prompt"])
+        self.assertNotIn("Roupas", seen["prompt"])
+        self.assertContains(self.client.get(reverse("team:campaign", args=[camp.pk])), "ficha própria da conta")
+
+        self.client.post(reverse("team:brief"), {"conta": str(self.salao.pk), "remover": "1"})
+        self.assertEqual(brain.brief_of(self.company, self.salao).sells, "Roupas")
+
+    def test_espiao_usa_concorrentes_da_conta(self):
+        from apps.growth.models import Competitor
+
+        Competitor.objects.create(company=self.company, username="rival_salao", social_account=self.salao)
+        Competitor.objects.create(company=self.company, username="rival_loja", social_account=self.loja)
+        Competitor.objects.create(company=self.company, username="rival_geral")
+        camp = TeamCampaign.objects.create(company=self.company, title="X", goal="y", social_account=self.salao)
+        asked = []
+
+        def fake_get(path, **params):
+            asked.append(params.get("fields", ""))
+            return {"business_discovery": {"followers_count": 10, "media": {"data": []}}}
+
+        with mock.patch("apps.instagram.client.GraphClient.get", side_effect=fake_get):
+            brain.find_champions(camp)
+        joined = " ".join(asked)
+        self.assertIn("rival_salao", joined)
+        self.assertIn("rival_geral", joined)
+        self.assertNotIn("rival_loja", joined)
+
+        r = self.client.post(reverse("growth:competitors"), {"set_account": Competitor.objects.get(
+            username="rival_geral").pk, "social_account": self.loja.pk})
+        self.assertEqual(Competitor.objects.get(username="rival_geral").social_account, self.loja)
+        r  # noqa: B018

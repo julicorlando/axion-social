@@ -261,7 +261,7 @@ def _team_draft(conv):
         from apps.team.models import BusinessBrief
         from apps.team.tasks import dispatch, sales_draft_task
 
-        if BusinessBrief.objects.filter(company=conv.company, auto_drafts=True).exists():
+        if BusinessBrief.objects.filter(company=conv.company).exists():  # a tarefa confere a ficha da conta
             transaction.on_commit(lambda: dispatch(sales_draft_task, conv.pk))
     except Exception:  # noqa: BLE001 — o atendimento não pode parar por causa do rascunho
         logger.exception("Falha ao pedir rascunho do Comercial")
