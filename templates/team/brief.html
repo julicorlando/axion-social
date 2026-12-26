@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Ficha do negócio{% endblock %}
+{% block content %}
+<h1 class="page-title">O Diretor quer te conhecer</h1>
+<p class="muted mb-6">5 perguntas, uma vez só. Todos os agentes usam estas respostas para escrever e produzir no seu jeito.</p>
+<form method="post" class="max-w-3xl space-y-4">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  <div class="card card-pad"><div class="mb-2 text-xs font-bold text-axion">1 de 5</div><h2 class="mb-2 font-bold">O que você vende?</h2>{{ form.sells }}<p class="muted mt-1 text-xs">{{ form.sells.help_text }}</p></div>
+  <div class="card card-pad"><div class="mb-2 text-xs font-bold text-axion">2 de 5</div><h2 class="mb-2 font-bold">Como seus clientes compram?</h2>{{ form.buyers }}<p class="muted mt-1 text-xs">{{ form.buyers.help_text }}</p></div>
+  <div class="card card-pad"><div class="mb-2 text-xs font-bold text-axion">3 de 5</div><h2 class="mb-2 font-bold">O que você já tem?</h2>{{ form.assets }}<p class="muted mt-1 text-xs">{{ form.assets.help_text }}</p></div>
+  <div class="card card-pad"><div class="mb-2 text-xs font-bold text-axion">4 de 5</div><h2 class="mb-2 font-bold">Qual é o seu jeito de falar?</h2>
+    <div class="grid gap-3 sm:grid-cols-2"><div><label class="mb-1 block text-sm">Tom</label>{{ form.voice_tone }}</div><div><label class="mb-1 block text-sm">Ritmo</label>{{ form.voice_rhythm }}</div></div>
+    <label class="mb-1 mt-3 block text-sm">Palavras e expressões suas</label>{{ form.voice_words }}</div>
+  <div class="card card-pad"><div class="mb-2 text-xs font-bold text-axion">5 de 5</div><h2 class="mb-2 font-bold">O que não pode dizer?</h2>{{ form.forbidden }}<p class="muted mt-1 text-xs">{{ form.forbidden.help_text }}</p></div>
+  <button class="btn-primary"><i data-lucide="check" class="h-4 w-4"></i> Salvar ficha</button>
+</form>
+{% endblock %}

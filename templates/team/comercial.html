@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Comercial{% endblock %}
+{% block content %}
+<h1 class="page-title">Comercial</h1>
+<p class="muted mb-6">Comentários sem resposta. O agente Comercial sugere uma resposta no jeito da marca; você revisa e publica.</p>
+<div class="space-y-3">
+{% for cm in comments %}
+  <div class="card card-pad">
+    <div class="flex flex-wrap items-center justify-between gap-2"><div><b>@{{ cm.username }}</b> <span class="muted text-xs">{{ cm.received_at|date:"d/m H:i" }}{% if cm.social_account %} · @{{ cm.social_account.username }}{% endif %}</span></div></div>
+    <p class="mt-1">{{ cm.text }}</p>
+    <form method="post" action="{% url 'inbox:reply' cm.pk %}" class="mt-3 space-y-2">{% csrf_token %}
+      <textarea name="text" rows="2" id="r{{ cm.pk }}" placeholder="Resposta"></textarea>
+      <div class="flex gap-2"><button type="button" class="btn-secondary btn-sm" data-suggest="{% url 'team:suggest_reply' cm.pk %}" data-target="r{{ cm.pk }}"><i data-lucide="sparkles" class="h-4 w-4"></i> Sugerir resposta</button>
+        <button class="btn-primary btn-sm">Responder</button></div>
+    </form>
+  </div>
+{% empty %}<div class="empty-state"><p class="muted">Nenhum comentário esperando resposta. 🎉</p></div>{% endfor %}
+</div>
+<p class="muted mt-6 text-xs">Respostas no direct entram aqui quando a Meta liberar a permissão de mensagens do app.</p>
+{% endblock %}
+{% block scripts %}<script>
+document.querySelectorAll("[data-suggest]").forEach(b => b.addEventListener("click", async () => {
+  const t = document.getElementById(b.dataset.target); const old = b.innerHTML; b.disabled = true; b.textContent = "Pensando…";
+  try { const r = await fetch(b.dataset.suggest, {method: "POST", headers: {"X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value}});
+        const j = await r.json(); if (j.reply) t.value = j.reply; else alert(j.error || "Não foi possível sugerir.");
+  } finally { b.disabled = false; b.innerHTML = old; if (window.lucide) lucide.createIcons(); }
+}));
+</script>{% endblock %}

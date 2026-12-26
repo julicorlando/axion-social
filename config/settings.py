@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "apps.reposts",
     "apps.links",
     "apps.ads",
+    "apps.team",
 ]
 
 MIDDLEWARE = [
@@ -257,6 +258,11 @@ FACEBOOK_SCOPES = env.list(
         "business_management",
     ],
 )
+# Time de marketing: narração (OpenAI se houver chave; senão voz neural gratuita) e Espião no YouTube (opcional)
+TEAM_TTS_VOICE = env("TEAM_TTS_VOICE", default="pt-BR-FranciscaNeural")
+TEAM_TTS_MODEL = env("TEAM_TTS_MODEL", default="gpt-4o-mini-tts")
+TEAM_TTS_OPENAI_VOICE = env("TEAM_TTS_OPENAI_VOICE", default="nova")
+YOUTUBE_API_KEY = env("YOUTUBE_API_KEY", default="")
 # Tráfego pago (Marketing API): permissões pedidas no "Conectar conta de anúncios".
 META_ADS_SCOPES = env.list("META_ADS_SCOPES", default=["ads_read", "ads_management", "business_management"])
 # Opcional: configuração do Login do Facebook para Empresas só para anúncios.

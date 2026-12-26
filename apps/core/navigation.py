@@ -15,6 +15,13 @@ MENU = [
         ("Minha empresa", "companies:mine", "building-2", None),
         ("Notificações", "notifications:list", "bell", None),
     ]),
+    ("Time de marketing", [
+        ("Painel do time", "team:home", "users-round", "ai.use"),
+        ("Nova campanha", "team:campaign_new", "wand-sparkles", "ai.use"),
+        ("Ficha do negócio", "team:brief", "clipboard-list", "ai.use"),
+        ("Comercial", "team:comercial", "messages-square", "inbox.reply"),
+        ("Cara da TI", "team:ti", "shield-check", "ai.use"),
+    ]),
     ("Marketing", [
         ("Criar publicação", "publications:create", "square-plus", "publication.create"),
         ("Publicações", "publications:list", "images", "publication.view"),
