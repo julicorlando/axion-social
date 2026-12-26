@@ -5,6 +5,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import User
@@ -238,3 +239,24 @@ def master_add_member(request, pk):
             messages.info(request, f"[DEBUG] Link do convite: {link}")
         return redirect("companies:master_list")
     return render(request, "companies/master_invite.html", {"form": form, "company": company})
+
+
+@cache_control(public=True, max_age=3600)
+def public_logo(request, slug):
+    """Logotipo da empresa para páginas públicas (link na bio, página de campanha).
+
+    As mídias não são servidas por MEDIA_URL; o logo é a única peça de marca exposta, por empresa ativa.
+    """
+    import mimetypes
+
+    from django.http import FileResponse, Http404
+
+    from .models import Company
+
+    company = Company.objects.filter(slug=slug).first()
+    if company is None or not company.logo:
+        raise Http404
+    ctype = mimetypes.guess_type(company.logo.name)[0] or "image/png"
+    if not ctype.startswith("image/"):
+        raise Http404
+    return FileResponse(company.logo.open("rb"), content_type=ctype)

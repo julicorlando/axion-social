@@ -61,11 +61,11 @@
         <div class="mb-2 flex items-center justify-between"><b>{{ p.get_kind_display }}</b>
           <span class="badge {% if p.status == 'aprovado' %}bg-emerald-50 text-emerald-700{% elif p.status == 'pronto' %}bg-blue-50 text-blue-700{% elif p.status == 'erro' %}bg-red-50 text-red-700{% elif p.status == 'gerando' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800{% endif %}">{% if p.status == 'gerando' %}<i data-lucide="loader" class="h-3 w-3 animate-spin"></i> {% endif %}{{ p.get_status_display }}</span></div>
         {% if p.kind == 'motion' or p.kind == 'editado' %}
-          {% for a in p.assets.all %}{% if a.is_video %}<video src="{{ a.file.url }}" controls playsinline class="aspect-[9/16] max-h-96 w-full rounded-xl bg-black object-contain"></video>{% endif %}{% endfor %}
+          {% for a in p.assets.all %}{% if a.is_video %}<video src="{% url 'media_library:file' a.uuid 'original' %}" controls playsinline class="aspect-[9/16] max-h-96 w-full rounded-xl bg-black object-contain"></video>{% endif %}{% endfor %}
           {% if p.kind == 'editado' and p.data.duration %}<p class="muted mt-1 text-xs">{{ p.data.segments }} trecho(s) · {{ p.data.silence_removed }}s de silêncio cortados · {{ p.data.duration }}s{% if not p.data.captions_available %} · sem legenda da fala (veja a Cara da TI){% endif %}</p>{% endif %}
           {% if p.kind == 'motion' and p.data.duration %}<p class="muted mt-1 text-xs">{{ p.data.duration }}s · {% if p.data.narration %}com narração{% else %}sem narração{% endif %} · trilha original</p>{% endif %}
         {% elif p.kind == 'carrossel' or p.kind == 'post' %}
-          <div class="flex gap-2 overflow-x-auto">{% for a in p.assets.all %}<img src="{{ a.file.url }}" alt="" class="h-48 rounded-lg">{% endfor %}</div>
+          <div class="flex gap-2 overflow-x-auto">{% for a in p.assets.all %}<img src="{% url 'media_library:file' a.uuid 'original' %}" alt="" class="h-48 rounded-lg" loading="lazy">{% endfor %}</div>
         {% elif p.kind == 'pagina' %}
           <p class="text-sm"><b>{{ c.texts.pagina.titulo }}</b><br><span class="muted">{{ c.texts.pagina.subtitulo }}</span></p>
           <a href="{{ page_url }}" target="_blank" rel="noopener" class="mt-2 inline-block text-sm text-axion">{{ page_url }}</a>

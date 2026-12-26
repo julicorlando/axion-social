@@ -67,7 +67,7 @@ def request(method, url, *, params=None, data=None, headers=None, timeout=None):
     try:
         with httpx.Client(timeout=timeout) as client:
             resp = client.request(method, url, params=params, data=data, headers=headers)
-    except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError) as exc:
+    except httpx.TransportError as exc:  # timeout, rede, proxy, protocolo
         raise MetaTimeoutError(f"Falha de comunicação com a Meta: {exc.__class__.__name__}") from exc
     return _raise_for(resp)
 

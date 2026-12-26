@@ -3,7 +3,7 @@
 {% block content %}
 <div class="min-h-screen {% if page.background == 'escuro' %}bg-slate-950 text-white{% else %}bg-slate-50 text-slate-900{% endif %}">
   <div class="mx-auto flex max-w-md flex-col items-center px-5 py-12">
-    {% if company.logo %}<img src="{{ company.logo.url }}" alt="{{ page.title }}" class="h-24 w-24 rounded-full bg-white object-contain p-2 shadow-lg">
+    {% if company.logo %}<img src="{% url 'company_public_logo' company.slug %}" alt="{{ page.title }}" class="h-24 w-24 rounded-full bg-white object-contain p-2 shadow-lg">
     {% elif account.profile_picture_url %}<img src="{{ account.profile_picture_url }}" alt="{{ page.title }}" class="h-24 w-24 rounded-full object-cover shadow-lg">
     {% else %}<div class="flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold text-white shadow-lg" style="background: {{ page.button_color }}">{{ page.title|slice:":1" }}</div>{% endif %}
     <h1 class="mt-4 flex items-center justify-center gap-1.5 text-center text-2xl font-bold">{{ page.title }}{% include "links/_verified.html" with verification_title="Perfil verificado · Axion Social" %}</h1>

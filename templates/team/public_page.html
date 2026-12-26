@@ -23,11 +23,11 @@ main{max-width:860px;margin:0 auto;padding:40px 22px}.benefits{display:grid;gap:
 footer{text-align:center;padding:30px;font-size:.85rem;opacity:.7}.pv{background:#fef3c7;color:#92400e;text-align:center;padding:8px;font-size:.85rem}
 </style></head><body>
 {% if preview %}<div class="pv">Prévia: esta página ainda não está no ar. Aprove a peça "Página" na campanha para publicar.</div>{% endif %}
-<section class="hero">{% if company.logo %}<img class="logo" src="{{ company.logo.url }}" alt="{{ company.trade_name }}">{% endif %}
+<section class="hero">{% if company.logo %}<img class="logo" src="{% url 'company_public_logo' company.slug %}" alt="{{ company.trade_name }}">{% endif %}
   <h1>{{ page.titulo|default:c.title }}</h1><p class="sub">{{ page.subtitulo|default:c.goal }}</p>
   {% if cta_url %}<a class="btn" href="{{ cta_url }}" target="_blank" rel="noopener">{{ page.chamada|default:"Quero saber mais" }}</a>{% endif %}</section>
 <main>{% if page.beneficios %}<div class="benefits">{% for b in page.beneficios %}<div class="b">{{ b }}</div>{% endfor %}</div>{% endif %}
-  {% if images %}<div class="gal">{% for a in images %}<img src="{{ a.file.url }}" alt="{{ c.title }}" loading="lazy">{% endfor %}</div>{% endif %}
+  {% if images %}<div class="gal">{% for url in images %}<img src="{{ url }}" alt="{{ c.title }}" loading="lazy">{% endfor %}</div>{% endif %}
   {% if cta_url %}<p style="text-align:center"><a class="btn" href="{{ cta_url }}" target="_blank" rel="noopener">{{ page.chamada|default:"Quero saber mais" }}</a></p>{% endif %}
   <section class="lead" id="contato">
     {% if sent %}<div class="ok">Recebemos seu contato! Em breve {{ company.trade_name }} fala com você. 💬</div>

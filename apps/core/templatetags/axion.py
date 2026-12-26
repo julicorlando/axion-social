@@ -114,3 +114,24 @@ def live_badge(context):
         return {"last": last_sync(company, account) if company and account else None,
                 "profile_only": True}
     return {"last": last_sync(company) if company else None}
+
+
+
+@register.simple_tag
+def media_url(asset, variant="original"):
+    """URL da mídia da biblioteca para telas logadas (o arquivo em disco não é público)."""
+    if not asset:
+        return ""
+    from django.urls import reverse
+
+    return reverse("media_library:file", args=[asset.uuid, variant])
+
+
+@register.simple_tag
+def signed_media(asset, variant="original"):
+    """URL assinada e temporária da mídia, para páginas públicas (aprovação, página da campanha)."""
+    if not asset:
+        return ""
+    from apps.media_library.services import signed_media_url
+
+    return signed_media_url(asset, variant)

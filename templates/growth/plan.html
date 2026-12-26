@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load axion %}
 {% block title %}Planejamento mensal{% endblock %}
 {% block content %}
 <h1 class="page-title">Planejamento mensal com IA</h1>
@@ -13,7 +14,7 @@
     <h2 class="mb-3 font-bold">Criadas pelo planejamento</h2>
     {% if recent %}<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{% for p in recent %}
       <a href="{% url 'publications:detail' p.uuid %}" class="rounded-xl border border-slate-100 p-3 hover:border-axion dark:border-slate-800">
-        {% with m=p.ordered_media.0 %}{% if m %}<img src="{{ m.thumbnail.url|default:m.file.url }}" class="mb-2 aspect-[4/5] w-full rounded-lg object-cover" alt="">{% endif %}{% endwith %}
+        {% with m=p.ordered_media.0 %}{% if m %}<img src="{% if m.thumbnail %}{% media_url m "thumb" %}{% else %}{% media_url m %}{% endif %}" class="mb-2 aspect-[4/5] w-full rounded-lg object-cover" alt="">{% endif %}{% endwith %}
         <div class="text-sm font-semibold line-clamp-2">{{ p.title|cut:"[Plano] " }}</div>
         <div class="mt-1 flex items-center justify-between text-xs text-slate-500"><span>{{ p.get_post_type_display }}</span><span>{{ p.scheduled_at|date:"d/m H\hi" }}</span></div>
         <span class="badge mt-2 bg-slate-100 dark:bg-slate-800">{{ p.get_status_display }}</span>

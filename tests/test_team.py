@@ -414,3 +414,34 @@ class FichaPorContaTests(TestCase):
             username="rival_geral").pk, "social_account": self.loja.pk})
         self.assertEqual(Competitor.objects.get(username="rival_geral").social_account, self.loja)
         r  # noqa: B018
+
+
+class MidiaNasTelasTests(TestCase):
+    """Nenhuma tela pode apontar para /_media_interna/ (não é servido publicamente)."""
+
+    def test_campanha_pagina_publica_e_logo(self):
+        from django.core.files.base import ContentFile
+
+        from tests.factories import make_image
+
+        company = make_company()
+        company.logo.save("logo.png", ContentFile(b"\x89PNG\r\n\x1a\nfake"), save=True)
+        user = make_user("dono@e.com", company)
+        img = make_image(company)
+        camp = TeamCampaign.objects.create(company=company, title="Natal", goal="g", page_published=True,
+                                           texts={"pagina": {"titulo": "Natal"}})
+        car = CampaignPiece.objects.create(campaign=camp, kind="carrossel", status="pronto")
+        car.assets.set([img])
+        self.client.force_login(user)
+        page = self.client.get(reverse("team:campaign", args=[camp.pk])).content.decode()
+        self.assertNotIn("/_media_interna/", page)
+        self.assertIn(reverse("media_library:file", args=[img.uuid, "original"]), page)
+        self.client.logout()
+        public = self.client.get(f"/c/{camp.page_slug}/").content.decode()
+        self.assertNotIn("/_media_interna/", public)
+        self.assertIn("/midias/publico/", public)
+        self.assertIn(f"/marca/{company.slug}/logo/", public)
+        r = self.client.get(f"/marca/{company.slug}/logo/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "image/png")
+        self.assertEqual(self.client.get("/marca/nao-existe/logo/").status_code, 404)
