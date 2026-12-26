@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Nova campanha{% endblock %}
+{% block content %}
+<h1 class="page-title">Nova campanha</h1>
+<p class="muted mb-6">Diga o que você quer alcançar. O Espião estuda os concorrentes e o Copywriter traz 3 começos para você escolher.</p>
+{% if not brief.complete %}<div class="mb-4 max-w-2xl rounded-xl bg-amber-50 p-3 text-sm text-amber-800">A ficha do negócio está incompleta ({{ brief.answered }}/5). O time trabalha melhor com ela respondida. <a class="underline" href="{% url 'team:brief' %}?next={% url 'team:campaign_new' %}">Responder agora</a></div>{% endif %}
+<form method="post" class="card card-pad max-w-2xl space-y-4">{% csrf_token %}
+  {% include "components/fields.html" %}
+  <button class="btn-primary"><i data-lucide="wand-sparkles" class="h-4 w-4"></i> Chamar o time</button>
+</form>
+{% endblock %}

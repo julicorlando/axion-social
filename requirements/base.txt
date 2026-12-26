@@ -17,3 +17,4 @@ pyotp==2.12.5
 qrcode==8.3
 django-storages[s3]==1.14.6
 packaging==26.4  # exigido pelo kombu (transporte Redis)
+edge-tts==7.4.3  # narração gratuita do Motion (Time de marketing)

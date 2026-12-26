@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Time de marketing{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+  <div><h1 class="page-title">Seu time de marketing</h1>
+    <p class="muted">12 agentes de IA que estudam, escrevem, produzem e entregam pronto. Você só aprova.</p></div>
+  <a href="{% url 'team:campaign_new' %}" class="btn-primary"><i data-lucide="wand-sparkles" class="h-4 w-4"></i> Nova campanha</a>
+</div>
+{% if not brief.complete %}
+<div class="card card-pad mb-6 flex flex-wrap items-center gap-4 border-axion/30">
+  <i data-lucide="clipboard-list" class="h-8 w-8 text-axion"></i>
+  <div class="flex-1"><b>Primeiro, o Diretor faz 5 perguntas sobre o seu negócio</b>
+    <p class="muted text-sm">{{ brief.answered }} de 5 respondidas. Responda uma vez só: todos os agentes usam essas respostas.</p></div>
+  <a href="{% url 'team:brief' %}" class="btn-primary">Responder as 5 perguntas</a>
+</div>{% endif %}
+<div class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+  {% for a in agents %}<div class="card card-pad relative">
+    <span class="absolute right-3 top-3 h-2.5 w-2.5 rounded-full {% if a.status == 'pronto' %}bg-emerald-500{% elif a.status == 'andamento' %}animate-pulse bg-amber-400{% elif a.status == 'erro' %}bg-red-500{% else %}bg-slate-300 dark:bg-slate-700{% endif %}" title="{{ a.status }}"></span>
+    <div class="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-axion/10 text-axion"><i data-lucide="{{ a.icon }}" class="h-5 w-5"></i></div>
+    <div class="font-bold">{{ a.name }}</div><p class="muted mt-1 text-xs leading-snug">{{ a.desc }}</p>
+  </div>{% endfor %}
+</div>
+<div class="grid gap-6 lg:grid-cols-[1fr_340px]">
+  <div class="card"><h2 class="p-5 pb-3 font-bold">Campanhas</h2>
+    {% for c in campaigns %}<a href="{% url 'team:campaign' c.pk %}" class="flex items-center gap-3 border-t border-slate-100 px-5 py-3 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900">
+      <div class="min-w-0 flex-1"><div class="truncate font-semibold">{{ c.title }}</div><div class="muted truncate text-xs">{{ c.goal }}</div></div>
+      <span class="badge {% if c.stage == 'pronto' %}bg-emerald-50 text-emerald-700{% elif c.stage == 'aprovacao' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800{% endif %}">{{ c.get_stage_display }}</span></a>
+    {% empty %}<div class="empty-state"><p class="muted">Nenhuma campanha ainda.</p><a href="{% url 'team:campaign_new' %}" class="btn-primary">Criar a primeira</a></div>{% endfor %}
+  </div>
+  <div class="space-y-4">
+    <div class="card card-pad"><h2 class="mb-2 font-bold">Como funciona</h2>
+      <ol class="space-y-2 text-sm"><li><b>1.</b> Responda as 5 perguntas (uma vez só)</li><li><b>2.</b> Diga o objetivo da campanha</li>
+        <li><b>3.</b> O Espião estuda os concorrentes e o Copywriter traz 3 começos</li><li><b>4.</b> Você escolhe um; o time produz Reels, carrossel, post, página, anúncio e e-mail</li>
+        <li><b>5.</b> Você aprova e tudo é agendado nos melhores horários</li></ol></div>
+    {% if health %}<div class="card card-pad"><h2 class="mb-2 font-bold"><i data-lucide="shield-check" class="inline h-4 w-4"></i> Cara da TI</h2>
+      {% for h in health %}<p class="text-sm"><span class="text-amber-600">●</span> {{ h.title }}: <span class="muted">{{ h.detail }}</span></p>{% endfor %}
+      <a href="{% url 'team:ti' %}" class="mt-2 inline-block text-sm text-axion">Ver tudo</a></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

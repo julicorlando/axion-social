@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ c.title }}{% endblock %}
+{% block content %}
+<div id="team-camp" {% if working %}hx-get="{{ request.path }}" hx-trigger="every 4s" hx-select="#team-camp" hx-swap="outerHTML"{% endif %}>
+<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <div><a href="{% url 'team:home' %}" class="muted text-sm">← Time de marketing</a>
+    <h1 class="page-title">{{ c.title }}</h1><p class="muted">{{ c.goal }}</p></div>
+  {% if working %}<span class="badge bg-amber-50 text-amber-700"><i data-lucide="loader" class="h-3 w-3 animate-spin"></i> O time está trabalhando…</span>{% endif %}
+</div>
+
+<ol class="mb-6 flex flex-wrap gap-2">
+  {% for st in steps %}<li class="badge {% if st.state == 'current' %}bg-axion text-white{% elif st.state == 'done' %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-500 dark:bg-slate-800{% endif %}">{{ forloop.counter|stringformat:"02d" }} · {{ st.label }}</li>{% endfor %}
+</ol>
+
+{% if c.last_error %}<div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{{ c.last_error }}</div>{% endif %}
+
+<div class="grid gap-6 xl:grid-cols-[1fr_380px]">
+<div class="min-w-0 space-y-6">
+
+  {# Espião #}
+  <section class="card card-pad">
+    <div class="mb-3 flex items-center justify-between"><h2 class="font-bold"><i data-lucide="scan-eye" class="inline h-4 w-4 text-axion"></i> Espião · posts campeões</h2>
+      <form method="post" action="{% url 'team:campaign_action' c.pk 'espiao' %}">{% csrf_token %}<button class="btn-ghost btn-sm">Estudar de novo</button></form></div>
+    {% if c.champions %}
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{% for p in c.champions %}
+        <a href="{{ p.permalink }}" target="_blank" rel="noopener" class="relative overflow-hidden rounded-xl border {% if p.champion %}border-amber-400 ring-2 ring-amber-300{% else %}border-slate-200 dark:border-slate-800{% endif %}">
+          {% if p.image %}<img src="{{ p.image }}" alt="" class="aspect-[4/5] w-full object-cover" loading="lazy" referrerpolicy="no-referrer">{% else %}<div class="flex aspect-[4/5] items-center justify-center bg-slate-100 p-3 text-xs dark:bg-slate-800">{{ p.caption|truncatechars:80 }}</div>{% endif %}
+          {% if p.champion %}<span class="absolute left-2 top-2 badge bg-amber-400 text-amber-950">🏆 Campeão</span>{% endif %}
+          <div class="absolute inset-x-0 bottom-0 bg-black/65 px-2 py-1 text-[11px] text-white">{{ p.account }} · {% if p.views %}{{ p.views }} views{% else %}❤ {{ p.likes|default:0 }} · 💬 {{ p.comments|default:0 }}{% endif %}</div></a>
+      {% endfor %}</div>
+      {% if c.research %}<div class="mt-4 rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line dark:bg-slate-900"><b>O que os campeões ensinam</b>
+{{ c.research }}</div>{% endif %}
+    {% elif c.stage == 'espiao' and not c.last_error %}<p class="muted text-sm">Estudando os concorrentes…</p>
+    {% else %}<p class="muted text-sm">Nenhum post encontrado. Cadastre concorrentes em <a class="text-axion" href="{% url 'growth:competitors' %}">Concorrentes</a> e clique em "Estudar de novo".</p>{% endif %}
+  </section>
+
+  {# Copywriter: 3 começos #}
+  <section class="card card-pad">
+    <div class="mb-3 flex items-center justify-between"><h2 class="font-bold"><i data-lucide="pen-line" class="inline h-4 w-4 text-axion"></i> Copywriter · três começos</h2>
+      {% if c.hooks %}<form method="post" action="{% url 'team:campaign_action' c.pk 'ganchos' %}">{% csrf_token %}<button class="btn-ghost btn-sm">Outros 3</button></form>{% endif %}</div>
+    {% if c.hooks %}
+      <form method="post" action="{% url 'team:campaign_action' c.pk 'escolher' %}" class="space-y-2">{% csrf_token %}
+        {% for h in c.hooks %}<label class="flex cursor-pointer items-center gap-3 rounded-xl border p-3 {% if c.chosen_hook == forloop.counter0 %}border-axion bg-axion/5{% else %}border-slate-200 dark:border-slate-800{% endif %}">
+          <input type="radio" name="hook" value="{{ forloop.counter0 }}" {% if c.chosen_hook == forloop.counter0 %}checked{% endif %}>
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-axion text-sm font-bold text-white">{{ forloop.counter }}</span><span class="font-semibold">{{ h }}</span></label>{% endfor %}
+        <input type="text" name="custom" maxlength="120" placeholder="Ou escreva o seu começo" class="mt-1">
+        <button class="btn-primary mt-2">{% if c.texts %}Escolher de novo e reescrever tudo{% else %}Escolher e produzir{% endif %}</button>
+      </form>
+    {% else %}<p class="muted text-sm">Os começos aparecem depois que o Espião terminar.</p>{% endif %}
+  </section>
+
+  {# Peças #}
+  {% if c.texts %}
+  <section class="card card-pad">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold"><i data-lucide="package-check" class="inline h-4 w-4 text-axion"></i> Pronto pra publicar</h2>
+      <span class="muted text-xs">Aprovação é só sua: nada vai ao ar sem o seu ok.</span></div>
+    <div class="grid gap-4 md:grid-cols-2">
+    {% for p in pieces %}
+      <div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+        <div class="mb-2 flex items-center justify-between"><b>{{ p.get_kind_display }}</b>
+          <span class="badge {% if p.status == 'aprovado' %}bg-emerald-50 text-emerald-700{% elif p.status == 'pronto' %}bg-blue-50 text-blue-700{% elif p.status == 'erro' %}bg-red-50 text-red-700{% elif p.status == 'gerando' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800{% endif %}">{% if p.status == 'gerando' %}<i data-lucide="loader" class="h-3 w-3 animate-spin"></i> {% endif %}{{ p.get_status_display }}</span></div>
+        {% if p.kind == 'motion' or p.kind == 'editado' %}
+          {% for a in p.assets.all %}{% if a.is_video %}<video src="{{ a.file.url }}" controls playsinline class="aspect-[9/16] max-h-96 w-full rounded-xl bg-black object-contain"></video>{% endif %}{% endfor %}
+          {% if p.kind == 'editado' and p.data.duration %}<p class="muted mt-1 text-xs">{{ p.data.segments }} trecho(s) · {{ p.data.silence_removed }}s de silêncio cortados · {{ p.data.duration }}s{% if not p.data.captions_available %} · sem legenda da fala (configure a OpenAI){% endif %}</p>{% endif %}
+          {% if p.kind == 'motion' and p.data.duration %}<p class="muted mt-1 text-xs">{{ p.data.duration }}s · {% if p.data.narration %}com narração{% else %}sem narração{% endif %} · trilha original</p>{% endif %}
+        {% elif p.kind == 'carrossel' or p.kind == 'post' %}
+          <div class="flex gap-2 overflow-x-auto">{% for a in p.assets.all %}<img src="{{ a.file.url }}" alt="" class="h-48 rounded-lg">{% endfor %}</div>
+        {% elif p.kind == 'pagina' %}
+          <p class="text-sm"><b>{{ c.texts.pagina.titulo }}</b><br><span class="muted">{{ c.texts.pagina.subtitulo }}</span></p>
+          <a href="{{ page_url }}" target="_blank" rel="noopener" class="mt-2 inline-block text-sm text-axion">{{ page_url }}</a>
+          {% if c.page_published %}<span class="badge ml-1 bg-emerald-50 text-emerald-700">no ar</span>{% endif %}
+        {% elif p.kind == 'anuncio' %}
+          <p class="text-sm"><b>{{ c.texts.anuncio.titulo }}</b></p><p class="text-sm">{{ c.texts.anuncio.texto }}</p><p class="muted text-xs">Botão: {{ c.texts.anuncio.chamada }}</p>
+          {% if p.status == 'aprovado' %}<a href="{% url 'ads:boost_pick' %}" class="mt-2 inline-block text-sm text-axion">Impulsionar o Reels quando publicar →</a>{% endif %}
+        {% elif p.kind == 'email' %}
+          <p class="text-sm"><b>{{ c.texts.email.assunto }}</b></p><p class="text-sm whitespace-pre-line">{{ c.texts.email.texto|truncatechars:400 }}</p>
+        {% endif %}
+        {% if p.error %}<p class="mt-2 text-xs text-red-600">{{ p.error }}</p>{% endif %}
+        {% if p.feedback %}<p class="mt-2 text-xs text-amber-700">Ajuste pedido: {{ p.feedback }}</p>{% endif %}
+        {% if p.publication %}<a href="{% url 'publications:detail' p.publication.uuid %}" class="mt-2 inline-block text-xs text-axion">Publicação: {{ p.publication.get_status_display }}{% if p.publication.scheduled_at %} · {{ p.publication.scheduled_at|date:"d/m H:i" }}{% endif %}</a>{% endif %}
+        <div class="mt-3 flex flex-wrap gap-2">
+          {% if p.status == 'pronto' or p.status == 'ajustar' %}
+            <form method="post" action="{% url 'team:piece_action' p.pk 'aprovar' %}">{% csrf_token %}<button class="btn-primary btn-sm"><i data-lucide="check" class="h-4 w-4"></i> Aprovar</button></form>
+            <details class="relative"><summary class="btn-secondary btn-sm cursor-pointer list-none">Ajustar</summary>
+              <form method="post" action="{% url 'team:piece_action' p.pk 'ajustar' %}" class="absolute z-10 mt-1 w-72 rounded-xl border bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">{% csrf_token %}
+                <textarea name="feedback" rows="3" placeholder="O que mudar?"></textarea><button class="btn-primary btn-sm mt-2">Enviar</button></form></details>
+          {% endif %}
+          {% if p.status == 'erro' or p.status == 'ajustar' or p.status == 'pronto' %}{% if not p.publication %}<form method="post" action="{% url 'team:piece_action' p.pk 'refazer' %}">{% csrf_token %}<button class="btn-ghost btn-sm">Refazer</button></form>{% endif %}{% endif %}
+          {% if p.kind == 'email' %}<form method="post" action="{% url 'team:piece_action' p.pk 'email-teste' %}">{% csrf_token %}<button class="btn-ghost btn-sm">Enviar teste para mim</button></form>{% endif %}
+          {% if p.kind == 'pagina' and p.status == 'aprovado' %}<form method="post" action="{% url 'team:campaign_action' c.pk 'pagina' %}">{% csrf_token %}<button class="btn-ghost btn-sm">{% if c.page_published %}Tirar do ar{% else %}Publicar{% endif %}</button></form>{% endif %}
+        </div>
+      </div>
+    {% empty %}<form method="post" action="{% url 'team:campaign_action' c.pk 'producao' %}">{% csrf_token %}<button class="btn-primary">Produzir as peças</button></form>
+    {% endfor %}
+    </div>
+  </section>
+  {% elif c.chosen_hook is not None %}<section class="card card-pad"><p class="muted text-sm">O Copywriter está escrevendo o roteiro, a legenda, o carrossel, a página, o anúncio e o e-mail…</p></section>
+  {% endif %}
+</div>
+
+<aside class="space-y-6">
+  <section class="card card-pad"><h2 class="mb-2 font-bold"><i data-lucide="scissors" class="inline h-4 w-4 text-axion"></i> Editor de vídeo</h2>
+    <p class="muted mb-3 text-sm">Gravou um vídeo? Escolha da biblioteca: o Editor corta os silêncios, enquadra em 9:16, põe zoom, legenda e trilha.</p>
+    {% if c.texts %}<form method="post" action="{% url 'team:campaign_action' c.pk 'editar-video' %}" class="space-y-2">{% csrf_token %}
+      <select name="asset" required><option value="">Escolha o vídeo gravado</option>{% for v in videos %}<option value="{{ v.pk }}">{{ v.title|default:v.original_name|truncatechars:40 }} ({{ v.duration_seconds|floatformat:0 }}s)</option>{% endfor %}</select>
+      <div class="grid grid-cols-2 gap-1 text-sm">
+        <label><input type="checkbox" name="cut_silence" checked> Cortar silêncios</label><label><input type="checkbox" name="captions" checked> Legenda da fala</label>
+        <label><input type="checkbox" name="zoom" checked> Zoom nos cortes</label><label><input type="checkbox" name="music" checked> Trilha</label></div>
+      <button class="btn-secondary w-full">Editar vídeo</button>
+      <a href="{% url 'media_library:list' %}" class="block text-center text-xs text-axion">Enviar vídeo para a biblioteca</a>
+    </form>{% else %}<p class="muted text-xs">Disponível depois de escolher o começo.</p>{% endif %}</section>
+
+  {% if c.strategy.slots %}<section class="card card-pad"><h2 class="mb-2 font-bold"><i data-lucide="target" class="inline h-4 w-4 text-axion"></i> Estrategista</h2>
+    <p class="text-sm">Formato principal: <b>{{ c.strategy.main_format }}</b></p>
+    <p class="muted mt-1 text-xs">As peças aprovadas entram nos próximos melhores horários da conta.</p></section>{% endif %}
+
+  {% if texts_form %}<section class="card card-pad"><details><summary class="cursor-pointer font-bold">Editar textos do Copywriter</summary>
+    <form method="post" action="{% url 'team:campaign_action' c.pk 'textos' %}" class="mt-3 space-y-3">{% csrf_token %}
+      {% for f in texts_form %}<div><label class="mb-1 block text-sm">{{ f.label }}</label>{{ f }}</div>{% endfor %}
+      <button class="btn-primary btn-sm">Salvar textos</button></form></details></section>{% endif %}
+</aside>
+</div>
+</div>
+{% endblock %}
