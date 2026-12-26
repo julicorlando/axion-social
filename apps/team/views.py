@@ -5,6 +5,8 @@ from django.contrib import messages
 from django.core.mail import send_mail
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.audit.services import log_action
@@ -12,10 +14,10 @@ from apps.companies.mixins import company_required
 from apps.companies.roles import user_can
 from apps.media_library.models import MediaAsset
 
-from . import brain, health, pipeline
+from . import brain, health, pipeline, sales
 from .forms import BriefForm, CampaignForm, TextsForm
 from .models import AGENTS, CampaignPiece, TeamCampaign
-from .tasks import dispatch, package_task, piece_task, spy_task
+from .tasks import dispatch, package_task, piece_task, sales_prepare_task, spy_task
 
 K, ST = CampaignPiece.Kind, CampaignPiece.Status
 
@@ -111,8 +113,31 @@ def campaign(request, pk):
            "can_approve": user_can(request, "publication.approve"),
            "texts_form": TextsForm(initial=TextsForm.initial_from(c.texts or {})) if c.texts else None,
            "steps": _steps(c),
-           "page_url": request.build_absolute_uri(f"/c/{c.page_slug}/")}
+           "page_url": request.build_absolute_uri(f"/c/{c.page_slug}/"),
+           "leads": c.leads.all()[:5], "leads_count": c.leads.count()}
+    ctx.update(_traffic(request, c, pieces))
     return render(request, "team/campaign.html", ctx)
+
+
+def _traffic(request, c, pieces):
+    """Agente Tráfego: peças publicadas que podem ser impulsionadas e os resultados dos impulsionamentos."""
+    from urllib.parse import urlencode
+
+    from django.db.models import Sum
+
+    from apps.ads.models import AdCampaign
+    from apps.ads.services import connection
+
+    plan = brain.traffic_plan(c)
+    pubs = [p.publication for p in pieces if p.publication and p.publication.external_id]
+    params = urlencode({k: plan[k] for k in ("objective", "daily_budget", "days")})
+    boostable = [{"pub": pub, "url": reverse("ads:boost", args=[pub.external_id]) + "?" + params} for pub in pubs]
+    ads = (AdCampaign.objects.filter(company=c.company, publication__in=[p.pk for p in pubs])
+           .annotate(spend=Sum("daily__spend"), results=Sum("daily__results"), reach=Sum("daily__reach"))
+           .order_by("-created_at")) if pubs else []
+    return {"traffic": {"plan": plan, "boostable": boostable, "ads": ads,
+                        "connected": bool(connection(c.company)),
+                        "can_manage": user_can(request, "ads.manage")}}
 
 
 @company_required("ai.use")
@@ -206,14 +231,88 @@ def piece_action(request, pk, op):
     return redirect("team:campaign", pk=piece.campaign_id)
 
 
+
 @company_required("inbox.reply")
 def comercial(request):
-    from apps.inbox.models import InstagramComment
+    from .models import BusinessBrief, CampaignLead, SalesDraft
 
-    comments = (InstagramComment.objects.filter(company=request.company, is_own=False, replied=False,
-                                                is_hidden=False).select_related("social_account")
-                .order_by("-received_at")[:30])
-    return render(request, "team/comercial.html", {"comments": comments})
+    company = request.company
+    convs = sales.pending_conversations(company)
+    comments = sales.pending_comments(company)
+    drafts = SalesDraft.objects.filter(company=company, status=SalesDraft.Status.PRONTA)
+    by_conv = {d.conversation_id: d for d in drafts if d.conversation_id}
+    by_comment = {d.comment_id: d for d in drafts if d.comment_id}
+    for cv in convs:
+        cv.draft = by_conv.get(cv.pk)
+        cv.history = list(cv.messages.order_by("-sent_at")[:4])[::-1]
+    for cm in comments:
+        cm.draft = by_comment.get(cm.pk)
+    tab = request.GET.get("aba") or ("direct" if convs else "comentarios" if comments else "contatos")
+    leads = CampaignLead.objects.filter(company=company).select_related("campaign")[:100]
+    brief = BusinessBrief.objects.filter(company=company).first()
+    return render(request, "team/comercial.html", {
+        "convs": convs, "comments": comments, "leads": leads, "tab": tab,
+        "lead_statuses": CampaignLead.Status.choices, "auto_drafts": bool(brief and brief.auto_drafts),
+        "private": sales.private_ok(company), "new_leads": sum(1 for x in leads if x.status == "novo")})
+
+
+@company_required("inbox.reply")
+@require_POST
+def comercial_action(request, op, pk=0):
+    from apps.inbox.models import Conversation
+
+    from .models import BusinessBrief, CampaignLead, SalesDraft
+
+    company = request.company
+    back = request.POST.get("aba", "")
+    try:
+        if op == "preparar":
+            dispatch(sales_prepare_task, company.pk, request.user.pk)
+            messages.info(request, "O Comercial está preparando as respostas. Atualize a página em instantes.")
+        elif op == "rascunho":
+            sales.draft_conversation(get_object_or_404(Conversation, pk=pk, company=company), request.user)
+        elif op == "enviar":
+            draft = get_object_or_404(SalesDraft, pk=pk, company=company, status=SalesDraft.Status.PRONTA)
+            sales.send(draft, request.user, request.POST.get("text"))
+            messages.success(request, "Resposta enviada.")
+        elif op == "descartar":
+            SalesDraft.objects.filter(pk=pk, company=company).update(status=SalesDraft.Status.DESCARTADA)
+        elif op == "automatico":
+            brief = brain.brief_of(company)
+            brief.auto_drafts = request.POST.get("on") == "1"
+            brief.save(update_fields=["auto_drafts", "updated_at"])
+        elif op == "contato":
+            status = request.POST.get("status")
+            if status in CampaignLead.Status.values:
+                CampaignLead.objects.filter(pk=pk, company=company).update(status=status)
+            back = "contatos"
+        else:
+            raise Http404
+    except brain.TeamError as exc:
+        messages.error(request, str(exc))
+    BusinessBrief  # noqa: B018
+    url = reverse("team:comercial")
+    return redirect(f"{url}?aba={back}" if back else url)
+
+
+@company_required("inbox.reply")
+def leads_csv(request):
+    import csv
+
+    from django.http import HttpResponse
+
+    from .models import CampaignLead
+
+    resp = HttpResponse(content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="contatos-campanhas.csv"'
+    resp.write("\ufeff")
+    w = csv.writer(resp, delimiter=";")
+    w.writerow(["Data", "Nome", "WhatsApp", "E-mail", "Mensagem", "Campanha", "Situação"])
+    for x in CampaignLead.objects.filter(company=request.company).select_related("campaign"):
+        w.writerow([f"{timezone.localtime(x.created_at):%d/%m/%Y %H:%M}", x.name, x.phone, x.email, x.message,
+                    x.campaign.title if x.campaign else "", x.get_status_display()])
+    log_action("team.leads_export", request=request)
+    return resp
 
 
 @company_required("inbox.reply")
@@ -223,10 +322,10 @@ def suggest_reply(request, pk):
 
     c = get_object_or_404(InstagramComment, pk=pk, company=request.company)
     try:
-        text = brain.suggest_reply(request.company, request.user, c.text, c.username)
+        draft = sales.draft_comment(c, request.user)
     except brain.TeamError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
-    return JsonResponse({"reply": text})
+    return JsonResponse({"reply": draft.text, "draft": draft.pk})
 
 
 @company_required("ai.use")
@@ -234,8 +333,16 @@ def ti(request):
     return render(request, "team/ti.html", {"checks": health.checks(request.company)})
 
 
+def _client_ip(request):
+    return (request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get("REMOTE_ADDR") or "").split(",")[0].strip()
+
+
 def public_page(request, slug):
-    c = get_object_or_404(TeamCampaign.objects.select_related("company"), page_slug=slug)
+    from apps.core.sales import digest, limited
+
+    from .forms import LeadForm
+
+    c = get_object_or_404(TeamCampaign.objects.select_related("company", "social_account"), page_slug=slug)
     member = request.user.is_authenticated and (getattr(request, "company", None) == c.company
                                                 or request.user.is_master)
     if not c.page_published and not member:
@@ -248,7 +355,25 @@ def public_page(request, slug):
     cta_url = (f"https://wa.me/{digits}?text=" + quote(f"Oi! Vi a campanha {c.title} e quero saber mais.")
                if digits else company.website or (f"https://instagram.com/{c.social_account.username}"
                                                   if c.social_account else ""))
+    form, sent = LeadForm(request.POST or None), request.GET.get("enviado") == "1"
+    if request.method == "POST":
+        if not c.page_published:
+            form.add_error(None, "A página ainda é uma prévia: o formulário funciona depois de publicada.")
+        elif limited("team-lead:" + digest(_client_ip(request)), 5, 3600):
+            form.add_error(None, "Muitos envios seguidos. Tente de novo mais tarde ou chame no WhatsApp.")
+        elif form.is_valid():
+            if not form.cleaned_data.get("website"):  # campo-isca para robôs
+                lead = form.save(commit=False)
+                lead.company, lead.campaign, lead.consent = company, c, True
+                lead.save()
+                from apps.notifications.services import notify_company
+
+                notify_company(company, f"Novo contato na página: {lead.name}",
+                               f"{lead.phone} · campanha {c.title}", link=reverse("team:comercial") + "?aba=contatos",
+                               level="success")
+            return redirect(f"/c/{slug}/?enviado=1#contato")
     piece = c.pieces.filter(kind=K.CARROSSEL, status__in=[ST.PRONTO, ST.APROVADO]).first()
     images = list(piece.assets.all()[:6]) if piece else []
     return render(request, "team/public_page.html", {"c": c, "company": company, "page": page, "cta_url": cta_url,
-                                                     "images": images, "preview": not c.page_published})
+                                                     "images": images, "preview": not c.page_published,
+                                                     "form": form, "sent": sent})

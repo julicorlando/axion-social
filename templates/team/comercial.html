@@ -1,22 +1,86 @@
 {% extends "base.html" %}
 {% block title %}Comercial{% endblock %}
 {% block content %}
-<h1 class="page-title">Comercial</h1>
-<p class="muted mb-6">Comentários sem resposta. O agente Comercial sugere uma resposta no jeito da marca; você revisa e publica.</p>
+<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+  <div><h1 class="page-title">Comercial</h1>
+    <p class="muted">O agente Comercial deixa as respostas prontas no jeito da marca. Você revisa, ajusta se quiser e envia.</p></div>
+  <div class="flex flex-wrap gap-2">
+    <form method="post" action="{% url 'team:comercial_action' 'preparar' %}">{% csrf_token %}<input type="hidden" name="aba" value="{{ tab }}">
+      <button class="btn-primary btn-sm"><i data-lucide="sparkles" class="h-4 w-4"></i> Preparar respostas</button></form>
+    <form method="post" action="{% url 'team:comercial_action' 'automatico' %}">{% csrf_token %}<input type="hidden" name="on" value="{% if auto_drafts %}0{% else %}1{% endif %}"><input type="hidden" name="aba" value="{{ tab }}">
+      <button class="btn-secondary btn-sm" title="A cada mensagem nova no direct, o Comercial prepara a resposta">{% if auto_drafts %}<i data-lucide="toggle-right" class="h-4 w-4 text-emerald-600"></i> Preparo automático ligado{% else %}<i data-lucide="toggle-left" class="h-4 w-4"></i> Preparo automático desligado{% endif %}</button></form>
+  </div>
+</div>
+{% if not private %}<p class="mb-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Por privacidade, a mensagem do cliente só é lida pela IA quando ela roda no próprio servidor. Com o provedor atual, o Comercial escreve uma resposta de acolhimento.</p>{% endif %}
+
+<nav class="mb-4 flex gap-2 overflow-x-auto">
+  <a href="?aba=direct" class="btn-sm {% if tab == 'direct' %}btn-primary{% else %}btn-ghost{% endif %}">Direct ({{ convs|length }})</a>
+  <a href="?aba=comentarios" class="btn-sm {% if tab == 'comentarios' %}btn-primary{% else %}btn-ghost{% endif %}">Comentários ({{ comments|length }})</a>
+  <a href="?aba=contatos" class="btn-sm {% if tab == 'contatos' %}btn-primary{% else %}btn-ghost{% endif %}">Contatos das páginas{% if new_leads %} · {{ new_leads }} novo{{ new_leads|pluralize }}{% endif %}</a>
+</nav>
+
+{% if tab == 'direct' %}
+<div class="space-y-3">
+{% for cv in convs %}
+  <div class="card card-pad">
+    <div class="flex flex-wrap items-center justify-between gap-2"><b>{{ cv }}</b><span class="muted text-xs">{{ cv.last_inbound_at|date:"d/m H:i" }} · @{{ cv.social_account.username }} · responder até {{ cv.last_inbound_at|date:"H:i" }} de amanhã</span></div>
+    <div class="mt-2 space-y-1 text-sm">{% for m in cv.history %}<p class="{% if m.from_me %}text-right muted{% endif %}">{% if m.from_me %}Você: {% endif %}{{ m.text|default:"(mídia)"|truncatechars:300 }}</p>{% endfor %}</div>
+    {% if cv.draft %}
+      <form method="post" action="{% url 'team:comercial_action' 'enviar' cv.draft.pk %}" class="mt-3 space-y-2">{% csrf_token %}<input type="hidden" name="aba" value="direct">
+        <textarea name="text" rows="3">{{ cv.draft.text }}</textarea>
+        <div class="flex flex-wrap gap-2"><button class="btn-primary btn-sm"><i data-lucide="send" class="h-4 w-4"></i> Enviar</button>
+          <button formaction="{% url 'team:comercial_action' 'rascunho' cv.pk %}" class="btn-ghost btn-sm">Escrever outra</button>
+          <button formaction="{% url 'team:comercial_action' 'descartar' cv.draft.pk %}" class="btn-ghost btn-sm">Descartar</button>
+          <a href="{% url 'inbox:conversation' cv.pk %}" class="btn-ghost btn-sm">Abrir conversa</a></div>
+      </form>
+    {% else %}
+      <form method="post" action="{% url 'team:comercial_action' 'rascunho' cv.pk %}" class="mt-3 flex gap-2">{% csrf_token %}<input type="hidden" name="aba" value="direct">
+        <button class="btn-secondary btn-sm"><i data-lucide="sparkles" class="h-4 w-4"></i> Preparar resposta</button>
+        <a href="{% url 'inbox:conversation' cv.pk %}" class="btn-ghost btn-sm">Abrir conversa</a></form>
+    {% endif %}
+  </div>
+{% empty %}<div class="empty-state"><p class="muted">Nenhum direct esperando resposta. 🎉</p><p class="muted mt-1 text-xs">Só aparecem conversas dentro da janela de 24 h da Meta.</p></div>{% endfor %}
+</div>
+
+{% elif tab == 'comentarios' %}
 <div class="space-y-3">
 {% for cm in comments %}
   <div class="card card-pad">
-    <div class="flex flex-wrap items-center justify-between gap-2"><div><b>@{{ cm.username }}</b> <span class="muted text-xs">{{ cm.received_at|date:"d/m H:i" }}{% if cm.social_account %} · @{{ cm.social_account.username }}{% endif %}</span></div></div>
+    <div><b>@{{ cm.username }}</b> <span class="muted text-xs">{{ cm.received_at|date:"d/m H:i" }}{% if cm.social_account %} · @{{ cm.social_account.username }}{% endif %}</span></div>
     <p class="mt-1">{{ cm.text }}</p>
-    <form method="post" action="{% url 'inbox:reply' cm.pk %}" class="mt-3 space-y-2">{% csrf_token %}
-      <textarea name="text" rows="2" id="r{{ cm.pk }}" placeholder="Resposta"></textarea>
-      <div class="flex gap-2"><button type="button" class="btn-secondary btn-sm" data-suggest="{% url 'team:suggest_reply' cm.pk %}" data-target="r{{ cm.pk }}"><i data-lucide="sparkles" class="h-4 w-4"></i> Sugerir resposta</button>
-        <button class="btn-primary btn-sm">Responder</button></div>
-    </form>
+    {% if cm.draft %}
+      <form method="post" action="{% url 'team:comercial_action' 'enviar' cm.draft.pk %}" class="mt-3 space-y-2">{% csrf_token %}<input type="hidden" name="aba" value="comentarios">
+        <textarea name="text" rows="2">{{ cm.draft.text }}</textarea>
+        <div class="flex gap-2"><button class="btn-primary btn-sm">Responder</button>
+          <button formaction="{% url 'team:comercial_action' 'descartar' cm.draft.pk %}" class="btn-ghost btn-sm">Descartar</button></div>
+      </form>
+    {% else %}
+      <form method="post" action="{% url 'inbox:reply' cm.pk %}" class="mt-3 space-y-2">{% csrf_token %}
+        <textarea name="text" rows="2" id="r{{ cm.pk }}" placeholder="Resposta"></textarea>
+        <div class="flex gap-2"><button type="button" class="btn-secondary btn-sm" data-suggest="{% url 'team:suggest_reply' cm.pk %}" data-target="r{{ cm.pk }}"><i data-lucide="sparkles" class="h-4 w-4"></i> Sugerir resposta</button>
+          <button class="btn-primary btn-sm">Responder</button></div>
+      </form>
+    {% endif %}
   </div>
 {% empty %}<div class="empty-state"><p class="muted">Nenhum comentário esperando resposta. 🎉</p></div>{% endfor %}
 </div>
-<p class="muted mt-6 text-xs">Respostas no direct entram aqui quando a Meta liberar a permissão de mensagens do app.</p>
+
+{% else %}
+<div class="mb-3 flex justify-end"><a href="{% url 'team:leads_csv' %}" class="btn-ghost btn-sm"><i data-lucide="download" class="h-4 w-4"></i> Baixar planilha</a></div>
+<div class="space-y-3">
+{% for x in leads %}
+  <div class="card card-pad">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div><b>{{ x.name }}</b> <span class="muted text-xs">{{ x.created_at|date:"d/m H:i" }}{% if x.campaign %} · {{ x.campaign.title }}{% endif %}</span></div>
+      <form method="post" action="{% url 'team:comercial_action' 'contato' x.pk %}" class="flex gap-1">{% csrf_token %}
+        <select name="status" onchange="this.form.submit()" class="!w-auto text-sm">{% for v, l in lead_statuses %}<option value="{{ v }}" {% if v == x.status %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+    </div>
+    <p class="mt-1 text-sm">{% if x.whatsapp_url %}<a href="{{ x.whatsapp_url }}" target="_blank" rel="noopener" class="text-axion">{{ x.phone }}</a>{% else %}{{ x.phone }}{% endif %}{% if x.email %} · {{ x.email }}{% endif %}</p>
+    {% if x.message %}<p class="muted mt-1 text-sm">{{ x.message }}</p>{% endif %}
+  </div>
+{% empty %}<div class="empty-state"><p class="muted">Ainda não chegou contato pelas páginas das campanhas.</p><p class="muted mt-1 text-xs">Aprove a peça "Página" numa campanha: ela vai ao ar com um formulário.</p></div>{% endfor %}
+</div>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script>
 document.querySelectorAll("[data-suggest]").forEach(b => b.addEventListener("click", async () => {

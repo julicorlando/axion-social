@@ -51,6 +51,20 @@ def ask(company, user, feature, prompt, max_tokens=1800):
     return _json(out)
 
 
+# Tráfego -----------------------------------------------------------------------
+
+def traffic_plan(campaign):
+    """Sugestão do agente Tráfego para impulsionar as peças publicadas (você confirma na tela da Meta)."""
+    goal = f"{campaign.goal} {campaign.title}".lower()
+    if any(w in goal for w in ("seguidor", "perfil", "visita")):
+        objective = "OUTCOME_TRAFFIC"
+    elif any(w in goal for w in ("alcance", "conhec", "divulg", "região", "regiao", "inaugura")):
+        objective = "OUTCOME_AWARENESS"
+    else:
+        objective = "OUTCOME_ENGAGEMENT"
+    return {"objective": objective, "daily_budget": 15, "days": 7, "city": campaign.company.city or ""}
+
+
 # Espião ------------------------------------------------------------------------
 
 def _account(campaign):
@@ -220,10 +234,20 @@ O carrossel deve ter de 5 a 7 slides: o primeiro é a capa com o começo escolhi
 
 
 def suggest_reply(company, user, comment_text, username=""):
-    """Agente Comercial: resposta curta para um comentário, levando ao direct/WhatsApp."""
+    """Agente Comercial: resposta curta para um comentário, levando ao direct/WhatsApp.
+
+    Sem ``comment_text`` (provedor externo: o texto do cliente não sai do servidor), escreve um agradecimento.
+    """
+    if comment_text:
+        context = f'Comentário de @{username or "cliente"}: "{comment_text}"'
+        task = ("Escreva uma resposta pública curta (até 220 caracteres), simpática, no jeito da marca, que ajude a "
+                "pessoa e convide para continuar no direct ou WhatsApp quando fizer sentido.")
+    else:
+        context = "Uma pessoa comentou em um post da marca."
+        task = ("Escreva um agradecimento público curto (até 160 caracteres), no jeito da marca, convidando para "
+                "chamar no direct se quiser saber mais.")
     data = ask(company, user, "time_comercial", f"""Você é o Comercial do time de marketing.
-Comentário de @{username or 'cliente'}: "{comment_text}"
-Escreva uma resposta pública curta (até 220 caracteres), simpática, no jeito da marca, que ajude a pessoa e
-convide para continuar no direct ou WhatsApp quando fizer sentido. Não invente preços nem prazos.
+{context}
+{task} Não invente preços nem prazos.
 Responda SOMENTE com JSON: {{"resposta": "..."}}""", max_tokens=300)
     return (data.get("resposta") or "").strip()

@@ -61,6 +61,37 @@ def piece_task(piece_id, user_id, options=None):
         pipeline.produce(piece, _user(user_id), **(options or {}))
 
 
+@shared_task(soft_time_limit=300)
+def sales_draft_task(conversation_id):
+    """Mensagem nova no direct: o Comercial deixa a resposta pronta (se a empresa ativou)."""
+    from apps.inbox.models import Conversation
+
+    from . import brain, sales
+    from .models import BusinessBrief
+
+    conv = Conversation.objects.select_related("company").filter(pk=conversation_id).first()
+    if conv is None:
+        return
+    brief = BusinessBrief.objects.filter(company=conv.company).first()
+    if brief is None or not brief.auto_drafts:
+        return
+    try:
+        sales.draft_conversation(conv)
+    except brain.TeamError:
+        pass
+
+
+@shared_task(soft_time_limit=900)
+def sales_prepare_task(company_id, user_id):
+    from apps.companies.models import Company
+
+    from . import sales
+
+    company = Company.objects.filter(pk=company_id).first()
+    if company:
+        sales.prepare_all(company, _user(user_id))
+
+
 def dispatch(task, *args):
     """Envia para a fila; se o Redis/Celery estiver fora, roda na hora."""
     try:

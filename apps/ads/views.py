@@ -178,7 +178,8 @@ def boost(request, media_id):
     if media is None and pub is None:
         raise Http404
     conn = services.connection(company)
-    form = BoostForm(request.POST or None, company=company)
+    initial = {k: request.GET[k] for k in ("objective", "daily_budget", "days") if request.GET.get(k)}
+    form = BoostForm(request.POST or None, company=company, initial=initial)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         targeting = services.build_targeting(d["cities"], d["radius_km"], d["age_min"], d["age_max"],

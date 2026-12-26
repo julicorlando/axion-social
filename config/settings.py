@@ -263,7 +263,7 @@ TEAM_TTS_VOICE = env("TEAM_TTS_VOICE", default="pt-BR-FranciscaNeural")
 TEAM_TTS_MODEL = env("TEAM_TTS_MODEL", default="gpt-4o-mini-tts")
 TEAM_TTS_OPENAI_VOICE = env("TEAM_TTS_OPENAI_VOICE", default="nova")
 # IA de áudio no próprio servidor (Whisper para legendas, Piper para voz). Modelos baixados na 1ª vez.
-TEAM_LOCAL_AI = env.bool("TEAM_LOCAL_AI", default=True)
+TEAM_LOCAL_AI = env.bool("TEAM_LOCAL_AI", default=not env.bool("TESTING", default=False))
 TEAM_MODELS_DIR = env("TEAM_MODELS_DIR", default=str(MEDIA_ROOT / "_modelos_ia"))
 TEAM_WHISPER_MODEL = env("TEAM_WHISPER_MODEL", default="small")
 TEAM_PIPER_VOICE = env("TEAM_PIPER_VOICE", default="pt_BR-faber-medium")

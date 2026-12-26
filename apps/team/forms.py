@@ -2,7 +2,7 @@ from django import forms
 
 from apps.social_accounts.models import SocialAccount
 
-from .models import BusinessBrief, TeamCampaign
+from .models import BusinessBrief, CampaignLead, TeamCampaign
 
 PH = {
     "sells": "Ex.: roupa feminina, do P ao GG; o que mais sai são vestidos de festa",
@@ -16,7 +16,7 @@ PH = {
 class BriefForm(forms.ModelForm):
     class Meta:
         model = BusinessBrief
-        fields = ["sells", "buyers", "assets", "voice_tone", "voice_rhythm", "voice_words", "forbidden"]
+        fields = ["sells", "buyers", "assets", "voice_tone", "voice_rhythm", "voice_words", "forbidden", "auto_drafts"]
         widgets = {
             "sells": forms.Textarea(attrs={"rows": 3, "placeholder": PH["sells"]}),
             "buyers": forms.Textarea(attrs={"rows": 3, "placeholder": PH["buyers"]}),
@@ -84,3 +84,24 @@ class TextsForm(forms.Form):
             texts["carrossel"] = slides[:10]
         texts["legenda"], texts["hashtags"] = d["caption"], d["hashtags"]
         return texts
+
+
+class LeadForm(forms.ModelForm):
+    website = forms.CharField(required=False, widget=forms.TextInput(attrs={"tabindex": "-1", "autocomplete": "off"}))
+    accept = forms.BooleanField(label="Autorizo o contato por WhatsApp ou e-mail sobre esta oferta.")
+
+    class Meta:
+        model = CampaignLead
+        fields = ["name", "phone", "email", "message"]
+        widgets = {"message": forms.Textarea(attrs={"rows": 3, "placeholder": "Conte o que você procura (opcional)"}),
+                   "name": forms.TextInput(attrs={"autocomplete": "name"}),
+                   "phone": forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel",
+                                                   "placeholder": "(81) 99999-9999"})}
+
+    def clean_phone(self):
+        import re
+
+        digits = re.sub(r"\D", "", self.cleaned_data["phone"])
+        if not 10 <= len(digits) <= 13:
+            raise forms.ValidationError("Informe um WhatsApp com DDD.")
+        return self.cleaned_data["phone"].strip()

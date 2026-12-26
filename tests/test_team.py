@@ -155,6 +155,7 @@ class TimeDeMarketingTests(TestCase):
         self.assertEqual(self.client.get(reverse("team:campaign", args=[camp.pk])).status_code, 404)
 
 
+@override_settings(TEAM_LOCAL_AI=False)
 class MidiaDoTimeTests(TestCase):
     def test_motion_e_editor(self):
         company = make_company()
@@ -186,6 +187,7 @@ class MidiaDoTimeTests(TestCase):
         Publication  # noqa: B018 — import usado nos outros testes
 
 
+@override_settings(TEAM_LOCAL_AI=True)
 class IALocalTests(TestCase):
     """Whisper e Piper no próprio servidor quando não há OpenAI."""
 
@@ -221,3 +223,126 @@ class IALocalTests(TestCase):
         user = make_user("ti@e.com", company)
         self.client.force_login(user)
         self.assertContains(self.client.get(reverse("team:ti")), "Whisper rodando no próprio servidor")
+
+
+@override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+class ComercialEPaginaTests(TestCase):
+    def setUp(self):
+        from apps.artificial_intelligence.models import AIProviderConfig
+
+        self.company = make_company()
+        self.user = make_user("dono@e.com", self.company)
+        self.account = make_account(self.company)
+        AIProviderConfig.objects.create(company=None, provider="ollama", base_url="http://ollama:11434",
+                                        model="qwen2.5:3b", is_default=True)
+        self.client.force_login(self.user)
+
+    def _conv(self):
+        from django.utils import timezone
+
+        from apps.inbox.models import Conversation, DirectMessage
+
+        conv = Conversation.objects.create(company=self.company, social_account=self.account, participant_id="99",
+                                           participant_username="ana", last_inbound_at=timezone.now())
+        DirectMessage.objects.create(conversation=conv, text="Vocês abrem sábado?", from_me=False)
+        return conv
+
+    def test_direct_rascunho_e_envio(self):
+        from apps.team.models import SalesDraft
+
+        conv = self._conv()
+        captured = {}
+
+        def fake_run(company, user, feature, prompt, **k):
+            captured["prompt"] = prompt
+            return json.dumps({"resposta": "Abrimos sim, das 8h às 14h! Quer agendar?"})
+
+        with mock.patch("apps.artificial_intelligence.services.run", side_effect=fake_run):
+            self.client.post(reverse("team:comercial_action", args=["rascunho", conv.pk]))
+        self.assertIn("Vocês abrem sábado?", captured["prompt"])  # IA local: pode ler a conversa
+        draft = SalesDraft.objects.get(conversation=conv)
+        page = self.client.get(reverse("team:comercial") + "?aba=direct")
+        self.assertContains(page, "Abrimos sim")
+        with mock.patch("apps.inbox.messaging.send_text", return_value={"message_id": "m1"}) as send:
+            self.client.post(reverse("team:comercial_action", args=["enviar", draft.pk]),
+                             {"text": "Abrimos sim! Quer agendar?"})
+        send.assert_called_once()
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, "enviada")
+        self.assertEqual(conv.messages.filter(from_me=True).count(), 1)
+        self.assertNotContains(self.client.get(reverse("team:comercial") + "?aba=direct"), "Abrimos sim")
+
+    def test_provedor_externo_nao_le_mensagem(self):
+        from apps.artificial_intelligence.models import AIProviderConfig
+
+        AIProviderConfig.objects.create(company=self.company, provider="openai", api_key="x", model="gpt")
+        conv = self._conv()
+        captured = {}
+
+        def fake_run(company, user, feature, prompt, **k):
+            captured["prompt"] = prompt
+            return json.dumps({"resposta": "Oi! Obrigado pelo contato, como posso ajudar?"})
+
+        with mock.patch("apps.artificial_intelligence.services.run", side_effect=fake_run):
+            from apps.team import sales
+
+            sales.draft_conversation(conv)
+        self.assertNotIn("sábado", captured["prompt"])
+
+    def test_preparo_automatico_no_webhook(self):
+        from apps.inbox.messaging import handle_incoming_message
+        from apps.team.models import BusinessBrief, SalesDraft
+
+        BusinessBrief.objects.create(company=self.company, auto_drafts=True)
+        with mock.patch("apps.artificial_intelligence.services.run",
+                        return_value=json.dumps({"resposta": "Oi! Te ajudo sim."})), \
+                self.captureOnCommitCallbacks(execute=True):
+            handle_incoming_message(self.account, "77", "Qual o valor?", "mid-1", username="bia")
+        self.assertEqual(SalesDraft.objects.get().text, "Oi! Te ajudo sim.")
+        self.assertEqual(SalesDraft.objects.get().status, "pronta")  # nunca envia sozinho
+
+    def test_formulario_da_pagina(self):
+        from apps.team.models import CampaignLead
+
+        camp = TeamCampaign.objects.create(company=self.company, title="Natal", goal="agenda",
+                                           texts={"pagina": {"titulo": "Natal no Salão"}})
+        url = f"/c/{camp.page_slug}/"
+        r = self.client.post(url, {"name": "Ana", "phone": "81999990000", "accept": "on"})
+        self.assertContains(r, "prévia")  # não publicada: não recebe contato
+        camp.page_published = True
+        camp.save()
+        self.client.logout()
+        self.assertContains(self.client.get(url), "Quero ser contatado")
+        r = self.client.post(url, {"name": "Ana", "phone": "123", "accept": "on"})
+        self.assertContains(r, "Informe um WhatsApp com DDD")
+        r = self.client.post(url, {"name": "Ana", "phone": "(81) 99999-0000", "accept": "on", "message": "Oi"})
+        self.assertRedirects(r, url + "?enviado=1#contato", fetch_redirect_response=False)
+        lead = CampaignLead.objects.get()
+        self.assertEqual((lead.campaign, lead.company, lead.consent), (camp, self.company, True))
+        self.assertEqual(lead.whatsapp_url, "https://wa.me/5581999990000")
+        self.client.post(url, {"name": "Robô", "phone": "81999990000", "accept": "on", "website": "spam"})
+        self.assertEqual(CampaignLead.objects.count(), 1)  # campo-isca
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("team:comercial") + "?aba=contatos")
+        self.assertContains(page, "Ana")
+        self.client.post(reverse("team:comercial_action", args=["contato", lead.pk]), {"status": "cliente"})
+        lead.refresh_from_db()
+        self.assertEqual(lead.status, "cliente")
+        csv = self.client.get(reverse("team:leads_csv"))
+        self.assertIn("Ana", csv.content.decode())
+
+    def test_trafego_sugere_impulsionar(self):
+        from apps.ads.models import AdAccount, AdsConnection
+
+        AdsConnection.objects.create(company=self.company, access_token="t")
+        AdAccount.objects.create(company=self.company, act_id="act_1", name="Conta", is_active=True,
+                                 social_account=self.account)
+        camp = TeamCampaign.objects.create(company=self.company, title="Natal", goal="mais seguidores no perfil",
+                                           texts=json.loads(PACKAGE))
+        pub = Publication.objects.create(company=self.company, social_account=self.account, post_type="REELS",
+                                         status=S.PUBLICADO, external_id="1799", caption="x")
+        CampaignPiece.objects.create(campaign=camp, kind="motion", status="aprovado", publication=pub)
+        page = self.client.get(reverse("team:campaign", args=[camp.pk]))
+        self.assertContains(page, reverse("ads:boost", args=["1799"]) + "?objective=OUTCOME_TRAFFIC")
+        r = self.client.get(reverse("ads:boost", args=["1799"]) + "?objective=OUTCOME_TRAFFIC&daily_budget=15&days=7")
+        self.assertEqual(r.context["form"]["objective"].value(), "OUTCOME_TRAFFIC")

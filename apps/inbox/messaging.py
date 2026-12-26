@@ -251,7 +251,20 @@ def handle_incoming_message(account, sender_id, text, mid, ts=None, username="",
         if rule.matches(text):
             return _fire(rule, source_id=mid, recipient=sender_id,
                          action=lambda r=rule: reply_in_conversation(conv, r.dm_text, automated=True))
+    _team_draft(conv)
     return None
+
+
+def _team_draft(conv):
+    """Time de marketing: o Comercial prepara a resposta para revisão (nunca envia sozinho)."""
+    try:
+        from apps.team.models import BusinessBrief
+        from apps.team.tasks import dispatch, sales_draft_task
+
+        if BusinessBrief.objects.filter(company=conv.company, auto_drafts=True).exists():
+            transaction.on_commit(lambda: dispatch(sales_draft_task, conv.pk))
+    except Exception:  # noqa: BLE001 — o atendimento não pode parar por causa do rascunho
+        logger.exception("Falha ao pedir rascunho do Comercial")
 
 
 def handle_comment(account, comment):

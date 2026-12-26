@@ -13,6 +13,13 @@ font-weight:700;padding:16px 30px;border-radius:999px;font-size:1.1rem;box-shado
 main{max-width:860px;margin:0 auto;padding:40px 22px}.benefits{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 .b{background:#fff;border-radius:18px;padding:20px;box-shadow:0 6px 20px rgba(15,23,42,.06);font-weight:600}.b:before{content:"✓";color:var(--a);margin-right:8px}
 .gal{display:flex;gap:12px;overflow-x:auto;margin-top:32px}.gal img{height:320px;border-radius:14px}
+.lead{background:#fff;border-radius:22px;padding:26px;margin-top:40px;box-shadow:0 10px 30px rgba(15,23,42,.08)}
+.lead h2{margin:0 0 6px;font-size:1.5rem}.lead p{margin:0 0 16px;opacity:.75}.lead label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
+.lead input,.lead textarea{width:100%;padding:12px 14px;border:1px solid #cbd5e1;border-radius:12px;font:inherit;background:#fff;color:inherit}
+.lead .chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:.85rem}.lead .chk input{width:auto;margin-top:3px}
+.lead button{margin-top:18px;width:100%;border:0;cursor:pointer;background:var(--p);color:#fff;font-weight:700;padding:15px;border-radius:999px;font-size:1.05rem}
+.err{color:#b91c1c;font-size:.85rem;margin-top:4px}.ok{background:#ecfdf5;color:#065f46;border-radius:14px;padding:16px;font-weight:600}
+.hp{position:absolute;left:-9999px;height:0;overflow:hidden}
 footer{text-align:center;padding:30px;font-size:.85rem;opacity:.7}.pv{background:#fef3c7;color:#92400e;text-align:center;padding:8px;font-size:.85rem}
 </style></head><body>
 {% if preview %}<div class="pv">Prévia: esta página ainda não está no ar. Aprove a peça "Página" na campanha para publicar.</div>{% endif %}
@@ -21,6 +28,20 @@ footer{text-align:center;padding:30px;font-size:.85rem;opacity:.7}.pv{background
   {% if cta_url %}<a class="btn" href="{{ cta_url }}" target="_blank" rel="noopener">{{ page.chamada|default:"Quero saber mais" }}</a>{% endif %}</section>
 <main>{% if page.beneficios %}<div class="benefits">{% for b in page.beneficios %}<div class="b">{{ b }}</div>{% endfor %}</div>{% endif %}
   {% if images %}<div class="gal">{% for a in images %}<img src="{{ a.file.url }}" alt="{{ c.title }}" loading="lazy">{% endfor %}</div>{% endif %}
-  {% if cta_url %}<p style="text-align:center"><a class="btn" href="{{ cta_url }}" target="_blank" rel="noopener">{{ page.chamada|default:"Quero saber mais" }}</a></p>{% endif %}</main>
+  {% if cta_url %}<p style="text-align:center"><a class="btn" href="{{ cta_url }}" target="_blank" rel="noopener">{{ page.chamada|default:"Quero saber mais" }}</a></p>{% endif %}
+  <section class="lead" id="contato">
+    {% if sent %}<div class="ok">Recebemos seu contato! Em breve {{ company.trade_name }} fala com você. 💬</div>
+    {% else %}<h2>Quer que a gente fale com você?</h2><p>Deixe seu contato e {{ company.trade_name }} responde rapidinho.</p>
+    <form method="post" novalidate>{% csrf_token %}
+      {% for e in form.non_field_errors %}<div class="err">{{ e }}</div>{% endfor %}
+      <label for="id_name">Nome</label>{{ form.name }}{% for e in form.name.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      <label for="id_phone">WhatsApp</label>{{ form.phone }}{% for e in form.phone.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      <label for="id_email">E-mail (opcional)</label>{{ form.email }}{% for e in form.email.errors %}<div class="err">{{ e }}</div>{% endfor %}
+      <label for="id_message">Mensagem (opcional)</label>{{ form.message }}
+      <div class="hp" aria-hidden="true">{{ form.website }}</div>
+      <label class="chk">{{ form.accept }} <span>{{ form.accept.label }} Seus dados ficam só com {{ company.trade_name }}.</span></label>{% for e in form.accept.errors %}<div class="err">Marque para continuar.</div>{% endfor %}
+      <button type="submit">Quero ser contatado</button>
+    </form>{% endif %}
+  </section></main>
 <footer>{{ company.trade_name }}{% if company.city %} · {{ company.city }}{% if company.state %}/{{ company.state }}{% endif %}{% endif %}</footer>
 </body></html>
