@@ -13,5 +13,8 @@ urlpatterns = [
     path("pecas/<int:pk>/<slug:op>/", views.piece_action, name="piece_action"),
     path("comercial/", views.comercial, name="comercial"),
     path("comercial/<int:pk>/sugerir/", views.suggest_reply, name="suggest_reply"),
+    path("comercial/contatos.csv", views.leads_csv, name="leads_csv"),
+    path("comercial/<slug:op>/", views.comercial_action, name="comercial_action"),
+    path("comercial/<slug:op>/<int:pk>/", views.comercial_action, name="comercial_action"),
     path("ti/", views.ti, name="ti"),
 ]

@@ -39,6 +39,9 @@ class BusinessBrief(TimeStampedModel):
                                    help_text="Jeitos de falar que são a cara da marca.")
     forbidden = models.TextField("o que não pode dizer", blank=True,
                                  help_text="Promessas, gírias, preços, nomes de concorrentes, termos proibidos…")
+    auto_drafts = models.BooleanField("Comercial prepara respostas sozinho", default=True,
+                                      help_text="A cada mensagem nova no direct, o Comercial deixa uma resposta pronta "
+                                                "para você revisar e enviar.")
     updated_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
@@ -156,3 +159,59 @@ class CampaignPiece(TimeStampedModel):
         for k, v in fields.items():
             setattr(self, k, v)
         self.save()
+
+
+class CampaignLead(TimeStampedModel):
+    """Contato deixado no formulário da página da campanha."""
+
+    class Status(models.TextChoices):
+        NOVO = "novo", "Novo"
+        CONTATADO = "contatado", "Em contato"
+        CLIENTE = "cliente", "Virou cliente"
+        PERDIDO = "perdido", "Não fechou"
+
+    company = models.ForeignKey("companies.Company", on_delete=models.CASCADE, related_name="campaign_leads")
+    campaign = models.ForeignKey(TeamCampaign, null=True, on_delete=models.SET_NULL, related_name="leads")
+    name = models.CharField("nome", max_length=120)
+    phone = models.CharField("WhatsApp", max_length=30)
+    email = models.EmailField("e-mail", blank=True)
+    message = models.TextField("mensagem", blank=True, max_length=1000)
+    consent = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.NOVO)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "contato da campanha"
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def whatsapp_url(self):
+        import re
+
+        digits = re.sub(r"\D", "", self.phone)
+        if digits and not digits.startswith("55") and len(digits) <= 11:
+            digits = "55" + digits
+        return f"https://wa.me/{digits}" if digits else ""
+
+
+class SalesDraft(TimeStampedModel):
+    """Resposta preparada pelo Comercial para um direct ou comentário; só sai com o seu ok."""
+
+    class Status(models.TextChoices):
+        PRONTA = "pronta", "Pronta"
+        ENVIADA = "enviada", "Enviada"
+        DESCARTADA = "descartada", "Descartada"
+
+    company = models.ForeignKey("companies.Company", on_delete=models.CASCADE, related_name="sales_drafts")
+    conversation = models.ForeignKey("inbox.Conversation", null=True, blank=True, on_delete=models.CASCADE,
+                                     related_name="sales_drafts")
+    comment = models.ForeignKey("inbox.InstagramComment", null=True, blank=True, on_delete=models.CASCADE,
+                                related_name="sales_drafts")
+    text = models.TextField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PRONTA)
+    sent_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]

@@ -61,7 +61,7 @@
           <span class="badge {% if p.status == 'aprovado' %}bg-emerald-50 text-emerald-700{% elif p.status == 'pronto' %}bg-blue-50 text-blue-700{% elif p.status == 'erro' %}bg-red-50 text-red-700{% elif p.status == 'gerando' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800{% endif %}">{% if p.status == 'gerando' %}<i data-lucide="loader" class="h-3 w-3 animate-spin"></i> {% endif %}{{ p.get_status_display }}</span></div>
         {% if p.kind == 'motion' or p.kind == 'editado' %}
           {% for a in p.assets.all %}{% if a.is_video %}<video src="{{ a.file.url }}" controls playsinline class="aspect-[9/16] max-h-96 w-full rounded-xl bg-black object-contain"></video>{% endif %}{% endfor %}
-          {% if p.kind == 'editado' and p.data.duration %}<p class="muted mt-1 text-xs">{{ p.data.segments }} trecho(s) · {{ p.data.silence_removed }}s de silêncio cortados · {{ p.data.duration }}s{% if not p.data.captions_available %} · sem legenda da fala (configure a OpenAI){% endif %}</p>{% endif %}
+          {% if p.kind == 'editado' and p.data.duration %}<p class="muted mt-1 text-xs">{{ p.data.segments }} trecho(s) · {{ p.data.silence_removed }}s de silêncio cortados · {{ p.data.duration }}s{% if not p.data.captions_available %} · sem legenda da fala (veja a Cara da TI){% endif %}</p>{% endif %}
           {% if p.kind == 'motion' and p.data.duration %}<p class="muted mt-1 text-xs">{{ p.data.duration }}s · {% if p.data.narration %}com narração{% else %}sem narração{% endif %} · trilha original</p>{% endif %}
         {% elif p.kind == 'carrossel' or p.kind == 'post' %}
           <div class="flex gap-2 overflow-x-auto">{% for a in p.assets.all %}<img src="{{ a.file.url }}" alt="" class="h-48 rounded-lg">{% endfor %}</div>
@@ -71,7 +71,7 @@
           {% if c.page_published %}<span class="badge ml-1 bg-emerald-50 text-emerald-700">no ar</span>{% endif %}
         {% elif p.kind == 'anuncio' %}
           <p class="text-sm"><b>{{ c.texts.anuncio.titulo }}</b></p><p class="text-sm">{{ c.texts.anuncio.texto }}</p><p class="muted text-xs">Botão: {{ c.texts.anuncio.chamada }}</p>
-          {% if p.status == 'aprovado' %}<a href="{% url 'ads:boost_pick' %}" class="mt-2 inline-block text-sm text-axion">Impulsionar o Reels quando publicar →</a>{% endif %}
+          {% if p.status == 'aprovado' %}<p class="muted mt-2 text-xs">O Tráfego libera o impulsionamento quando as peças forem publicadas (veja ao lado).</p>{% endif %}
         {% elif p.kind == 'email' %}
           <p class="text-sm"><b>{{ c.texts.email.assunto }}</b></p><p class="text-sm whitespace-pre-line">{{ c.texts.email.texto|truncatechars:400 }}</p>
         {% endif %}
@@ -114,6 +114,24 @@
     <p class="text-sm">Formato principal: <b>{{ c.strategy.main_format }}</b></p>
     <p class="muted mt-1 text-xs">As peças aprovadas entram nos próximos melhores horários da conta.</p></section>{% endif %}
 
+
+  <section class="card card-pad"><h2 class="mb-2 font-bold"><i data-lucide="megaphone" class="inline h-4 w-4 text-axion"></i> Tráfego</h2>
+    {% if not traffic.connected %}<p class="muted text-sm">Conecte a conta de anúncios para impulsionar as peças.</p>
+      <a href="{% url 'ads:dashboard' %}" class="mt-2 inline-block text-sm text-axion">Conectar anúncios →</a>
+    {% elif traffic.boostable %}
+      <p class="muted mb-2 text-xs">Sugestão: R$ {{ traffic.plan.daily_budget }}/dia por {{ traffic.plan.days }} dias{% if traffic.plan.city %}, público de {{ traffic.plan.city }}{% endif %}. Você confirma valor e público antes de qualquer cobrança.</p>
+      <ul class="space-y-2 text-sm">{% for b in traffic.boostable %}<li class="flex items-center justify-between gap-2"><span>{{ b.pub.get_post_type_display }} · {{ b.pub.published_at|date:"d/m" }}</span>
+        {% if traffic.can_manage %}<a href="{{ b.url }}" class="btn-secondary btn-sm">Impulsionar</a>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted text-sm">Quando uma peça aprovada for publicada, ela aparece aqui para impulsionar.</p>{% endif %}
+    {% if traffic.ads %}<div class="mt-3 border-t pt-3 dark:border-slate-800"><p class="mb-1 text-xs font-bold">Resultados</p>
+      {% for a in traffic.ads %}<p class="text-xs">{{ a.objective_label }} · {% if a.is_active %}ativo{% else %}{{ a.status|lower }}{% endif %} · R$ {{ a.spend|default:0|floatformat:2 }} gastos · {{ a.results|default:0 }} resultado{{ a.results|default:0|pluralize }} · {{ a.reach|default:0 }} pessoas</p>{% endfor %}
+      <a href="{% url 'ads:dashboard' %}" class="mt-1 inline-block text-xs text-axion">Ver no painel de anúncios →</a></div>{% endif %}
+  </section>
+
+  {% if c.page_published or leads_count %}<section class="card card-pad"><h2 class="mb-2 font-bold"><i data-lucide="contact" class="inline h-4 w-4 text-axion"></i> Contatos da página</h2>
+    {% for x in leads %}<p class="text-sm"><b>{{ x.name }}</b> · {{ x.phone }} <span class="muted text-xs">{{ x.created_at|date:"d/m H:i" }}</span></p>
+    {% empty %}<p class="muted text-sm">Nenhum contato ainda. Divulgue o link da página na bio e nos stories.</p>{% endfor %}
+    {% if leads_count %}<a href="{% url 'team:comercial' %}?aba=contatos" class="mt-2 inline-block text-xs text-axion">Ver todos ({{ leads_count }}) →</a>{% endif %}</section>{% endif %}
   {% if texts_form %}<section class="card card-pad"><details><summary class="cursor-pointer font-bold">Editar textos do Copywriter</summary>
     <form method="post" action="{% url 'team:campaign_action' c.pk 'textos' %}" class="mt-3 space-y-3">{% csrf_token %}
       {% for f in texts_form %}<div><label class="mb-1 block text-sm">{{ f.label }}</label>{{ f }}</div>{% endfor %}
