@@ -3,6 +3,8 @@ import re
 from django import forms
 from django.utils.text import slugify
 
+from apps.core.widgets import PrivateFileInput
+
 from .models import Company, Membership
 from .roles import ROLE_CHOICES
 
@@ -61,6 +63,10 @@ class CompanyInfoForm(forms.ModelForm):
         return tz
 
 
+class LogoInput(PrivateFileInput):
+    clear_checkbox_label = "Remover logotipo"
+
+
 class BrandForm(forms.ModelForm):
     class Meta:
         model = Company
@@ -68,6 +74,7 @@ class BrandForm(forms.ModelForm):
                   "heading_font", "body_font", "brand_voice", "default_hashtags"]
         widgets = {f: forms.TextInput(attrs={"type": "color"}) for f in
                    ["primary_color", "secondary_color", "accent_color", "dark_color", "light_color"]}
+        widgets["logo"] = LogoInput(attrs={"accept": "image/*"})
 
     def clean(self):
         data = super().clean()

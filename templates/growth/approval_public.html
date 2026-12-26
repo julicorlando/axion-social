@@ -1,4 +1,5 @@
 {% extends "base_public.html" %}
+{% load axion %}
 {% block title %}Aprovar publicação{% endblock %}
 {% block content %}
 <div class="min-h-screen bg-slate-50 dark:bg-slate-950">
@@ -7,8 +8,8 @@
     <div class="card overflow-hidden">
       <div class="p-3 text-sm font-semibold">{{ pub.title }} <span class="badge ml-1 bg-slate-100 dark:bg-slate-800">{{ pub.get_post_type_display }}</span></div>
       <div class="flex snap-x snap-mandatory overflow-x-auto bg-slate-900">{% for m in media %}
-        {% if m.is_video %}<video src="{{ m.file.url }}" controls playsinline class="w-full shrink-0 snap-center"></video>
-        {% else %}<img src="{{ m.file.url }}" class="w-full shrink-0 snap-center object-contain" alt="{{ m.title }}">{% endif %}{% endfor %}</div>
+        {% if m.is_video %}<video src="{% signed_media m %}" controls playsinline class="w-full shrink-0 snap-center"></video>
+        {% else %}<img src="{% signed_media m %}" class="w-full shrink-0 snap-center object-contain" alt="{{ m.title }}">{% endif %}{% endfor %}</div>
       {% if media|length > 1 %}<p class="p-2 text-center text-xs text-slate-500">Deslize para ver os {{ media|length }} itens</p>{% endif %}
       {% if pub.full_caption %}<div class="whitespace-pre-line p-4 text-sm">{{ pub.full_caption }}</div>{% endif %}
       {% if pub.scheduled_at %}<div class="border-t border-slate-100 p-3 text-sm text-slate-500 dark:border-slate-800">Data prevista: {{ pub.scheduled_at|date:"d/m/Y H:i" }}</div>{% endif %}

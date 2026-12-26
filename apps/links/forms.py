@@ -6,6 +6,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, ImageSequence, UnidentifiedImageError
 
+from apps.core.widgets import PrivateFileInput
+
 from .models import LinkAd, LinkItem, LinkProfile, LinksSettings, validate_link_slug
 
 MAX_IMAGE = 4 * 1024 * 1024
@@ -138,7 +140,8 @@ class ProfileForm(forms.ModelForm):
     class Meta:
         model = LinkProfile
         fields = ["title", "bio", "instagram", "avatar", "theme", "button_style", "accent_color", "slug"]
-        widgets = {"accent_color": forms.TextInput(attrs={"type": "color"}), "bio": forms.Textarea(attrs={"rows": 2})}
+        widgets = {"accent_color": forms.TextInput(attrs={"type": "color"}), "bio": forms.Textarea(attrs={"rows": 2}),
+                   "avatar": PrivateFileInput(attrs={"accept": "image/*"})}
 
     def clean_avatar(self):
         return clean_image(self.cleaned_data.get("avatar"), (512, 512))
@@ -155,7 +158,8 @@ class LinkItemForm(forms.ModelForm):
     class Meta:
         model = LinkItem
         fields = ["label", "url", "icon", "highlight", "image"]
-        widgets = {"url": forms.URLInput(attrs={"placeholder": "https://"})}
+        widgets = {"url": forms.URLInput(attrs={"placeholder": "https://"}),
+                   "image": PrivateFileInput(attrs={"accept": "image/*"})}
 
     def clean_image(self):
         return clean_image(self.cleaned_data.get("image"), (900, 900))
@@ -174,7 +178,8 @@ class AdForm(forms.ModelForm):
     class Meta:
         model = LinkAd
         fields = ["name", "title", "text", "image", "url", "cta", "placement", "weight", "active", "starts_at", "ends_at"]
-        widgets = {"starts_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+        widgets = {"image": PrivateFileInput(attrs={"accept": "image/*"}),
+                   "starts_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
                    "ends_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
 
     def clean_image(self):

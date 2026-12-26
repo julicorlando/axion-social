@@ -407,7 +407,9 @@ def public_page(request, slug):
                                level="success")
             return redirect(f"/c/{slug}/?enviado=1#contato")
     piece = c.pieces.filter(kind=K.CARROSSEL, status__in=[ST.PRONTO, ST.APROVADO]).first()
-    images = list(piece.assets.all()[:6]) if piece else []
+    from apps.media_library.services import signed_media_url
+
+    images = [signed_media_url(a, "original") for a in piece.assets.all()[:6]] if piece else []
     return render(request, "team/public_page.html", {"c": c, "company": company, "page": page, "cta_url": cta_url,
                                                      "images": images, "preview": not c.page_published,
                                                      "form": form, "sent": sent})

@@ -1,4 +1,5 @@
-{% extends "base.html" %}{% load static %}
+{% extends "base.html" %}
+{% load axion %}{% load static %}
 {% block title %}{% if pub %}Editar publicação{% else %}Criar publicação{% endif %}{% endblock %}
 {% block content %}
 <div class="mb-6 flex items-center gap-3">
@@ -86,7 +87,7 @@
       <div><label class="mb-1.5 block" for="id_timezone">Fuso horário</label>{{ form.timezone }}{% for e in form.timezone.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
       {% if best_slots %}<div class="sm:col-span-3 flex flex-wrap items-center gap-2 text-sm"><span class="text-slate-500"><i data-lucide="clock-3" class="inline h-4 w-4"></i> {% if best_from_data %}Melhores horários da sua conta:{% else %}Sugestão (referência geral, ainda sem dados suficientes da conta):{% endif %}</span>
         {% for s in best_slots %}<button type="button" class="badge cursor-pointer bg-axion-50 text-axion hover:bg-axion-100" onclick="document.getElementById('id_date').value='{{ s.date }}';document.getElementById('id_time').value='{{ s.time }}'">{{ s.label }}</button>{% endfor %}</div>{% endif %}
-      {{ form.cover_id }}{% if cover %}<div class="sm:col-span-3 flex items-center gap-3 text-sm"><img src="{{ cover.thumbnail.url|default:cover.file.url }}" class="h-16 w-9 rounded object-cover" alt=""> Capa do Reels selecionada</div>{% endif %}
+      {{ form.cover_id }}{% if cover %}<div class="sm:col-span-3 flex items-center gap-3 text-sm"><img src="{% if cover.thumbnail %}{% media_url cover "thumb" %}{% else %}{% media_url cover %}{% endif %}" class="h-16 w-9 rounded object-cover" alt=""> Capa do Reels selecionada</div>{% endif %}
       <div class="sm:col-span-3"><label class="mb-1.5 block" for="id_internal_notes">Observações internas</label>{{ form.internal_notes }}</div>
     </div>
   </div>

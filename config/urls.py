@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from apps.companies import views as company_views
 from apps.growth import views as growth_views
 from apps.team import views as team_views
 
@@ -32,6 +33,7 @@ urlpatterns = [
     path("l/", include("apps.links.urls")),
     path("time/", include("apps.team.urls")),
     path("c/<slug:slug>/", team_views.public_page, name="team_public_page"),
+    path("marca/<slug:slug>/logo/", company_views.public_logo, name="company_public_logo"),
     path("trafego/", include("apps.ads.urls")),
     path("bio/<slug:slug>/", growth_views.bio_public, name="bio_public"),
     path("bio/<slug:slug>/l/<int:pk>/", growth_views.bio_click, name="bio_click"),

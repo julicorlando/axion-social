@@ -1,0 +1,4 @@
+{% if widget.is_initial %}<p class="mb-1 text-xs text-slate-500">Já existe um arquivo enviado.{% if not widget.required %}
+<label class="ml-2 inline-flex items-center gap-1"><input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}"{% if widget.attrs.disabled %} disabled{% endif %}> {{ widget.clear_checkbox_label }}</label>{% endif %}</p>
+<p class="mb-1 text-xs text-slate-500">{{ widget.input_text }}:</p>{% endif %}
+<input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>
