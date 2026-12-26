@@ -5,6 +5,7 @@ import re
 from datetime import timedelta
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -23,9 +24,22 @@ class TeamError(Exception):
     pass
 
 
-def brief_of(company):
-    brief, _ = BusinessBrief.objects.get_or_create(company=company)
+def general_brief(company):
+    brief, _ = BusinessBrief.objects.get_or_create(company=company, social_account=None)
     return brief
+
+
+def account_brief(company, account):
+    """Ficha própria da conta (None se ainda não foi preenchida)."""
+    if account is None:
+        return None
+    b = BusinessBrief.objects.filter(company=company, social_account=account).first()
+    return b if b and b.answered else None
+
+
+def brief_of(company, account=None):
+    """Ficha que vale para a conta: a dela, se preenchida; senão a geral da empresa."""
+    return account_brief(company, account) or general_brief(company)
 
 
 def _json(text):
@@ -42,8 +56,8 @@ def _json(text):
     raise TeamError("A IA respondeu num formato inesperado. Tente de novo.")
 
 
-def ask(company, user, feature, prompt, max_tokens=1800):
-    brief = brief_of(company).as_prompt()
+def ask(company, user, feature, prompt, max_tokens=1800, account=None):
+    brief = brief_of(company, account).as_prompt()
     try:
         out = ai.run(company, user, feature, f"{brief}\n\n{prompt}" if brief else prompt, max_tokens=max_tokens)
     except ai.AIUnavailable as exc:
@@ -83,7 +97,10 @@ def find_champions(campaign, limit=12, days=120):
     client = GraphClient.for_account(acc)
     since = timezone.now() - timedelta(days=days)
     found, errors = [], []
-    competitors = list(Competitor.objects.filter(company=campaign.company)[:15])
+    qs = Competitor.objects.filter(company=campaign.company)
+    if campaign.social_account_id:
+        qs = qs.filter(Q(social_account=campaign.social_account) | Q(social_account__isnull=True))
+    competitors = list(qs[:15])
     for comp in competitors:
         try:
             data = client.get(acc.external_id, fields=SPY_FIELDS.format(u=comp.username.strip().lstrip("@").lower()))
@@ -121,7 +138,7 @@ def youtube_champions(campaign, limit=6):
     key = getattr(settings, "YOUTUBE_API_KEY", "")
     if not key:
         return []
-    brief = brief_of(campaign.company)
+    brief = brief_of(campaign.company, campaign.social_account)
     query = " ".join(filter(None, [(brief.sells or campaign.goal)[:60], campaign.company.city]))
     try:
         res = request("GET", "https://www.googleapis.com/youtube/v3/search", params={
@@ -155,7 +172,8 @@ def study_champions(campaign, user):
         return ""
     sample = [{k: c.get(k) for k in ("account", "type", "likes", "comments", "rate", "caption")}
               for c in campaign.champions[:8]]
-    data = ask(campaign.company, user, "time_espiao", f"""Você é o Espião do time de marketing.
+    data = ask(campaign.company, user, "time_espiao", account=campaign.social_account,
+               prompt=f"""Você é o Espião do time de marketing.
 Estes são os posts com mais interações dos concorrentes (JSON): {json.dumps(sample, ensure_ascii=False)}
 Objetivo da campanha: {campaign.goal}
 Responda SOMENTE com JSON: {{"padroes": ["...até 5 padrões que se repetem nos campeões (gancho, formato, tema)"],
@@ -187,7 +205,8 @@ def plan_strategy(campaign):
 # Copywriter -----------------------------------------------------------------
 
 def write_hooks(campaign, user):
-    data = ask(campaign.company, user, "time_ganchos", f"""Você é o Copywriter do time de marketing.
+    data = ask(campaign.company, user, "time_ganchos", account=campaign.social_account,
+               prompt=f"""Você é o Copywriter do time de marketing.
 Campanha: {campaign.title}. Objetivo: {campaign.goal}
 {('O que os posts campeões ensinam:' + chr(10) + campaign.research) if campaign.research else ''}
 Crie 3 começos (ganchos) diferentes para os primeiros 3 segundos de um Reels, no jeito de falar da marca.
@@ -206,7 +225,8 @@ def write_package(campaign, user):
     """Roteiro + legenda + carrossel + página + anúncio + e-mail a partir do começo escolhido."""
     company = campaign.company
     contact = company.whatsapp or company.phone or company.website or ""
-    data = ask(company, user, "time_roteiro", f"""Você é o Copywriter do time de marketing.
+    data = ask(company, user, "time_roteiro", account=campaign.social_account,
+               prompt=f"""Você é o Copywriter do time de marketing.
 Campanha: {campaign.title}. Objetivo: {campaign.goal}
 Começo escolhido (use exatamente como primeira cena): "{campaign.hook}"
 Contato para a chamada final: {contact or 'direct do Instagram'}
@@ -233,7 +253,7 @@ O carrossel deve ter de 5 a 7 slides: o primeiro é a capa com o começo escolhi
     return data
 
 
-def suggest_reply(company, user, comment_text, username=""):
+def suggest_reply(company, user, comment_text, username="", account=None):
     """Agente Comercial: resposta curta para um comentário, levando ao direct/WhatsApp.
 
     Sem ``comment_text`` (provedor externo: o texto do cliente não sai do servidor), escreve um agradecimento.
@@ -246,7 +266,7 @@ def suggest_reply(company, user, comment_text, username=""):
         context = "Uma pessoa comentou em um post da marca."
         task = ("Escreva um agradecimento público curto (até 160 caracteres), no jeito da marca, convidando para "
                 "chamar no direct se quiser saber mais.")
-    data = ask(company, user, "time_comercial", f"""Você é o Comercial do time de marketing.
+    data = ask(company, user, "time_comercial", account=account, prompt=f"""Você é o Comercial do time de marketing.
 {context}
 {task} Não invente preços nem prazos.
 Responda SOMENTE com JSON: {{"resposta": "..."}}""", max_tokens=300)

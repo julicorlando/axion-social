@@ -24,9 +24,15 @@ AGENTS = [
 
 
 class BusinessBrief(TimeStampedModel):
-    """Ficha do negócio: respostas às 5 perguntas do Diretor, usadas por todos os agentes."""
+    """Ficha do negócio: respostas às 5 perguntas do Diretor, usadas por todos os agentes.
 
-    company = models.OneToOneField("companies.Company", on_delete=models.CASCADE, related_name="business_brief")
+    Uma ficha geral da empresa (``social_account`` vazio) e, opcionalmente, uma por conta do Instagram.
+    A ficha da conta vale para as campanhas e o atendimento dela; sem ela, vale a geral.
+    """
+
+    company = models.ForeignKey("companies.Company", on_delete=models.CASCADE, related_name="business_briefs")
+    social_account = models.ForeignKey("social_accounts.SocialAccount", null=True, blank=True, on_delete=models.CASCADE,
+                                       related_name="business_briefs")
     sells = models.TextField("o que você vende", blank=True,
                              help_text="Produtos ou serviços, faixa de preço e o que mais sai.")
     buyers = models.TextField("como seus clientes compram", blank=True,
@@ -46,6 +52,11 @@ class BusinessBrief(TimeStampedModel):
 
     class Meta:
         verbose_name = "ficha do negócio"
+        constraints = [
+            models.UniqueConstraint(fields=["company", "social_account"], name="team_brief_por_conta"),
+            models.UniqueConstraint(fields=["company"], condition=models.Q(social_account__isnull=True),
+                                    name="team_brief_geral"),
+        ]
 
     @property
     def answered(self):

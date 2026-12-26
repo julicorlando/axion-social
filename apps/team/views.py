@@ -46,7 +46,7 @@ def _agent_status(company, brief, campaigns):
 @company_required("ai.use")
 def home(request):
     company = request.company
-    brief = brain.brief_of(company)
+    brief = brain.general_brief(company)
     campaigns = list(TeamCampaign.objects.filter(company=company).prefetch_related("pieces")[:20])
     status = _agent_status(company, brief, campaigns)
     agents = [{"key": k, "name": n, "icon": i, "desc": d, "status": status.get(k, "parado")} for k, n, i, d in AGENTS]
@@ -54,18 +54,51 @@ def home(request):
                                               "health": [c for c in health.checks(company) if not c["ok"]][:4]})
 
 
+def _accounts(company):
+    from apps.social_accounts.models import SocialAccount
+
+    return list(SocialAccount.objects.filter(company=company).order_by("username"))
+
+
 @company_required("ai.use")
 def brief(request):
-    obj = brain.brief_of(request.company)
-    form = BriefForm(request.POST or None, instance=obj)
+    from .models import BusinessBrief
+
+    company = request.company
+    accounts = _accounts(company)
+    conta = request.GET.get("conta") or request.POST.get("conta") or ""
+    account = next((a for a in accounts if str(a.pk) == conta), None)
+    general = brain.general_brief(company)
+    if account:
+        obj = BusinessBrief.objects.filter(company=company, social_account=account).first() or \
+            BusinessBrief(company=company, social_account=account)
+    else:
+        obj = general
+    if request.method == "POST" and account and request.POST.get("remover"):
+        if obj.pk:
+            obj.delete()
+            log_action("team.brief_removed", request=request, data={"account": account.username})
+        messages.success(request, f"@{account.username} volta a usar a ficha geral.")
+        return redirect(f"{reverse('team:brief')}?conta={account.pk}")
+    initial = None
+    if account and not obj.pk and request.GET.get("copiar"):
+        initial = {f: getattr(general, f) for f in BriefForm.Meta.fields}
+    form = BriefForm(request.POST or None, instance=obj, initial=initial)
     if request.method == "POST" and form.is_valid():
         b = form.save(commit=False)
-        b.updated_by = request.user
+        b.company, b.social_account, b.updated_by = company, account, request.user
         b.save()
         log_action("team.brief_saved", request=request, obj=b)
-        messages.success(request, "Ficha do negócio salva. Todos os agentes vão usar essas respostas.")
-        return redirect(request.POST.get("next") or "team:home")
-    return render(request, "team/brief.html", {"form": form, "brief": obj, "next": request.GET.get("next", "")})
+        who = f"@{account.username}" if account else "todas as contas sem ficha própria"
+        messages.success(request, f"Ficha salva. Os agentes vão usar essas respostas para {who}.")
+        return redirect(request.POST.get("next") or f"{reverse('team:brief')}?conta={conta}")
+    own = {b.social_account_id: b for b in BusinessBrief.objects.filter(company=company, social_account__isnull=False)}
+    tabs = [{"key": "", "label": "Geral", "brief": general, "own": True}] + [
+        {"key": str(a.pk), "label": f"@{a.username}", "brief": own.get(a.pk),
+         "own": bool(own.get(a.pk) and own[a.pk].answered)} for a in accounts]
+    return render(request, "team/brief.html", {"form": form, "brief": obj, "account": account, "tabs": tabs,
+                                               "conta": conta, "general": general,
+                                               "next": request.GET.get("next", "")})
 
 
 @company_required("ai.use")
@@ -80,7 +113,7 @@ def campaign_new(request):
         dispatch(spy_task, c.pk, request.user.pk)
         messages.info(request, "O Espião começou a estudar os concorrentes. Em instantes os 3 começos aparecem aqui.")
         return redirect("team:campaign", pk=c.pk)
-    return render(request, "team/campaign_new.html", {"form": form, "brief": brain.brief_of(company)})
+    return render(request, "team/campaign_new.html", {"form": form, "brief": brain.general_brief(company)})
 
 
 def _campaign(request, pk):
@@ -92,7 +125,7 @@ def _steps(c):
     order = ["espiao", "roteiro", "producao", "aprovacao", "pronto"]
     cur = order.index(c.stage) + 1 if c.stage in order else 1
     labels = ["Diretor", "Espião", "Copywriter", "Produção", "Aprovação", "Pronto"]
-    done_diretor = brain.brief_of(c.company).complete
+    done_diretor = brain.brief_of(c.company, c.social_account).complete
     out = []
     for i, label in enumerate(labels):
         state = ("done" if done_diretor else "todo") if i == 0 else \
@@ -114,7 +147,8 @@ def campaign(request, pk):
            "texts_form": TextsForm(initial=TextsForm.initial_from(c.texts or {})) if c.texts else None,
            "steps": _steps(c),
            "page_url": request.build_absolute_uri(f"/c/{c.page_slug}/"),
-           "leads": c.leads.all()[:5], "leads_count": c.leads.count()}
+           "leads": c.leads.all()[:5], "leads_count": c.leads.count(),
+           "brief_own": bool(brain.account_brief(c.company, c.social_account))}
     ctx.update(_traffic(request, c, pieces))
     return render(request, "team/campaign.html", ctx)
 
@@ -249,7 +283,7 @@ def comercial(request):
         cm.draft = by_comment.get(cm.pk)
     tab = request.GET.get("aba") or ("direct" if convs else "comentarios" if comments else "contatos")
     leads = CampaignLead.objects.filter(company=company).select_related("campaign")[:100]
-    brief = BusinessBrief.objects.filter(company=company).first()
+    brief = BusinessBrief.objects.filter(company=company, social_account__isnull=True).first()
     return render(request, "team/comercial.html", {
         "convs": convs, "comments": comments, "leads": leads, "tab": tab,
         "lead_statuses": CampaignLead.Status.choices, "auto_drafts": bool(brief and brief.auto_drafts),
@@ -278,7 +312,7 @@ def comercial_action(request, op, pk=0):
         elif op == "descartar":
             SalesDraft.objects.filter(pk=pk, company=company).update(status=SalesDraft.Status.DESCARTADA)
         elif op == "automatico":
-            brief = brain.brief_of(company)
+            brief = brain.general_brief(company)
             brief.auto_drafts = request.POST.get("on") == "1"
             brief.save(update_fields=["auto_drafts", "updated_at"])
         elif op == "contato":

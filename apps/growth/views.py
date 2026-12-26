@@ -258,6 +258,11 @@ def competitor_list(request):
         if pk := request.POST.get("delete"):
             Competitor.objects.filter(company=company, pk=pk).delete()
             return redirect("growth:competitors")
+        if pk := request.POST.get("set_account"):
+            acc = request.POST.get("social_account") or 0
+            Competitor.objects.filter(company=company, pk=pk).update(
+                social_account=SocialAccount.objects.filter(company=company, pk=acc).first())
+            return redirect("growth:competitors")
         if request.POST.get("refresh"):
             n = competitors.refresh_all(company)
             messages.success(request, f"{n} perfil(is) atualizado(s).")
@@ -272,6 +277,10 @@ def competitor_list(request):
                 messages.error(request, "Limite de 10 concorrentes.")
             else:
                 comp, _ = Competitor.objects.get_or_create(company=company, username=username)
+                acc = request.POST.get("social_account")
+                if acc is not None:
+                    comp.social_account = SocialAccount.objects.filter(company=company, pk=acc or 0).first()
+                    comp.save(update_fields=["social_account"])
                 try:
                     competitors.fetch(comp)
                     messages.success(request, f"@{username} adicionado.")
@@ -284,7 +293,8 @@ def competitor_list(request):
     except competitors.CompetitorError:
         own = None
     rows = [(c, c.latest) for c in items]
-    return render(request, "growth/competitors.html", {"rows": rows, "own": own,
+    accounts = list(SocialAccount.objects.filter(company=company).order_by("username"))
+    return render(request, "growth/competitors.html", {"rows": rows, "own": own, "accounts": accounts,
                                                        "own_username": own.competitor.username if own else ""})
 
 

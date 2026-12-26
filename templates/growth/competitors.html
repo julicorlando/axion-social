@@ -3,7 +3,7 @@
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <div><h1 class="page-title">Concorrentes</h1><p class="muted">Compare seguidores, frequência e engajamento com outros perfis comerciais (dados públicos via API oficial da Meta).</p></div>
-  <form method="post" class="flex gap-2">{% csrf_token %}<input name="username" placeholder="@perfil" class="!py-2" required><button class="btn-primary btn-sm"><i data-lucide="plus" class="h-4 w-4"></i> Adicionar</button></form>
+  <form method="post" class="flex gap-2">{% csrf_token %}<input name="username" placeholder="@perfil" class="!py-2" required>{% if accounts|length > 1 %}<select name="social_account" class="!w-auto !py-2" title="Concorre com qual conta?"><option value="">Todas as contas</option>{% for a in accounts %}<option value="{{ a.pk }}">@{{ a.username }}</option>{% endfor %}</select>{% endif %}<button class="btn-primary btn-sm"><i data-lucide="plus" class="h-4 w-4"></i> Adicionar</button></form>
 </div>
 <div class="card overflow-x-auto">
   <table class="table">
@@ -11,7 +11,8 @@
     <tbody>
       {% if own %}<tr class="bg-axion-50/60 dark:bg-axion-500/10"><td class="font-bold">@{{ own_username }} <span class="badge bg-axion text-white">você</span></td><td class="text-right">{{ own.followers|default:"—" }}</td><td class="text-right">{{ own.posts_30d|default:"0" }}</td><td class="text-right">{{ own.avg_likes|default:"—" }}</td><td class="text-right">{{ own.avg_comments|default:"—" }}</td><td class="text-right">{% if own.engagement_rate is not None %}{{ own.engagement_rate }}%{% else %}—{% endif %}</td><td></td></tr>{% endif %}
       {% for c, s in rows %}<tr>
-        <td><div class="flex items-center gap-2">{% if c.picture_url %}<img src="{{ c.picture_url }}" class="h-8 w-8 rounded-full" alt="">{% endif %}<div><a class="font-semibold hover:underline" href="https://instagram.com/{{ c.username }}" target="_blank" rel="noopener">@{{ c.username }}</a>{% if c.last_error %}<div class="text-xs text-red-600">{{ c.last_error }}</div>{% endif %}</div></div></td>
+        <td><div class="flex items-center gap-2">{% if c.picture_url %}<img src="{{ c.picture_url }}" class="h-8 w-8 rounded-full" alt="">{% endif %}<div><a class="font-semibold hover:underline" href="https://instagram.com/{{ c.username }}" target="_blank" rel="noopener">@{{ c.username }}</a>{% if c.last_error %}<div class="text-xs text-red-600">{{ c.last_error }}</div>{% endif %}
+          {% if accounts|length > 1 %}<form method="post" class="mt-1">{% csrf_token %}<input type="hidden" name="set_account" value="{{ c.pk }}"><select name="social_account" onchange="this.form.submit()" class="!w-auto !py-0.5 text-xs" aria-label="Concorre com qual conta"><option value="">concorre com: todas as contas</option>{% for a in accounts %}<option value="{{ a.pk }}" {% if a.pk == c.social_account_id %}selected{% endif %}>concorre com: @{{ a.username }}</option>{% endfor %}</select></form>{% endif %}</div></div></td>
         <td class="text-right">{{ s.followers|default:"—" }}</td><td class="text-right">{{ s.posts_30d|default:"—" }}</td><td class="text-right">{{ s.avg_likes|default:"—" }}</td><td class="text-right">{{ s.avg_comments|default:"—" }}</td>
         <td class="text-right">{% if s.engagement_rate is not None %}{{ s.engagement_rate }}%{% else %}—{% endif %}</td>
         <td><form method="post" data-confirm="Remover este concorrente?">{% csrf_token %}<button name="delete" value="{{ c.pk }}" class="btn-ghost btn-sm text-red-600" aria-label="Remover"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form></td></tr>

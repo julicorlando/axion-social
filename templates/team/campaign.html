@@ -4,7 +4,8 @@
 <div id="team-camp" {% if working %}hx-get="{{ request.path }}" hx-trigger="every 4s" hx-select="#team-camp" hx-swap="outerHTML"{% endif %}>
 <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
   <div><a href="{% url 'team:home' %}" class="muted text-sm">← Time de marketing</a>
-    <h1 class="page-title">{{ c.title }}</h1><p class="muted">{{ c.goal }}</p></div>
+    <h1 class="page-title">{{ c.title }}</h1><p class="muted">{{ c.goal }}</p>
+    <p class="muted mt-1 text-xs">{% if c.social_account %}@{{ c.social_account.username }} · {% endif %}{% if brief_own %}ficha própria da conta{% else %}ficha geral{% endif %} · <a class="text-axion" href="{% url 'team:brief' %}{% if c.social_account %}?conta={{ c.social_account_id }}{% endif %}">ver ficha</a></p></div>
   {% if working %}<span class="badge bg-amber-50 text-amber-700"><i data-lucide="loader" class="h-3 w-3 animate-spin"></i> O time está trabalhando…</span>{% endif %}
 </div>
 

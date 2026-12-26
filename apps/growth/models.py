@@ -82,6 +82,9 @@ class ApprovalLink(models.Model):
 class Competitor(TimeStampedModel):
     company = models.ForeignKey("companies.Company", on_delete=models.CASCADE, related_name="competitors")
     username = models.CharField("@ do perfil", max_length=60)
+    social_account = models.ForeignKey("social_accounts.SocialAccount", null=True, blank=True, on_delete=models.SET_NULL,
+                                       related_name="competitors",
+                                       help_text="Conta do Instagram que concorre com este perfil (vazio: todas).")
     name = models.CharField(max_length=150, blank=True)
     picture_url = models.URLField(max_length=1000, blank=True)
     biography = models.TextField(blank=True)
