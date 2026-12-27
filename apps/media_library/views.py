@@ -90,6 +90,26 @@ def upload(request):
     return redirect(request.POST.get("next") or "media_library:list")
 
 
+@company_required("media.manage")
+@require_POST
+def import_url(request):
+    from .services import import_from_url
+
+    company = request.company
+    folder = None
+    if fid := request.POST.get("folder"):
+        folder = get_object_or_404(MediaFolder, pk=fid, company=company)
+    try:
+        asset = import_from_url(company, request.POST.get("url"), request.user, folder=folder,
+                                category=request.POST.get("category", "geral"))
+    except UploadError as exc:
+        messages.error(request, str(exc))
+        return redirect(request.POST.get("next") or "media_library:list")
+    log_action("media.imported_url", request=request, obj=asset)
+    messages.success(request, "Arquivo importado do link.")
+    return redirect("media_library:detail", uuid=asset.uuid)
+
+
 @company_required("media.view")
 def detail(request, uuid):
     asset = get_object_or_404(MediaAsset, uuid=uuid, company=request.company)

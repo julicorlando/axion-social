@@ -174,3 +174,69 @@ def resolve_signed_token(token):
     data = signing.loads(token, salt=SIGN_SALT, max_age=settings.SIGNED_MEDIA_URL_MAX_AGE)
     asset = MediaAsset.objects.filter(uuid=data["a"], deleted_at__isnull=True).first()
     return asset, data.get("v", "publish")
+
+
+# Importação por link --------------------------------------------------------------
+
+URL_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
+             "video/mp4": ".mp4", "video/quicktime": ".mov"}
+
+
+def _public_host(host):
+    """True só se todos os endereços do host forem públicos (evita acessar a rede interna do servidor)."""
+    import ipaddress
+    import socket
+
+    try:
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError):
+        return False
+    addrs = {ipaddress.ip_address(i[4][0]) for i in infos}
+    return bool(addrs) and all(a.is_global and not a.is_multicast for a in addrs)
+
+
+def import_from_url(company, url, user, folder=None, category="geral", max_redirects=3):
+    """Baixa uma imagem ou vídeo de um link https e salva na biblioteca da empresa."""
+    from urllib.parse import unquote, urljoin, urlsplit
+
+    import httpx
+
+    url = (url or "").strip()
+    for _ in range(max_redirects + 1):
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname:
+            raise UploadError("Use um link https:// de uma imagem ou vídeo.")
+        if parts.username or parts.password or (parts.port not in (None, 443)):
+            raise UploadError("Link não permitido.")
+        if not _public_host(parts.hostname):
+            raise UploadError("Esse endereço não pode ser acessado.")
+        try:
+            with httpx.stream("GET", url, follow_redirects=False, timeout=httpx.Timeout(10, read=60),
+                              headers={"User-Agent": "AxionSocial/1.0 (+importacao de midia)"}) as r:
+                if r.is_redirect:
+                    url = urljoin(url, r.headers.get("location", ""))
+                    continue
+                if r.status_code != 200:
+                    raise UploadError(f"O link respondeu com erro {r.status_code}.")
+                ctype = r.headers.get("content-type", "").split(";")[0].strip().lower()
+                ext = URL_TYPES.get(ctype)
+                name = unquote(os.path.basename(parts.path)) or "importado"
+                if ext is None:
+                    ext = os.path.splitext(name)[1].lower()
+                    if ext not in IMAGE_EXT | VIDEO_EXT or ctype not in ("application/octet-stream", "binary/octet-stream"):
+                        raise UploadError("O link não é de uma imagem (JPG, PNG, WebP, GIF) ou vídeo (MP4, MOV).")
+                kind = MediaAsset.KIND_VIDEO if ext in VIDEO_EXT else MediaAsset.KIND_IMAGE
+                limit = MAX_UPLOAD[kind]
+                if int(r.headers.get("content-length") or 0) > limit:
+                    raise UploadError("Arquivo muito grande.")
+                buf = io.BytesIO()
+                for chunk in r.iter_bytes(1 << 16):
+                    buf.write(chunk)
+                    if buf.tell() > limit:
+                        raise UploadError("Arquivo muito grande.")
+        except httpx.HTTPError as exc:
+            raise UploadError("Não foi possível baixar o arquivo desse link.") from exc
+        base = os.path.splitext(name)[0][:80] or "importado"
+        return create_asset(company, ContentFile(buf.getvalue(), name=base + ext), user, folder=folder,
+                            category=category)
+    raise UploadError("O link redireciona vezes demais.")
