@@ -74,7 +74,7 @@ MENU = [
         ("Identidade visual", "companies:brand", "swatch-book", "brand.manage"),
         ("Equipe", "companies:team", "users", "team.manage"),
         ("Integrações de IA", "ai:providers", "plug", "ai.configure"),
-        ("Integração ApPlanner", "growth:integration", "calendar-sync", "api.manage"),
+        ("Integração de agenda", "growth:integration", "calendar-sync", "api.manage"),
         ("API", "system_settings:api_keys", "key-round", "api.manage"),
         ("Auditoria", "audit:list", "scroll-text", "audit.view"),
         ("Segurança", "accounts:security", "shield-check", None),

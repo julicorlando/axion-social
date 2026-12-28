@@ -1,6 +1,7 @@
-"""Criação de publicações com arte automática (usado pela integração do ApPlanner e pelo planejamento com IA)."""
+"""Criação de publicações com arte automática (planejamento com IA, campanhas e integrações de agenda)."""
 import io
 import logging
+import re
 
 from django.db import transaction
 from PIL import Image, ImageDraw
@@ -39,8 +40,19 @@ def company_logo(company):
     return img
 
 
+def brand_defaults(company):
+    """Textos padrão das artes vindos da própria empresa (nunca de uma marca fixa)."""
+    handle = (SocialAccount.objects.filter(company=company, status=SocialAccount.STATUS_CONNECTED)
+              .values_list("username", flat=True).first())
+    site = re.sub(r"^https?://(www\.)?", "", company.website or "").rstrip("/")
+    contato = " · ".join(x for x in ("@" + handle if handle else "", site) if x)
+    return {"cta": "Fale com a gente", "cta_detalhe": contato or company.trade_name,
+            "rodape": site or ("@" + handle if handle else company.trade_name)}
+
+
 def render_art(company, post_type, spec, niche="geral", photo=None, index=1, total=1):
     theme = render.THEMES.get(niche, render.THEMES["geral"])
+    spec = {**brand_defaults(company), **{k: v for k, v in spec.items() if v}}
     logo = company_logo(company)
     if post_type == PostType.STORY:
         return render.render_story(photo, logo, spec, theme)
