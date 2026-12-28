@@ -362,3 +362,20 @@ class ArteSemMarcaFixaTests(TestCase):
         d = brand_defaults(c)
         self.assertEqual(d["rodape"], "salao.com.br")
         self.assertNotIn("applanner", str(d).lower())
+
+
+class ArteCoresDaMarcaTests(TestCase):
+    def test_tema_usa_cores_da_empresa_com_contraste(self):
+        from types import SimpleNamespace as N
+
+        from apps.designer import render
+        c = N(primary_color="#E63946", secondary_color="#F1FAEE", accent_color="#FFB703", dark_color="#1D1D1D",
+              light_color="#FFFFFF", segment="Pizzaria")
+        t = render.company_theme(c)
+        self.assertEqual((t.accent, t.bg, t.tag), ("#FFB703", "#1D1D1D", "PIZZARIA"))
+        claro = N(primary_color="#F4A6C1", secondary_color="#FFFFFF", accent_color="#F4A6C1", dark_color="#FDE2EC",
+                  light_color="#FFFFFF", segment="")
+        t2 = render.company_theme(claro)
+        self.assertGreaterEqual(render._contrast(t2.text, t2.bg), 7)
+        self.assertGreaterEqual(render._contrast(t2.accent, t2.bg), 3)
+        self.assertEqual(render.company_theme(c, "barbearia"), render.THEMES["barbearia"])

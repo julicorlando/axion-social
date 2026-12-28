@@ -113,7 +113,7 @@ class Command(BaseCommand):
         return None
 
     def _render(self, company, folder, pub, item, marker, preview):
-        theme = render.THEMES.get(item.get("nicho", "geral"), render.THEMES["geral"])
+        theme = render.company_theme(company, item.get("nicho", "geral"))
         slides = item["slides"]
         out = []
         for idx, slide in enumerate(slides, start=1):

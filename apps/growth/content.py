@@ -51,7 +51,7 @@ def brand_defaults(company):
 
 
 def render_art(company, post_type, spec, niche="geral", photo=None, index=1, total=1):
-    theme = render.THEMES.get(niche, render.THEMES["geral"])
+    theme = render.company_theme(company, niche)
     spec = {**brand_defaults(company), **{k: v for k, v in spec.items() if v}}
     logo = company_logo(company)
     if post_type == PostType.STORY:

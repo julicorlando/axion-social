@@ -46,6 +46,64 @@ THEMES = {
 }
 
 
+def _lum(hexcolor):
+    r, g, b = (c / 255 for c in hex_rgb(hexcolor))
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def _valid(c):
+    c = (c or "").strip()
+    if len(c) == 7 and c.startswith("#"):
+        try:
+            int(c[1:], 16)
+            return c.upper()
+        except ValueError:
+            pass
+    return None
+
+
+def _hex(rgb):
+    return "#%02X%02X%02X" % tuple(rgb)
+
+
+def brand_theme(primary, secondary=None, accent=None, dark=None, light=None, tag_text="NOVIDADE") -> Theme:
+    """Tema escuro montado com as cores cadastradas da marca (qualquer ramo)."""
+    primary = _valid(primary) or "#7C3AED"
+    bg = _valid(dark) or "#0F172A"
+    if _lum(bg) > 0.12:  # "cor escura" clara demais: escurece a primária
+        bg = _hex(mix(primary, "#000000", 0.82))
+    text = _valid(light) or "#FFFFFF"
+    if _contrast(text, bg) < 7:
+        text = "#FFFFFF"
+    def vivid(c):
+        rgb = hex_rgb(c)
+        return max(rgb) - min(rgb) > 40  # ignora branco, preto e cinzas como cor de destaque
+
+    options = [c for c in (_valid(accent), primary, _valid(secondary)) if c and vivid(c)]
+    acc = next((c for c in options if _contrast(c, bg) >= 3), None)
+    if acc is None:  # nenhuma cor viva da marca aparece no fundo: clareia a primária
+        acc = _hex(mix(primary, "#FFFFFF", 0.45))
+    on_accent = "#FFFFFF" if _contrast("#FFFFFF", acc) >= _contrast("#0B0B0B", acc) else "#0B0B0B"
+    return Theme(bg=bg, bg2=_hex(mix(bg, primary, 0.5)), surface=_hex(mix(bg, primary, 0.18)), accent=acc,
+                 on_accent=on_accent, text=text, muted=_hex(mix(text, bg, 0.25)), line=_hex(mix(bg, text, 0.16)),
+                 tag=tag_text)
+
+
+def company_theme(company, niche="geral") -> Theme:
+    """Estilos de nicho continuam disponíveis; "geral" usa as cores da própria empresa."""
+    if niche in THEMES and niche != "geral":
+        return THEMES[niche]
+    seg = (getattr(company, "segment", "") or "").strip().upper()[:28]
+    return brand_theme(company.primary_color, company.secondary_color, company.accent_color, company.dark_color,
+                       company.light_color, seg or "NOVIDADE")
+
+
 def mix(c1, c2, t):
     a, b = hex_rgb(c1), hex_rgb(c2)
     return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
