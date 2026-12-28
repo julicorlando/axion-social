@@ -155,7 +155,7 @@ class IntegrationSettings(models.Model):
                                    related_name="integration_settings")
     auto_submit = models.BooleanField("enviar direto para aprovação", default=True)
     niche = models.CharField("nicho das artes", max_length=20, default="geral",
-                             choices=[("geral", "Geral"), ("barbearia", "Barbearia"),
+                             choices=[("geral", "Cores da marca"), ("barbearia", "Barbearia"),
                                       ("odontologia", "Odontologia"), ("automotiva", "Estética automotiva")])
     cta_detail = models.CharField("rodapé do story", max_length=120, default="Agende pelo link na bio")
 
