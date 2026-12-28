@@ -12,6 +12,7 @@ from django.urls import reverse
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 
 from apps.companies.mixins import company_required
+from apps.core import emoji_text as emoji
 from apps.media_library.models import MediaAsset
 from apps.media_library.services import UploadError, create_asset_from_bytes
 from apps.publications.models import PostType, Publication, PublicationMedia
@@ -126,12 +127,12 @@ def compose(company, d, photo, art, title):
         y = bottom - 120 - len(parts) * (size + 14)
         draw.rounded_rectangle((82, y - 50, 192, y - 39), radius=5, fill="white")
         for part in parts:
-            draw.text((78, y), part, font=face, fill="white", stroke_width=1, stroke_fill="#10162B")
+            emoji.text(draw, (78, y), part, font=face, fill="white", stroke_width=1, stroke_fill="#10162B")
             y += size + 14
         label = company.trade_name[:40]
         while label and font(34).getlength(label) > 910:
             label = label[:-1]
-        draw.text((82, bottom - 52), label, font=font(34), fill="white")
+        emoji.text(draw, (82, bottom - 52), label, font=font(34), fill="white")
     stream = io.BytesIO()
     image.save(stream, "JPEG", quality=94, optimize=True)
     return stream.getvalue()

@@ -5,6 +5,7 @@ import logging
 from django.db import transaction
 from PIL import Image, ImageDraw
 
+from apps.core import emoji_text as emoji
 from apps.designer import render
 from apps.media_library.services import create_asset_from_bytes
 from apps.publications import services as pub_services
@@ -32,9 +33,9 @@ def company_logo(company):
     img = Image.new("RGB", (420, 320), "white")
     d = ImageDraw.Draw(img)
     fnt = render.font("Poppins-Bold.ttf", 70)
-    while d.textlength(name, font=fnt) > 400 and fnt.size > 24:
+    while emoji.length(d, name, font=fnt) > 400 and fnt.size > 24:
         fnt = render.font("Poppins-Bold.ttf", fnt.size - 4)
-    d.text((210, 160), name, font=fnt, fill=company.primary_color or "#1E2A78", anchor="mm")
+    emoji.text(d, (210, 160), name, font=fnt, fill=company.primary_color or "#1E2A78", anchor="mm")
     return img
 
 

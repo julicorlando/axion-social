@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
+from apps.core import emoji_text as emoji
 from apps.designer.render import FONT_DIR
 from apps.media_library.models import MediaAsset
 from apps.media_library.services import UploadError, create_asset_from_bytes
@@ -267,12 +268,12 @@ def compose_story(photo, username, cfg, company):
         canvas.alpha_composite(logo, ((W - logo.width) // 2, 50))
     credit = cfg.render(cfg.credit_text, username) or f"@{username}"
     f = _font("Poppins-Bold.ttf", 44)
-    tw = d.textlength(credit, font=f)
+    tw = emoji.length(d, credit, font=f)
     cy = y + ph.height + 70
     d.rounded_rectangle([(W - tw) / 2 - 44, cy, (W + tw) / 2 + 44, cy + 92], 46, fill=text_color + (255,))
-    d.text((W / 2, cy + 46), credit, font=f, fill=(255, 255, 255), anchor="mm")
+    emoji.text(d, (W / 2, cy + 46), credit, font=f, fill=(255, 255, 255), anchor="mm")
     sub = _font("Inter-Medium.otf", 30)
-    d.text((W / 2, cy + 140), "Obrigada pelo carinho!", font=sub, fill=text_color, anchor="mm")
+    emoji.text(d, (W / 2, cy + 140), "Obrigada pelo carinho!", font=sub, fill=text_color, anchor="mm")
     out = io.BytesIO()
     canvas.convert("RGB").save(out, "JPEG", quality=92)
     return out.getvalue()
