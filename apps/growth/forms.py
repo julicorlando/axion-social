@@ -35,7 +35,7 @@ class IntegrationSettingsForm(forms.ModelForm):
 
 class PlanForm(forms.Form):
     goal = forms.CharField(label="Objetivo do mês", widget=forms.Textarea(attrs={"rows": 3}), max_length=600,
-                           help_text="Ex.: atrair barbearias para testar o ApPlanner grátis por 7 dias.")
+                           help_text="Ex.: lotar a agenda de dezembro com a promoção de fim de ano.")
     per_week = forms.TypedChoiceField(label="Publicações por semana", coerce=int, initial=3,
                                       choices=[(i, str(i)) for i in range(1, 8)])
     niche = forms.ChoiceField(label="Estilo das artes", choices=IntegrationSettings._meta.get_field("niche").choices)

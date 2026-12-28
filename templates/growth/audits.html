@@ -7,7 +7,7 @@
   <form method="post" class="card card-pad self-start space-y-3">{% csrf_token %}
     <div><label class="mb-1.5 block">@ do Instagram <span class="text-red-500">*</span></label><input name="username" required placeholder="@barbeariadojoao ou link do perfil" autofocus></div>
     <div><label class="mb-1.5 block">Segmento do cliente</label><input name="niche" maxlength="120" placeholder="Ex.: barbearia em Recife"></div>
-    <div><label class="mb-1.5 block">O que você quer vender</label><textarea name="goal" rows="2" maxlength="300" placeholder="Ex.: gestão de Instagram + ApPlanner para agendamentos"></textarea></div>
+    <div><label class="mb-1.5 block">O que você quer vender</label><textarea name="goal" rows="2" maxlength="300" placeholder="Ex.: gestão de Instagram para clínicas e salões"></textarea></div>
     <button class="btn-primary w-full"><i data-lucide="scan-search" class="h-4 w-4"></i> Analisar perfil</button>
     <p class="text-xs text-slate-500">Funciona com perfis comerciais ou de criador (a API oficial da Meta não dá acesso a contas pessoais). Um perfil por vez, por ordem de chegada. Abra a análise para pausar, cancelar ou retomar.</p>
   </form>

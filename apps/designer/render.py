@@ -42,7 +42,7 @@ THEMES = {
     "automotiva": Theme("#0A1122", "#13234A", "#121C33", "#3EC6F0", "#04121C", "#FFFFFF", "#AFBBD0", "#24314F",
                         "ESTÉTICA AUTOMOTIVA"),
     "geral": Theme("#17133A", "#2B2275", "#221C52", "#34D399", "#052016", "#FFFFFF", "#C9C5EA", "#3A3375",
-                   "APPLANNER"),
+                   "NOVIDADE"),
 }
 
 
@@ -207,7 +207,7 @@ def corner_tabs(canvas, card, logo, counter, theme):
         lg.thumbnail((lw - 40, lh - 40), Image.LANCZOS)
         canvas.paste(lg, (x0 + (lw - lg.width) // 2 + 6, y0 + (lh - lg.height) // 2 + 4))
     else:
-        emoji.text(draw, (x0 + lw / 2, y0 + lh / 2), "ApPlanner", font=font("Poppins-Bold.ttf", 40), fill="#1E2A78",
+        emoji.text(draw, (x0 + lw / 2, y0 + lh / 2), "", font=font("Poppins-Bold.ttf", 40), fill="#1E2A78",
                   anchor="mm")
     if counter:
         emoji.text(draw, (x1 - 135 + 8, y0 + 62), counter, font=font("Inter-Bold.otf", 36), fill="#FFFFFF", anchor="mm")
@@ -384,11 +384,11 @@ def render_story(photo, logo, spec, theme: Theme) -> bytes:
     cfnt = font("Poppins-Bold.ttf", 40)
     sfnt = font("Inter-Medium.otf", 30)
     tx = cta_box[0] + 160
-    cta = spec.get("cta") or "Conheça o ApPlanner"
+    cta = spec.get("cta") or "Saiba mais"
     while emoji.length(draw, cta, font=cfnt) > 780 and cfnt.size > 30:
         cfnt = font("Poppins-Bold.ttf", cfnt.size - 2)
     emoji.text(draw, (tx, cta_box[1] + 44), cta, font=cfnt, fill=theme.text)
-    emoji.text(draw, (tx, cta_box[1] + 100), spec.get("cta_detalhe") or "@applannerbr · applanner.com.br", font=sfnt,
+    emoji.text(draw, (tx, cta_box[1] + 100), spec.get("cta_detalhe") or "", font=sfnt,
               fill=theme.muted)
     return to_jpeg(canvas)
 
@@ -432,7 +432,7 @@ def render_feed(photo, logo, spec, theme: Theme, index=1, total=1) -> bytes:
     elif total > 1:
         foot = spec.get("rodape") or "Salve para consultar depois"
     else:
-        foot = spec.get("rodape") or "applanner.com.br"
+        foot = spec.get("rodape") or ""
     emoji.text(draw, (60, 1284), foot, font=ffnt, fill=theme.text, anchor="lm")
     arrow_circle(draw, (982, 1284), 38, theme)
     if total > 1:

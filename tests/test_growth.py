@@ -352,3 +352,13 @@ class ProfileAuditTests(TestCase):
         from apps.growth.templatetags.growth_md import md_to_html
 
         self.assertNotIn("<script>", md_to_html("## Oi\n<script>x</script>"))
+
+
+class ArteSemMarcaFixaTests(TestCase):
+    def test_textos_padrao_vem_da_empresa(self):
+        from apps.companies.models import Company
+        from apps.growth.content import brand_defaults
+        c = Company.objects.create(trade_name="Salão Exemplo", slug="salao-exemplo", website="https://www.salao.com.br/")
+        d = brand_defaults(c)
+        self.assertEqual(d["rodape"], "salao.com.br")
+        self.assertNotIn("applanner", str(d).lower())
