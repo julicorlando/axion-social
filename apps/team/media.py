@@ -11,6 +11,7 @@ import httpx
 from django.conf import settings
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from apps.core import emoji_text as emoji
 from apps.media_library.services import _local_path, create_asset_from_bytes, probe_video
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ def _wrap(draw, text, font, max_w):
     words, lines, cur = (text or "").split(), [], ""
     for w in words:
         test = f"{cur} {w}".strip()
-        if draw.textlength(test, font=font) <= max_w or not cur:
+        if emoji.length(draw, test, font) <= max_w or not cur:
             cur = test
         else:
             lines.append(cur)
@@ -178,7 +179,7 @@ def _ts(sec):
 
 
 def _ass_text(t):
-    return re.sub(r"[{}\\]", "", t).replace("\n", "\\N")
+    return re.sub(r"[{}\\]", "", emoji.without_emoji(t)).replace("\n", "\\N")
 
 
 STYLE_FORMAT = ("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, "
@@ -255,7 +256,7 @@ def _scene_images(company, scenes, tmp, cta):
             bg.alpha_composite(logo, ((W - logo.width) // 2, 140))
         else:
             f = _font(40)
-            d.text((W / 2, 200), company.trade_name, font=f, fill=(255, 255, 255, 230), anchor="mm")
+            emoji.text(d, (W / 2, 200), company.trade_name, font=f, fill=(255, 255, 255, 230), anchor="mm")
         # progresso
         seg = (W - 200) / n
         for k in range(n):
@@ -263,7 +264,7 @@ def _scene_images(company, scenes, tmp, cta):
             d.rounded_rectangle((100 + k * seg + 6, H - 150, 100 + (k + 1) * seg - 6, H - 138), radius=6, fill=col)
         if i == n - 1 and cta:
             f = _font(44, bold=False)
-            d.text((W / 2, H - 260), cta, font=f, fill=(255, 255, 255, 235), anchor="mm")
+            emoji.text(d, (W / 2, H - 260), cta, font=f, fill=(255, 255, 255, 235), anchor="mm")
         bg_path = os.path.join(tmp, f"bg{i}.png")
         bg.convert("RGB").save(bg_path)
         # texto (camada animada)
@@ -273,8 +274,8 @@ def _scene_images(company, scenes, tmp, cta):
         lead = int(f.size * 1.15)
         y = (H - lead * len(lines)) // 2 - 40
         for ln in lines:
-            td.text((W / 2 + 4, y + 6), ln, font=f, fill=(0, 0, 0, 90), anchor="ma")
-            td.text((W / 2, y), ln, font=f, fill=(255, 255, 255, 255), anchor="ma")
+            emoji.text(td, (W / 2 + 4, y + 6), ln, font=f, fill=(0, 0, 0, 90), anchor="ma", silhouette=True)
+            emoji.text(td, (W / 2, y), ln, font=f, fill=(255, 255, 255, 255), anchor="ma")
             y += lead
         td.rounded_rectangle((W / 2 - 90, y + 24, W / 2 + 90, y + 40), radius=8, fill=accent + (255,))
         txt_path = os.path.join(tmp, f"tx{i}.png")
@@ -487,7 +488,7 @@ def _slide(company, title, text, idx, total, *, cover=False, cta=None):
     d = ImageDraw.Draw(img)
     if not cover and cta is None:
         d.rectangle((0, 0, 18, CH), fill=primary)
-        d.text((90, 110), f"{idx:02d}", font=_font(54), fill=accent)
+        emoji.text(d, (90, 110), f"{idx:02d}", font=_font(54), fill=accent)
     f, lines = _fit(d, title or "", CW - 180, 520 if cover else 420, 104 if cover else 84, 48)
     lead = int(f.size * 1.15)
     fb, blines = (_fit(d, text, CW - 180, 560, 54, 34, bold=False, lead=1.35) if text else (None, []))
@@ -495,20 +496,21 @@ def _slide(company, title, text, idx, total, *, cover=False, cta=None):
     block = lead * len(lines) + (30 + blead * len(blines) if blines else 0)
     y = max(200, (CH - block) // 2 - (60 if cta else 0))
     for ln in lines:
-        d.text((90, y), ln, font=f, fill=fg)
+        emoji.text(d, (90, y), ln, font=f, fill=fg)
         y += lead
     if blines:
         y += 30
         for ln in blines:
-            d.text((90, y), ln, font=fb, fill=sub)
+            emoji.text(d, (90, y), ln, font=fb, fill=sub)
             y += blead
     if cta:
         d.rounded_rectangle((90, CH - 300, CW - 90, CH - 190), radius=55, fill=accent)
-        d.text((CW / 2, CH - 245), cta, font=_font(44), fill=(255, 255, 255), anchor="mm")
+        emoji.text(d, (CW / 2, CH - 245), cta, font=_font(44), fill=(255, 255, 255), anchor="mm")
     foot = _font(30, bold=False)
-    d.text((90, CH - 90), company.trade_name, font=foot, fill=fg if (cover or cta is not None) else sub, anchor="lm")
+    emoji.text(d, (90, CH - 90), company.trade_name, font=foot, fill=fg if (cover or cta is not None) else sub,
+               anchor="lm")
     if idx < total:
-        d.text((CW - 90, CH - 90), "arraste »", font=foot, fill=fg if (cover or cta is not None) else sub,
+        emoji.text(d, (CW - 90, CH - 90), "arraste »", font=foot, fill=fg if (cover or cta is not None) else sub,
                anchor="rm")
     if company.logo:
         try:

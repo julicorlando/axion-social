@@ -12,6 +12,8 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
+from apps.core import emoji_text as emoji
+
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 
 STORY = (1080, 1920)
@@ -205,10 +207,10 @@ def corner_tabs(canvas, card, logo, counter, theme):
         lg.thumbnail((lw - 40, lh - 40), Image.LANCZOS)
         canvas.paste(lg, (x0 + (lw - lg.width) // 2 + 6, y0 + (lh - lg.height) // 2 + 4))
     else:
-        draw.text((x0 + lw / 2, y0 + lh / 2), "ApPlanner", font=font("Poppins-Bold.ttf", 40), fill="#1E2A78",
+        emoji.text(draw, (x0 + lw / 2, y0 + lh / 2), "ApPlanner", font=font("Poppins-Bold.ttf", 40), fill="#1E2A78",
                   anchor="mm")
     if counter:
-        draw.text((x1 - 135 + 8, y0 + 62), counter, font=font("Inter-Bold.otf", 36), fill="#FFFFFF", anchor="mm")
+        emoji.text(draw, (x1 - 135 + 8, y0 + 62), counter, font=font("Inter-Bold.otf", 36), fill="#FFFFFF", anchor="mm")
 
 
 def brand_visual(size, theme: Theme, word=""):
@@ -227,9 +229,9 @@ def brand_visual(size, theme: Theme, word=""):
     d = ImageDraw.Draw(img)
     if word:
         fnt = font("Poppins-Bold.ttf", 200)
-        while d.textlength(word, font=fnt) > w * 0.85 and fnt.size > 60:
+        while emoji.length(d, word, font=fnt) > w * 0.85 and fnt.size > 60:
             fnt = font("Poppins-Bold.ttf", fnt.size - 10)
-        d.text((w / 2, h / 2), word, font=fnt, fill=hex_rgb(theme.text, 235), anchor="mm")
+        emoji.text(d, (w / 2, h / 2), word, font=fnt, fill=hex_rgb(theme.text, 235), anchor="mm")
     return img.convert("RGB")
 
 
@@ -268,7 +270,7 @@ def wrap(draw, text, fnt, width, highlight=""):
     lines, cur = [], []
     for word, hl in _words(text, highlight):
         trial = " ".join(w for w, _ in cur + [(word, hl)])
-        if cur and draw.textlength(trial, font=fnt) > width:
+        if cur and emoji.length(draw, trial, font=fnt) > width:
             lines.append(cur)
             cur = [(word, hl)]
         else:
@@ -289,12 +291,12 @@ def fit_text(draw, text, fname, size, min_size, width, max_lines, highlight=""):
 
 def draw_lines(draw, xy, lines, fnt, color, accent, leading):
     x, y = xy
-    space = draw.textlength(" ", font=fnt)
+    space = emoji.length(draw, " ", font=fnt)
     for line in lines:
         cx = x
         for word, hl in line:
-            draw.text((cx, y), word, font=fnt, fill=accent if hl else color)
-            cx += draw.textlength(word, font=fnt) + space
+            emoji.text(draw, (cx, y), word, font=fnt, fill=accent if hl else color)
+            cx += emoji.length(draw, word, font=fnt) + space
         y += leading
     return y
 
@@ -334,11 +336,11 @@ def background(size, theme):
 def tag(draw, xy, text, theme, size=30):
     fnt = font("Inter-Bold.otf", size)
     x, y = xy
-    tw = draw.textlength(text, font=fnt)
+    tw = emoji.length(draw, text, font=fnt)
     pad_x, h = 26, size + 30
     draw.rounded_rectangle((x, y, x + tw + pad_x * 2 + 26, y + h), radius=h // 2, fill=mix(theme.bg, theme.accent, 0.16))
     draw.ellipse((x + pad_x - 4, y + h / 2 - 7, x + pad_x + 10, y + h / 2 + 7), fill=theme.accent)
-    draw.text((x + pad_x + 26, y + h / 2), text, font=fnt, fill=theme.accent, anchor="lm")
+    emoji.text(draw, (x + pad_x + 26, y + h / 2), text, font=fnt, fill=theme.accent, anchor="lm")
     return y + h
 
 
@@ -383,10 +385,10 @@ def render_story(photo, logo, spec, theme: Theme) -> bytes:
     sfnt = font("Inter-Medium.otf", 30)
     tx = cta_box[0] + 160
     cta = spec.get("cta") or "Conheça o ApPlanner"
-    while draw.textlength(cta, font=cfnt) > 780 and cfnt.size > 30:
+    while emoji.length(draw, cta, font=cfnt) > 780 and cfnt.size > 30:
         cfnt = font("Poppins-Bold.ttf", cfnt.size - 2)
-    draw.text((tx, cta_box[1] + 44), cta, font=cfnt, fill=theme.text)
-    draw.text((tx, cta_box[1] + 100), spec.get("cta_detalhe") or "@applannerbr · applanner.com.br", font=sfnt,
+    emoji.text(draw, (tx, cta_box[1] + 44), cta, font=cfnt, fill=theme.text)
+    emoji.text(draw, (tx, cta_box[1] + 100), spec.get("cta_detalhe") or "@applannerbr · applanner.com.br", font=sfnt,
               fill=theme.muted)
     return to_jpeg(canvas)
 
@@ -408,10 +410,10 @@ def render_feed(photo, logo, spec, theme: Theme, index=1, total=1) -> bytes:
         hfnt, hlines = fit_text(draw, spec["titulo"], "Poppins-Bold.ttf", 72, 52, 960, 2, spec.get("destaque", ""))
     elif is_tip:
         nfnt = font("Poppins-Bold.ttf", 120)
-        draw.text((56, y - 26), num, font=nfnt, fill=theme.accent)
-        nx = 56 + draw.textlength(num, font=nfnt) + 28
+        emoji.text(draw, (56, y - 26), num, font=nfnt, fill=theme.accent)
+        nx = 56 + emoji.length(draw, num, font=nfnt) + 28
         lfnt = font("Inter-Bold.otf", 30)
-        draw.text((nx, y + 30), spec.get("tag") or theme.tag, font=lfnt, fill=theme.muted)
+        emoji.text(draw, (nx, y + 30), spec.get("tag") or theme.tag, font=lfnt, fill=theme.muted)
         draw.line((nx, y + 86, 1020, y + 86), fill=theme.line, width=3)
         y += 132
         hfnt, hlines = fit_text(draw, spec["titulo"], "Poppins-Bold.ttf", 70, 52, 960, 2, spec.get("destaque", ""))
@@ -431,7 +433,7 @@ def render_feed(photo, logo, spec, theme: Theme, index=1, total=1) -> bytes:
         foot = spec.get("rodape") or "Salve para consultar depois"
     else:
         foot = spec.get("rodape") or "applanner.com.br"
-    draw.text((60, 1284), foot, font=ffnt, fill=theme.text, anchor="lm")
+    emoji.text(draw, (60, 1284), foot, font=ffnt, fill=theme.text, anchor="lm")
     arrow_circle(draw, (982, 1284), 38, theme)
     if total > 1:
         dx = 982 - 38 - 40 - (total - 1) * 30

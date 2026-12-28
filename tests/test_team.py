@@ -445,3 +445,25 @@ class MidiaNasTelasTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "image/png")
         self.assertEqual(self.client.get("/marca/nao-existe/logo/").status_code, 404)
+
+
+class EmojiNasArtesTests(TestCase):
+    def test_emoji_colorido_e_quebra_de_linha(self):
+        from PIL import Image, ImageDraw
+
+        from apps.core import emoji_text as emoji
+
+        self.assertEqual(emoji.without_emoji("Oi 👋🏽 tudo bem? 🇧🇷"), "Oi tudo bem?")
+        self.assertEqual([e for e, _ in emoji.split("a👨‍👩‍👧b")], [False, True, False])
+        im = Image.new("RGB", (400, 120), (255, 255, 255))
+        d = ImageDraw.Draw(im)
+        f = media._font(48)
+        emoji.text(d, (10, 30), "Oi 💜", f, fill=(0, 0, 0))
+        if emoji._emoji_font():
+            # o coração roxo aparece colorido (não um quadradinho preto)
+            px = [im.getpixel((x, y)) for x in range(60, 400, 3) for y in range(30, 100, 3)]
+            self.assertTrue(any(p[2] > 150 and p[0] < 200 and p[1] < 120 for p in px))
+        self.assertGreater(emoji.length(d, "Oi 💜", f), d.textlength("Oi ", font=f))
+
+    def test_legenda_do_video_sem_emoji(self):
+        self.assertNotIn("🔥", media._ass_text("Promo 🔥 hoje"))

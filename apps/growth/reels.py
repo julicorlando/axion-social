@@ -5,6 +5,7 @@ import tempfile
 
 from PIL import Image, ImageDraw
 
+from apps.core import emoji_text as emoji
 from apps.designer import render
 from apps.media_library.models import MediaAsset
 from apps.media_library.services import _local_path, create_asset_from_bytes, probe_video
@@ -24,13 +25,13 @@ def _text_png(text, path, *, size=64, box=True, width=960, color="#FFFFFF", bg=(
     lead = int(fnt.size * 1.2)
     h = lead * len(lines) + 50
     if box:
-        widest = max(d.textlength(" ".join(w for w, _ in ln) if ln and isinstance(ln[0], tuple) else str(ln), font=fnt)
+        widest = max(emoji.length(d, " ".join(w for w, _ in ln) if ln and isinstance(ln[0], tuple) else str(ln), font=fnt)
                      for ln in lines)
         d.rounded_rectangle(((W - widest) / 2 - 36, 0, (W + widest) / 2 + 36, h), radius=34, fill=bg)
     y = 25
     for ln in lines:
         txt = " ".join(w for w, _ in ln) if ln and isinstance(ln[0], tuple) else str(ln)
-        d.text((W / 2, y + lead / 2), txt, font=fnt, fill=color, anchor="mm")
+        emoji.text(d, (W / 2, y + lead / 2), txt, font=fnt, fill=color, anchor="mm")
         y += lead
     img.crop((0, 0, W, h + 2)).save(path)
 
